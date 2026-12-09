@@ -1,4 +1,4 @@
-"""Central plugin registry for 4 Grand Synthesis + 3 Photo-Native + 14 classic + 11 Mastermind/cryptic ciphers."""
+"""Central plugin registry for 3 Puzzle Hunt + 4 Grand Synthesis + 3 Photo-Native + 14 classic + 11 Mastermind/cryptic + 1 Dual-Geo ciphers."""
 from __future__ import annotations
 
 import hashlib
@@ -14,6 +14,7 @@ from .grid_ciphers import BinaryGridCipher, BookCipher, GridWalkCipher
 from .mastermind_ciphers import MASTERMIND_CIPHERS
 from .perspective_ciphers import ConvergingRayCipher, VPCrosshairCipher
 from .photo_native_ciphers import PHOTO_NATIVE_CIPHERS
+from .puzzlehunt_ciphers import PUZZLE_HUNT_CIPHERS
 from .symmetry_ciphers import AtbashCipher, MirrorTextCipher, MirrorZoneCipher
 
 ALL_CIPHERS: tuple[CipherPlugin, ...] = (
@@ -45,12 +46,19 @@ CIPHER_REGISTRY: dict[str, CipherPlugin] = {c.name: c for c in ALL_CIPHERS}
 MASTERMIND_REGISTRY: dict[str, CipherPlugin] = {c.name: c for c in ALL_MASTERMIND_CIPHERS}
 PHOTO_NATIVE_REGISTRY: dict[str, CipherPlugin] = {c.name: c for c in PHOTO_NATIVE_CIPHERS}
 GRAND_SYNTHESIS_REGISTRY: dict[str, CipherPlugin] = {c.name: c for c in GRAND_SYNTHESIS_CIPHERS}
+PUZZLE_HUNT_REGISTRY: dict[str, CipherPlugin] = {c.name: c for c in PUZZLE_HUNT_CIPHERS}
 DUAL_GEO_REGISTRY: dict[str, CipherPlugin] = {c.name: c for c in DUAL_GEO_CIPHERS}
 
 ALL_REGISTERED_CIPHERS: tuple[CipherPlugin, ...] = (
-    GRAND_SYNTHESIS_CIPHERS + PHOTO_NATIVE_CIPHERS + ALL_CIPHERS + ALL_MASTERMIND_CIPHERS + DUAL_GEO_CIPHERS
+    PUZZLE_HUNT_CIPHERS
+    + GRAND_SYNTHESIS_CIPHERS
+    + PHOTO_NATIVE_CIPHERS
+    + ALL_CIPHERS
+    + ALL_MASTERMIND_CIPHERS
+    + DUAL_GEO_CIPHERS
 )
 FULL_CIPHER_REGISTRY: dict[str, CipherPlugin] = {
+    **PUZZLE_HUNT_REGISTRY,
     **GRAND_SYNTHESIS_REGISTRY,
     **PHOTO_NATIVE_REGISTRY,
     **CIPHER_REGISTRY,
@@ -99,6 +107,8 @@ def get_cipher(name: str) -> CipherPlugin:
 
 
 def list_ciphers(mode: str | None = None, *, include_mastermind: bool = False) -> list[CipherPlugin]:
+    if mode == "puzzle_hunt":
+        return list(PUZZLE_HUNT_CIPHERS)
     if mode == "grand_synthesis":
         return list(GRAND_SYNTHESIS_CIPHERS)
     if mode == "photo_native":
@@ -122,11 +132,13 @@ def select_cipher(
 ) -> CipherPlugin:
     """Select an applicable cipher plugin.
 
+    - `cipher_name == "puzzle_hunt"`: smartly routes across the 3 PuzzleCat-style Puzzle Hunt
+      mechanics (`arch_isis_extract`, `facade_star_battle`, `facade_nonogram`) deterministically.
     - `cipher_name == "grand_synthesis"`: smartly routes across the 4 Grand Synthesis
       multi-feature dossiers deterministically.
     - `cipher_name == "photo_native"`: smartly routes across the 3 Photo-Native canvas
       mechanics (`tracing_overlay`, `witness_trace`, `gorogoa_slices`) deterministically.
-    - Explicit cipher name (grand_synthesis, photo_native, classic, or mastermind): returns that exact plugin.
+    - Explicit cipher name (puzzle_hunt, grand_synthesis, photo_native, classic, or mastermind): returns that exact plugin.
     - `difficulty == "mastermind"` and `cipher_name in (None, "auto")`: routes each geometry mode
       to its signature zero-option visual-reveal Mastermind cipher.
     - `cipher_name is None`: returns the mode's classic default cipher (backward compatibility).
@@ -137,6 +149,9 @@ def select_cipher(
 
     if cipher_name is not None:
         req = str(cipher_name).strip().lower()
+        if req == "puzzle_hunt":
+            digest = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
+            return PUZZLE_HUNT_CIPHERS[digest % len(PUZZLE_HUNT_CIPHERS)]
         if req == "grand_synthesis":
             digest = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
             return GRAND_SYNTHESIS_CIPHERS[digest % len(GRAND_SYNTHESIS_CIPHERS)]

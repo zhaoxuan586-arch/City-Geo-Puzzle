@@ -65,14 +65,14 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("device", health)
         self.assertIn("clip_lora_path", health)
         self.assertGreaterEqual(health["kb_count"], 200)
-        self.assertEqual(health["cipher_count"], 33)
+        self.assertEqual(health["cipher_count"], 36)
 
         # 3) GET /api/ciphers
         ciphers_resp = self.client.get("/api/ciphers")
         self.assertEqual(ciphers_resp.status_code, 200)
         ciphers_data = ciphers_resp.json()
-        self.assertEqual(ciphers_data["total"], 33)
-        self.assertEqual(len(ciphers_data["ciphers"]), 33)
+        self.assertEqual(ciphers_data["total"], 36)
+        self.assertEqual(len(ciphers_data["ciphers"]), 36)
         names = {c["name"] for c in ciphers_data["ciphers"]}
         self.assertIn("caesar_wheel", names)
         self.assertIn("book_cipher", names)

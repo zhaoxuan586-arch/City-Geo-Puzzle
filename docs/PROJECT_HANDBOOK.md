@@ -24,8 +24,8 @@
    │     • src/glyph_matcher.py：建筑线框轮廓 ↔ 汉字象形字库匹配（Top-K 候选）
    │     • src/multifeature_extractor.py：单图同步提取 5 维实景特征（供全维综合档案互锁）
    │
-   ├─► [3. 文学检索与 33 种密码出题引擎] src/puzzle_engine.py + src/ciphers/
-   │     • 5 大出题体系（共 33 种注册密码）：全维综合(4) / 实景画布(3) / 经典几何(14) / 侦探烧脑(11) / 一图双关(1)
+   ├─► [3. 文学检索与 36 种密码出题引擎] src/puzzle_engine.py + src/ciphers/
+   │     • 6 大出题体系（共 36 种注册密码）：PuzzleCat解谜工坊(3) / 全维综合(4) / 实景画布(3) / 经典几何(14) / 侦探烧脑(11) / 一图双关(1)
    │     • 支持 normal / hard（双层套娃）/ mastermind 难度，内置 3 阶渐进提示与 SHA-256 零剧透校验
    │
    └─► [4. 交互呈现与应用层]
@@ -106,11 +106,18 @@
 
 ---
 
-## 4. 全部 33 种出题方式全景（5 大体系）
+## 4. 全部 36 种出题方式全景（6 大体系）
 
-所有密码插件均继承 `CipherPlugin`（`src/ciphers/base.py`）并统一注册于 `src/ciphers/registry.py`（总计 **33 种**）。
+所有密码插件均继承 `CipherPlugin`（`src/ciphers/base.py`）并统一注册于 `src/ciphers/registry.py`（总计 **36 种**）。
 
-### 体系一：全维实景综合档案（Grand Synthesis · 4 种 · **当前 Web Studio 与定向闯关默认首推**）
+### 体系零：PuzzleCat 解谜工坊（Puzzle Hunt · 3 种 · **零 CV 计数误差 · 纯逻辑 & ISIS**）
+> 借鉴经典 Puzzle Hunt（PuzzleCat / P&KU）设计哲学，彻底杜绝机器数窗格导致的识别歧义：所有实景照片线索均为清晰 SVG 测绘覆层或 100% 唯一解纯逻辑推演。
+
+1. **`facade_star_battle`（实景立面星战 · 5×5 Nikoli Star Battle）**：在建筑立面划分 5 个不规则采光色区，内置 8 套经回溯验证 100% 唯一解的 5×5 盘面；每行/每列/每色区放恰 1 颗互不相邻（含斜角）的星灯，从顶层到底层连读提取五言诗句。
+2. **`facade_nonogram`（实景灯火数织 · 5×5 Nikoli Nonogram）**：内置 8 套 100% 唯一解的 5×5 像素古字数织；按行列数字点亮灯窗显影古字，再结合二段诗意合字线索推出最终单字。
+3. **`arch_isis_extract`（建筑 ISIS 四步提取）**：经典 Identify → Sort → Index → Solve 四步机制；照片上叠加 4 枚由左至右排列的建筑测绘徽记（各带 1~4 颗清晰圆点），先解 4 道成语微谜，再按徽记顺序排列并按圆点数抠字拼出四字暗语。
+
+### 体系一：全维实景综合档案（Grand Synthesis · 4 种 · **跨学科多特征互锁**）
 > 同步调用 `src/multifeature_extractor.py` 从同一张照片提取 5 维实景特征，与跨学科符号体系**三重互锁**。无滑块试错、无选择题，任一几何维度读错均无法还原真密语，附可折叠纯参考图鉴与侦探草稿纸。
 
 1. **`greek_polybius_manuscript`（亚历山大失落手稿）**：`窗格行+列`（波利比奥斯 5×5 方阵左移）+ `对称破缺翼`（左翼阴 ☽ 触发古希腊牛耕式 Β/Δ 行倒读）+ `透视九宫`（25 字母表逆退 $K$），密文为古希腊数字对（`Α–Ε`）。
@@ -151,15 +158,16 @@
 
 ## 5. 双模式产品形态与运行入口
 
-### 5.1 城市/校园定向越野模式（Campaign Mode）
+### 5.1 城市/校园定向越野模式（Campaign Mode · Shell Meta 升级）
 - **核心模块**：`src/campaign_manager.py` + `data/campaigns/sjtu_geometry_hunt.json`
-- **完整闭环**：组队建档 → 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图）→ 解破 4 卷全维综合档案（依次收集 `思 · 源 · 致 · 远` 4 枚校史残片）→ 解锁终极汇合关 → 计分扣时（提示扣分/加时）→ 自动写入排行榜与颁发含 4 张打卡实景照的电子通关证书。
+- **完整闭环**：组队建档 → 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图）→ 4 站混合实景解谜（`facade_star_battle` / `arch_isis_extract` / `facade_nonogram` / `periodic_morse_telegraph`），依次赢取 4 枚四字成语 Feeder 密匙（`集思广益`、`世外桃源`、`学以致用`、`远见卓识`）→ 解锁真正的 **Shell Meta 终极关《校园四维几何子午蓝图》**（对齐 4 条几何轴线，沿黄金子午线垂直提取第 `2, 4, 3, 1` 字 → `思源致远`）→ 计分扣时、排行榜与含 4 张打卡实景照的电子通关证书。
 
 ### 5.2 单图自由出题工坊（Web Studio & CLI）
-- **Web 服务**：`./run_web.sh`（启动 `web_app.py` FastAPI 服务 + `src/web/index.html` 单页交互界面，默认 `cipher=grand_synthesis`，支持自定义上传、样例图快选、换一题智能轮换与历史记录）。
+- **Web 服务**：`./run_web.sh`（启动 `web_app.py` FastAPI 服务 + `src/web/index.html` 单页交互界面，支持 **PuzzleCat 解谜工坊** 与 **全维综合档案** 快捷预设、自定义上传、样例图快选、换一题智能轮换与历史记录）。
 - **命令行工具**：
-  - `python puzzle.py generate <image> --cipher grand_synthesis`（生成单题 JSON + 零外链 HTML 卡片 + 2×2 几何诊断图）
-  - `python puzzle.py list-ciphers`（查看全部 33 种密码清单）
+  - `python puzzle.py generate <image> --cipher puzzle_hunt`（生成零误差 PuzzleCat 实景解谜卡）
+  - `python puzzle.py generate <image> --cipher grand_synthesis`（生成全维综合密档 JSON + 零外链 HTML 卡片 + 2×2 几何诊断图）
+  - `python puzzle.py list-ciphers`（查看全部 36 种密码清单）
   - `python main.py <image>`（纯几何视觉分析与诊断图生成）
   - `./train.sh`（本地一键微调 Chinese-CLIP LoRA）
 
@@ -167,6 +175,6 @@
 
 ## 6. 自动化测试与质量保障
 
-`tests/` 目录下共有 **15 个测试模块**，覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 33 种密码、零外链 HTML 渲染、Web API 与定向越野 4+1 全流程：
-- 核心密码与引擎测试（`test_grand_synthesis.py`、`test_photo_native_ciphers.py`、`test_ciphers.py`、`test_mastermind.py`、`test_cryptic_visual_ciphers.py`、`test_puzzle.py`）：**50/50 全部通过**。
+`tests/` 目录下共有 **16 个测试模块**，覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 36 种密码（含 PuzzleCat 唯一解逻辑校验与 Shell Meta）、零外链 HTML 渲染、Web API 与定向越野 4+1 全流程：
+- 核心密码与引擎测试（`test_puzzlehunt.py`、`test_grand_synthesis.py`、`test_photo_native_ciphers.py`、`test_ciphers.py`、`test_mastermind.py`、`test_cryptic_visual_ciphers.py`、`test_puzzle.py`）：**56 项核心用例全部通过**（`test_puzzlehunt` 中 FastAPI Web 集成用例需在 `city_geo_puzzle` conda 环境下执行）。
 - 端到端集成测试：`test_web_app.py`、`test_campaign.py`、`test_dual_geo.py`、`test_geometry.py`、`test_glyph.py`、`test_lora.py`、`test_mode_arbitrator.py`、`test_models.py`、`smoke_test.py`。

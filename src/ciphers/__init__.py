@@ -66,6 +66,12 @@ from .photo_native_ciphers import (
     verify_tracing_overlay,
     verify_witness_trace,
 )
+from .puzzlehunt_ciphers import (
+    PUZZLE_HUNT_CIPHERS,
+    nonogram_line_clues,
+    solve_nonogram_5x5,
+    solve_star_battle_5x5,
+)
 from .registry import (
     ALL_CIPHERS,
     ALL_MASTERMIND_CIPHERS,
@@ -79,6 +85,7 @@ from .registry import (
     MASTERMIND_CORE_POOL,
     MASTERMIND_REGISTRY,
     PHOTO_NATIVE_REGISTRY,
+    PUZZLE_HUNT_REGISTRY,
     get_cipher,
     list_ciphers,
     select_cipher,
@@ -117,6 +124,8 @@ __all__ = [
     "PHOTO_NATIVE_REGISTRY",
     "PIGPEN_TABLE",
     "PIXEL_FONT_5X7",
+    "PUZZLE_HUNT_CIPHERS",
+    "PUZZLE_HUNT_REGISTRY",
     "SEMAPHORE_TABLE",
     "SUPPORTED_CHARS",
     "TRACING_ANGLE_TOL",
@@ -144,6 +153,7 @@ __all__ = [
     "list_ciphers",
     "load_glyph_idioms",
     "load_glyph_riddles",
+    "nonogram_line_clues",
     "normalize_answer",
     "pack_binary_matrix_b64",
     "rail_fence_decrypt",
@@ -157,6 +167,8 @@ __all__ = [
     "segments_bounds",
     "select_cipher",
     "solve_mirror_logic_chain",
+    "solve_nonogram_5x5",
+    "solve_star_battle_5x5",
     "solve_witness_trace",
     "text_to_segments",
     "unpack_binary_matrix_b64",

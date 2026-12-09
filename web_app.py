@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict
 import contextlib
+import copy
 from datetime import datetime, timezone
+import hashlib
 import io
 import json
 import logging
@@ -17,7 +20,7 @@ import warnings
 
 import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -32,6 +35,7 @@ from src.ciphers import (
     FULL_CIPHER_REGISTRY,
     GRAND_SYNTHESIS_REGISTRY,
     PHOTO_NATIVE_REGISTRY,
+    PUZZLE_HUNT_REGISTRY,
     compute_depth_strata_features,
     estimate_symmetry_axis_x,
     get_cipher,
@@ -66,6 +70,7 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 ALLOWED_MODES = ("auto", "grid", "circle", "symmetry", "perspective", "glyph")
 
 MODE_TITLES = {
+    "puzzle_hunt": "解谜工坊 (Puzzle Hunt)",
     "grand_synthesis": "全维综合档案 (Grand Synthesis)",
     "photo_native": "实景画布模式 (Photo-Native)",
     "grid": "网格模式",
@@ -166,6 +171,29 @@ def resolve_genre(raw_genre: str | None) -> str | None:
     if lowered in GENRE_ALIASES:
         return GENRE_ALIASES[lowered]
     return cleaned if cleaned in GENRE_LABELS else None
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class SafeOutputsStaticFiles(StaticFiles):
+    """Serve generated HTML cards & diagnostic images while blocking sensitive JSON/JSONL records."""
+
+    BLOCKED_SUFFIXES = (".json", ".jsonl")
+
+    async def get_response(self, path: str, scope) -> Any:
+        lowered = str(path or "").strip().lower()
+        if any(lowered.endswith(ext) for ext in self.BLOCKED_SUFFIXES):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "禁止通过静态目录直接访问谜题答案或会话 JSON 文件。"},
+            )
+        return await super().get_response(path, scope)
 
 
 def _rel_url(path: Path | None, root: Path, url_prefix: str) -> str | None:
@@ -273,6 +301,16 @@ class CampaignSolveRequest(BaseModel):
     stage: str = Field(default="auto", description="auto | checkpoint | meta")
 
 
+class DeviceTriggerRequest(BaseModel):
+    team_name: str = Field(default="探索小队", max_length=64, description="触发队名或玩家名")
+    event: str = Field(default="manual_trigger", max_length=64, description="事件类型")
+    message: str = Field(default="", max_length=500, description="自定义播报/小票附言")
+    mode: str | None = Field(default=None, description="可选覆盖 DEVICE_TRIGGER_MODE，如 log,tts,thermal_printer")
+    score: int | None = Field(default=None, description="可选得分")
+    rank: int | None = Field(default=None, description="可选排名")
+    fragments: list[str] = Field(default_factory=list, description="可选碎片字符列表")
+
+
 class PuzzleWebService:
     """Thread-safe singleton coordinator for vision models, puzzle generation, and history."""
 
@@ -317,6 +355,9 @@ class PuzzleWebService:
         self._lock = threading.Lock()
         self._vision: VisionModels | None = None
         self._puzzle_index: dict[str, Path] = {}
+        self._analysis_cache: OrderedDict[tuple[str, str, bool], dict[str, Any]] = OrderedDict()
+        self._analysis_cache_max = 24
+        self._analysis_cache_hits = 0
         self._refresh_puzzle_index()
 
     def _refresh_puzzle_index(self) -> None:
@@ -370,6 +411,8 @@ class PuzzleWebService:
             "cipher_count": len(ALL_REGISTERED_CIPHERS),
             "genres": genres,
             "loaded_models": loaded,
+            "analysis_cache_entries": len(self._analysis_cache),
+            "analysis_cache_hits": self._analysis_cache_hits,
         }
 
     def list_ciphers_info(self) -> dict[str, Any]:
@@ -384,17 +427,20 @@ class PuzzleWebService:
             }
             for c in ALL_REGISTERED_CIPHERS
         ]
+        ph_items = [item for item in items if item["mode"] == "puzzle_hunt"]
         gs_items = [item for item in items if item["mode"] == "grand_synthesis"]
         pn_items = [item for item in items if item["mode"] == "photo_native"]
         return {
             "total": len(items),
+            "puzzle_hunt_total": len(ph_items),
+            "puzzle_hunt_ciphers": ph_items,
             "grand_synthesis_total": len(gs_items),
             "grand_synthesis_ciphers": gs_items,
             "photo_native_total": len(pn_items),
             "photo_native_ciphers": pn_items,
             "modes": [
                 {"id": m, "title": MODE_TITLES[m]}
-                for m in ("grand_synthesis", "photo_native", "dual_geo", "grid", "circle", "symmetry", "perspective", "glyph", "mastermind")
+                for m in ("puzzle_hunt", "grand_synthesis", "photo_native", "dual_geo", "grid", "circle", "symmetry", "perspective", "glyph", "mastermind")
             ],
             "ciphers": items,
         }
@@ -493,13 +539,21 @@ class PuzzleWebService:
         analysis: dict[str, Any],
         exclude_cipher: str | None,
         *,
+        puzzle_hunt_only: bool = False,
         grand_synthesis_only: bool = False,
         photo_native_only: bool = False,
     ) -> str:
         if not exclude_cipher:
+            if puzzle_hunt_only:
+                return "puzzle_hunt"
             if grand_synthesis_only:
                 return "grand_synthesis"
             return "photo_native" if photo_native_only else "auto"
+        if puzzle_hunt_only or exclude_cipher in PUZZLE_HUNT_REGISTRY:
+            ph_pool = [c.name for c in PUZZLE_HUNT_REGISTRY.values() if c.name != exclude_cipher]
+            if ph_pool:
+                return ph_pool[uuid.uuid4().int % len(ph_pool)]
+            return "puzzle_hunt"
         if grand_synthesis_only or exclude_cipher in GRAND_SYNTHESIS_REGISTRY:
             gs_pool = [c.name for c in GRAND_SYNTHESIS_REGISTRY.values() if c.name != exclude_cipher]
             if gs_pool:
@@ -751,14 +805,14 @@ class PuzzleWebService:
 
         if mode not in ALLOWED_MODES:
             raise HTTPException(status_code=400, detail=f"不支持的几何模式：{mode}")
-        if cipher not in ("auto", "grand_synthesis", "photo_native") and cipher not in FULL_CIPHER_REGISTRY:
+        if cipher not in ("auto", "puzzle_hunt", "grand_synthesis", "photo_native") and cipher not in FULL_CIPHER_REGISTRY:
             raise HTTPException(status_code=400, detail=f"不支持的解密玩法：{cipher}")
         if difficulty not in ("normal", "hard", "mastermind"):
             raise HTTPException(status_code=400, detail=f"不支持的难度等级：{difficulty}")
 
         resolved_genre = resolve_genre(genre)
         effective_mode = mode
-        if cipher not in ("auto", "grand_synthesis", "photo_native", "dual_geo_chain") and effective_mode == "auto":
+        if cipher not in ("auto", "puzzle_hunt", "grand_synthesis", "photo_native", "dual_geo_chain") and effective_mode == "auto":
             plugin_mode = get_cipher(cipher).mode
             if plugin_mode in ALLOWED_MODES:
                 effective_mode = plugin_mode
@@ -770,28 +824,60 @@ class PuzzleWebService:
         with self._lock:
             image_bgr = analyzer_main.load_photo(image_path)
             vision_ref: VisionModels | None = None
+            img_sha256 = _file_sha256(image_path)
+            cache_key = (img_sha256, effective_mode, bool(full_diagnostic))
             try:
-                analysis, diag_path, wireframe_lines, glyph_match, vision_ref = self._run_analysis(
-                    image_bgr,
-                    image_path,
-                    effective_mode=effective_mode,
-                    full_diagnostic=full_diagnostic,
-                    run_id=run_id,
-                )
+                cached = self._analysis_cache.get(cache_key)
+                cache_valid = False
+                if cached is not None:
+                    c_diag = cached.get("diag_path")
+                    c_glyph = cached.get("glyph_overlay_path")
+                    if (c_diag is None or Path(c_diag).is_file()) and (c_glyph is None or Path(c_glyph).is_file()):
+                        cache_valid = True
+                    else:
+                        self._analysis_cache.pop(cache_key, None)
 
-                glyph_overlay_path: Path | None = None
-                if glyph_match:
-                    top1 = glyph_match[0]
-                    overlay_bgr = render_glyph_overlay(
+                if cache_valid and cached is not None:
+                    self._analysis_cache.move_to_end(cache_key)
+                    self._analysis_cache_hits += 1
+                    analysis = copy.deepcopy(cached["analysis"])
+                    diag_path = cached["diag_path"]
+                    wireframe_lines = list(cached["wireframe_lines"])
+                    glyph_match = copy.deepcopy(cached["glyph_match"])
+                    glyph_overlay_path = cached["glyph_overlay_path"]
+                else:
+                    analysis, diag_path, wireframe_lines, glyph_match, vision_ref = self._run_analysis(
                         image_bgr,
-                        wireframe_lines or [],
-                        top1["char"],
-                        score=top1["score"],
+                        image_path,
+                        effective_mode=effective_mode,
+                        full_diagnostic=full_diagnostic,
+                        run_id=run_id,
                     )
-                    ok, png = cv2.imencode(".png", overlay_bgr)
-                    if ok:
-                        glyph_overlay_path = self.puzzles_dir / f"{run_id}_glyph_overlay.png"
-                        analyzer_main._atomic_write(glyph_overlay_path, png.tobytes())
+
+                    glyph_overlay_path = None
+                    if glyph_match:
+                        top1 = glyph_match[0]
+                        overlay_bgr = render_glyph_overlay(
+                            image_bgr,
+                            wireframe_lines or [],
+                            top1["char"],
+                            score=top1["score"],
+                        )
+                        ok, png = cv2.imencode(".png", overlay_bgr)
+                        if ok:
+                            glyph_overlay_path = self.puzzles_dir / f"{run_id}_glyph_overlay.png"
+                            analyzer_main._atomic_write(glyph_overlay_path, png.tobytes())
+
+                    self._analysis_cache[cache_key] = {
+                        "analysis": copy.deepcopy(analysis),
+                        "diag_path": diag_path,
+                        "wireframe_lines": list(wireframe_lines or []),
+                        "glyph_match": copy.deepcopy(glyph_match),
+                        "glyph_overlay_path": glyph_overlay_path,
+                    }
+                    self._analysis_cache.move_to_end(cache_key)
+                    while len(self._analysis_cache) > self._analysis_cache_max:
+                        self._analysis_cache.popitem(last=False)
 
                 final_mode = str(analysis["mode"])
                 metrics_dict = analysis.setdefault("metrics", {})
@@ -854,10 +940,11 @@ class PuzzleWebService:
                     vision_ref.release()
 
             selected_cipher = cipher
-            if selected_cipher in ("auto", "grand_synthesis", "photo_native") and exclude_cipher:
+            if selected_cipher in ("auto", "puzzle_hunt", "grand_synthesis", "photo_native") and exclude_cipher:
                 selected_cipher = self._choose_next_cipher(
                     analysis,
                     exclude_cipher,
+                    puzzle_hunt_only=(selected_cipher == "puzzle_hunt"),
                     grand_synthesis_only=(selected_cipher == "grand_synthesis"),
                     photo_native_only=(selected_cipher == "photo_native"),
                 )
@@ -1237,8 +1324,51 @@ def create_app(
     def api_campaign_leaderboard(campaign_id: str) -> dict[str, Any]:
         return campaigns.get_leaderboard(campaign_id)
 
-    # Mount read-only static directories for seamless card/image preview.
-    app.mount("/outputs", StaticFiles(directory=str(service.outputs_dir)), name="outputs")
+    # -------------------- OpenClaw & Edge Hardware Bridge APIs --------------------
+
+    @app.get("/api/agent/last-event")
+    def api_agent_last_event() -> dict[str, Any]:
+        completion_event = None
+        if campaigns.last_event_path.is_file():
+            try:
+                completion_event = json.loads(campaigns.last_event_path.read_text(encoding="utf-8"))
+            except Exception:
+                completion_event = None
+        last_trigger = None
+        trigger_path = campaigns.state_dir / "last_device_trigger.json"
+        if trigger_path.is_file():
+            try:
+                last_trigger = json.loads(trigger_path.read_text(encoding="utf-8"))
+            except Exception:
+                last_trigger = None
+        return {
+            "has_completion_event": completion_event is not None,
+            "last_completion_event": completion_event,
+            "last_device_trigger": last_trigger,
+        }
+
+    @app.post("/api/device/trigger")
+    def api_device_trigger(req: DeviceTriggerRequest) -> dict[str, Any]:
+        from src.hardware_bridge import dispatch_device_trigger
+
+        payload: dict[str, Any] = {
+            "event": req.event,
+            "team_name": req.team_name,
+            "message": req.message,
+            "fragments": list(req.fragments),
+        }
+        if req.score is not None:
+            payload["score"] = req.score
+        if req.rank is not None:
+            payload["rank"] = req.rank
+        return dispatch_device_trigger(
+            payload,
+            modes=req.mode,
+            state_dir=campaigns.state_dir,
+        )
+
+    # Mount read-only static directories for seamless card/image preview (JSON/JSONL blocked with 403).
+    app.mount("/outputs", SafeOutputsStaticFiles(directory=str(service.outputs_dir)), name="outputs")
     if service.data_images_dir.is_dir():
         app.mount("/data/images", StaticFiles(directory=str(service.data_images_dir)), name="data_images")
 

@@ -344,6 +344,7 @@ class CampaignManager:
                 "title": meta_cfg.get("title", "终极汇合关"),
                 "story_text": meta_cfg.get("story_text", ""),
                 "riddle_prompt": meta_cfg.get("riddle_prompt", ""),
+                "meta_shell": meta_cfg.get("meta_shell"),
                 "hints": list(meta_cfg.get("hints") or []),
                 "solved": bool(session.get("completed", False)),
                 "hints_used": int((session.get("meta_puzzle") or {}).get("hints_used", 0)),

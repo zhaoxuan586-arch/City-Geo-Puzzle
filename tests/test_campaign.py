@@ -90,13 +90,13 @@ class CampaignModeEndToEndTest(unittest.TestCase):
         self.assertFalse(blank_data["passed"])
         self.assertEqual(blank_data["diagnostics"]["geometry_status"], "blank_image")
 
-        # 4. Run through all 4 checkpoints sequentially (all upgraded to Grand Synthesis dossiers!)
-        expected_fragments = ["思", "源", "致", "远"]
+        # 4. Run through all 4 checkpoints sequentially (upgraded to PuzzleCat + Shell Meta!)
+        expected_fragments = ["集思广益", "世外桃源", "学以致用", "远见卓识"]
         expected_modes = ["grid", "symmetry", "circle", "perspective"]
         expected_ciphers = [
-            "greek_polybius_manuscript",
-            "alchemy_pigpen_astrolabe",
-            "oriental_bagua_architecture",
+            "facade_star_battle",
+            "arch_isis_extract",
+            "facade_nonogram",
             "periodic_morse_telegraph",
         ]
 
@@ -177,6 +177,14 @@ class CampaignModeEndToEndTest(unittest.TestCase):
         self.assertEqual(pre_meta["current_stage_index"], 4)
         self.assertEqual([f["char"] for f in pre_meta["fragments"]], expected_fragments)
         self.assertIsNotNone(pre_meta["meta_puzzle"])
+        meta_shell = pre_meta["meta_puzzle"].get("meta_shell")
+        self.assertIsInstance(meta_shell, dict)
+        axes = meta_shell.get("axes") or []
+        self.assertEqual(len(axes), 4)
+        extracted = "".join(
+            expected_fragments[i][int(axes[i]["extract_index"]) - 1] for i in range(4)
+        )
+        self.assertEqual(extracted, "思源致远")
         self.assertEqual(pre_meta["total_hints_used"], 1)
         self.assertEqual(pre_meta["time_penalty_sec"], 30)
 

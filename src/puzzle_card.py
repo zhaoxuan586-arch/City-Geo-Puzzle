@@ -21,6 +21,7 @@ MODE_BADGES = {
     "glyph": ("象形汉字", "GLYPH RIDDLE"),
     "dual_geo": ("一图双关", "DUAL-GEO CHAIN"),
     "grand_synthesis": ("全维综合", "GRAND SYNTHESIS"),
+    "puzzle_hunt": ("解谜工坊", "PUZZLE HUNT"),
 }
 
 # Compact, dependency-free pure-JS SHA-256 (works reliably over file:// URLs).
@@ -1357,6 +1358,11 @@ def _render_cipher_payload_html(payload: dict[str, Any], *, widget_prefix: str =
 
         return render_grand_synthesis_html(payload, widget_prefix=widget_prefix)
 
+    if ptype == "puzzle_hunt":
+        from src.ciphers.puzzlehunt_render import render_puzzlehunt_html
+
+        return render_puzzlehunt_html(payload, widget_prefix=widget_prefix)
+
     return f"<pre class='cipher-fallback'>{esc(json.dumps(payload, ensure_ascii=False, indent=2))}</pre>"
 
 
@@ -1611,9 +1617,9 @@ def _render_progressive_hints_html(puzzle: dict[str, Any]) -> str:
             fallback,
         ]
     labels = [
-        ("💡 第 1 阶提示（微光）", "第 1 阶 · 微光指引"),
-        ("🔍 第 2 阶提示（破局）", "第 2 阶 · 破局点拨"),
-        ("🗝️ 第 3 阶提示（明示规则）", "第 3 阶 · 明示规则"),
+        ('<span class="hint-tier-num">01</span> 第 1 阶 · 微光指引', "第 1 阶 · 微光指引"),
+        ('<span class="hint-tier-num">02</span> 第 2 阶 · 破局点拨', "第 2 阶 · 破局点拨"),
+        ('<span class="hint-tier-num">03</span> 第 3 阶 · 明示规则', "第 3 阶 · 明示规则"),
     ]
     payload = puzzle.get("cipher_payload") or {}
     arch_chart_html = ""
@@ -1687,10 +1693,15 @@ def render_puzzle_card_html(
     ptype = str(payload_obj.get("type", ""))
     is_photo_native = ptype in ("tracing_overlay", "witness_trace", "gorogoa_slices")
     is_grand_synthesis = ptype == "grand_synthesis"
+    is_puzzle_hunt = ptype == "puzzle_hunt"
     is_canvas_direct_solve = ptype in ("tracing_overlay", "witness_trace")
 
     difficulty = str(puzzle.get("difficulty", "normal"))
-    if is_grand_synthesis:
+    if is_puzzle_hunt:
+        badge_zh = str(puzzle.get("cipher_display_name") or default_zh)
+        badge_en = str(puzzle.get("cipher_badge_en") or "PUZZLE HUNT")
+        diff_badge = '<span class="badge badge-grand-synthesis">解谜工坊 · PUZZLE HUNT</span>'
+    elif is_grand_synthesis:
         badge_zh = str(puzzle.get("cipher_display_name") or default_zh)
         badge_en = str(puzzle.get("cipher_badge_en") or "GRAND SYNTHESIS")
         diff_badge = '<span class="badge badge-grand-synthesis">全维实景综合档案 · GRAND SYNTHESIS</span>'
@@ -1760,7 +1771,11 @@ def render_puzzle_card_html(
         scratchpad_html = ""
         answer_form_html = ""
     else:
-        if is_grand_synthesis:
+        if is_puzzle_hunt:
+            from src.ciphers.puzzlehunt_render import render_puzzlehunt_hero_html
+
+            photo_section_html = render_puzzlehunt_hero_html(payload_obj, src_uri)
+        elif is_grand_synthesis:
             from src.ciphers.grand_synthesis_render import render_grand_synthesis_hero_html
 
             photo_section_html = render_grand_synthesis_hero_html(payload_obj, src_uri)
@@ -1769,13 +1784,17 @@ def render_puzzle_card_html(
         cipher_html = _render_cipher_payload_html(payload_obj)
         scratchpad_html = (
             '<details class="scratchpad-box">'
-            '<summary>📝 侦探草稿纸（Scratchpad · 随时记录字母、偏移量或排除思路）</summary>'
+            '<summary><span class="scratchpad-kicker">SCRATCHPAD</span><span>侦探草稿纸 · 随时记录字母、偏移量或排除思路</span></summary>'
             '<textarea id="detectiveScratchpad" class="scratchpad-area" placeholder="在此自由记录你的推理笔记、密钥候选或排除过程..."></textarea>'
             '<div class="scratchpad-actions"><button type="button" class="mini-btn" id="clearScratchpadBtn">清空草稿</button></div>'
             '</details>'
         )
-        if ptype == "gorogoa_slices":
-            ans_placeholder = "输入你拼出的单个汉字..."
+        if ptype == "gorogoa_slices" or (is_puzzle_hunt and payload_obj.get("subtype") == "facade_nonogram"):
+            ans_placeholder = "输入你推演出的单个汉字..."
+        elif is_puzzle_hunt and payload_obj.get("subtype") == "facade_star_battle":
+            ans_placeholder = "输入顶层到底层连读出的五言诗句..."
+        elif is_puzzle_hunt and payload_obj.get("subtype") == "arch_isis":
+            ans_placeholder = "输入按徽记圆点提取出的四字暗语..."
         elif is_grand_synthesis and payload_obj.get("subtype") == "oriental_bagua":
             ans_placeholder = "输入你破译出的四字成语..."
         elif is_grand_synthesis:
@@ -1789,6 +1808,24 @@ def render_puzzle_card_html(
             '</form>'
         )
 
+    has_workbench = bool(cipher_html.strip())
+    workbench_section_html = (
+        '<section class="arch-section arch-section-workbench">'
+        '<div class="section-kicker"><span class="kicker-num">03</span><span class="kicker-zh">实景工作台</span><span class="kicker-en">WORKBENCH</span></div>'
+        f'{cipher_html}'
+        '</section>'
+        if has_workbench
+        else ""
+    )
+    field_notes_num = "04" if has_workbench else "03"
+    verify_num = "05" if has_workbench else "04"
+    verify_label_zh = "画布交互核验" if is_canvas_direct_solve else "密语核验"
+    verify_note_html = (
+        '<p class="verify-canvas-note">本题直接在上方实景画布完成交互核验，达成目标后下方将自动解锁完整几何解析。</p>'
+        if is_canvas_direct_solve
+        else ""
+    )
+
     puzzle_id_js = json.dumps(str(puzzle.get("puzzle_id", "")))
     verify_hash_js = json.dumps(str(puzzle.get("verify_hash", "")))
 
@@ -1800,16 +1837,21 @@ def render_puzzle_card_html(
 <title>{esc(str(puzzle.get("riddle_title", "城市实景几何谜题")))}</title>
 <style>
   :root {{
-    --bg: #101318;
-    --surface: #181c24;
-    --surface-2: #202632;
-    --border: rgba(255, 255, 255, 0.09);
-    --text: #eceff4;
-    --muted: #98a2b3;
-    --cyan: #58e8ff;
-    --gold: #d8b566;
-    --emerald: #6cee80;
-    --danger: #ff6b7a;
+    --bg: #0a0b0e;
+    --surface: #12151d;
+    --surface-2: #171b24;
+    --surface-3: #1d222e;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --border-brass: rgba(214, 178, 110, 0.30);
+    --text: #edf0f5;
+    --text-soft: #c9d1df;
+    --muted: #828c9e;
+    --cyan: #5eead4;
+    --gold: #d6b26e;
+    --gold-bright: #efd59f;
+    --emerald: #4ade80;
+    --danger: #f87171;
     --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
     --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
     --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
@@ -1817,11 +1859,22 @@ def render_puzzle_card_html(
   * {{ box-sizing: border-box; }}
   body {{
     margin: 0;
-    padding: 28px 16px 56px;
-    background: radial-gradient(circle at top center, #1b2230 0%, var(--bg) 58%);
+    padding: 32px 18px 64px;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -8%, rgba(214, 178, 110, 0.08), transparent 64%),
+      linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+    background-size: 100% 100%, 44px 44px, 44px 44px;
     color: var(--text);
     font-family: var(--sans);
-    line-height: 1.65;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }}
+  body.in-iframe {{
+    padding: 0;
+    background: var(--surface);
+    background-image: none;
   }}
   .card {{
     max-width: 880px;
@@ -4161,9 +4214,606 @@ def render_puzzle_card_html(
   }}
   .gs-survey-bar {{
     display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 4px 2px;
+    padding: 8px 14px; background: rgba(10, 11, 14, 0.85); border-top: 1px solid var(--border);
   }}
-  .gs-survey-note {{ font-size: 12px; color: #c9b98d; }}
+  .gs-survey-note {{ font-size: 12px; color: var(--gold); }}
+
+  /* --- Puzzle Hunt (ISIS / Star Battle / Nonogram) --- */
+  .ph-isis-pin {{
+    position: absolute; transform: translate(-50%, -50%); pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }}
+  .ph-isis-badge {{
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(12, 13, 18, 0.88); border: 1.5px solid #ffd773;
+    color: #fff6dc; font-size: 12px; font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }}
+  .ph-isis-emblem {{ color: #ffd773; font-size: 14px; }}
+  .ph-isis-dots {{
+    padding: 2px 8px; border-radius: 999px;
+    background: rgba(214, 178, 110, 0.92); color: #121318;
+    font-size: 11px; letter-spacing: 2px; font-weight: 800;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }}
+  .ph-isis-slot-strip {{
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px;
+  }}
+  .ph-isis-slot-card {{
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(214, 178, 110, 0.08); border: 1px solid rgba(214, 178, 110, 0.3);
+    text-align: center;
+  }}
+  .ph-isis-slot-idx {{ font-size: 11px; color: var(--muted); }}
+  .ph-isis-slot-emb {{ font-size: 13px; font-weight: 700; color: var(--gold); margin: 2px 0; }}
+  .ph-isis-slot-dots {{ font-size: 12px; color: #fdf6e3; }}
+  .ph-isis-slot-dots span {{ font-size: 11px; color: var(--muted); }}
+  .ph-isis-list {{ display: flex; flex-direction: column; gap: 8px; }}
+  .ph-isis-row {{
+    padding: 10px 12px; border-radius: 10px;
+    background: rgba(14, 16, 22, 0.72); border: 1px solid var(--border);
+  }}
+  .ph-isis-row-head {{
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;
+  }}
+  .ph-isis-tag {{ font-size: 12px; font-weight: 700; color: var(--gold); }}
+  .ph-isis-sort-btns {{ display: inline-flex; gap: 6px; }}
+  .ph-isis-clue-text {{ font-size: 13.5px; color: var(--ink); line-height: 1.55; margin-bottom: 8px; }}
+  .ph-isis-input-bar {{ display: flex; align-items: center; gap: 10px; }}
+  .ph-isis-word-input {{
+    flex: 1; padding: 7px 11px; border-radius: 8px;
+    background: rgba(8, 10, 14, 0.85); border: 1px solid var(--border-strong);
+    color: #fff6dc; font-size: 14px; letter-spacing: 2px;
+  }}
+  .ph-isis-pick-badge {{
+    min-width: 44px; height: 34px; border-radius: 8px;
+    display: inline-grid; place-items: center;
+    background: rgba(214, 178, 110, 0.16); border: 1px solid var(--gold);
+    color: #ffd773; font-size: 16px; font-weight: 800;
+  }}
+  .ph-sb-stage, .ph-nono-stage {{ display: flex; justify-content: center; margin: 12px 0; }}
+  .ph-sb-grid {{
+    display: grid; grid-template-columns: repeat(5, 58px); grid-template-rows: repeat(5, 58px);
+    border: 2.5px solid #ffd773; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }}
+  .ph-sb-cell {{
+    position: relative; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0; color: #f6efe0; transition: transform 0.12s, box-shadow 0.12s;
+  }}
+  .ph-sb-cell:hover {{ filter: brightness(1.15); }}
+  .ph-sb-ch {{ font-size: 20px; font-weight: 700; z-index: 1; text-shadow: 0 1px 4px rgba(0,0,0,0.65); }}
+  .ph-sb-mark {{
+    position: absolute; top: 3px; right: 5px; font-size: 13px; font-weight: 800; pointer-events: none;
+  }}
+  .ph-sb-cell[data-sb-state="1"] {{
+    box-shadow: inset 0 0 0 2.5px #ffd773, 0 0 14px rgba(255, 215, 115, 0.35);
+  }}
+  .ph-sb-cell[data-sb-state="1"] .ph-sb-mark::after {{ content: "★"; color: #ffd773; }}
+  .ph-sb-cell[data-sb-state="2"] {{ opacity: 0.48; }}
+  .ph-sb-cell[data-sb-state="2"] .ph-sb-mark::after {{ content: "✕"; color: #e2e8f0; }}
+  .ph-sb-cell.sb-conflict {{
+    box-shadow: inset 0 0 0 3px #f87171 !important;
+  }}
+  .ph-sb-status {{
+    text-align: center; font-size: 12.5px; color: var(--muted); margin-bottom: 8px;
+  }}
+  .ph-sb-status.sb-ok {{ color: #6ee7b7; font-weight: 700; }}
+  .ph-sb-status.sb-err {{ color: #fca5a5; font-weight: 700; }}
+  .ph-nono-grid {{
+    display: grid; grid-template-columns: 74px repeat(5, 50px); grid-template-rows: 62px repeat(5, 50px);
+    gap: 3px; background: rgba(12, 14, 20, 0.9); padding: 10px; border-radius: 12px;
+    border: 1px solid rgba(214, 178, 110, 0.35);
+  }}
+  .ph-nono-corner {{
+    display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--gold);
+  }}
+  .ph-nono-col-clue {{
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px;
+    padding-bottom: 5px; font-size: 13px; font-weight: 700; color: var(--ink);
+    border-radius: 6px; background: rgba(255, 255, 255, 0.03);
+  }}
+  .ph-nono-row-clue {{
+    display: flex; justify-content: flex-end; align-items: center; padding-right: 10px;
+    font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: 2px;
+    border-radius: 6px; background: rgba(255, 255, 255, 0.03);
+  }}
+  .ph-nono-col-clue.nono-ok, .ph-nono-row-clue.nono-ok {{
+    color: #6ee7b7; background: rgba(52, 211, 153, 0.14);
+  }}
+  .ph-nono-cell {{
+    border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(24, 28, 38, 0.9); cursor: pointer; position: relative;
+    transition: background 0.12s, transform 0.1s;
+  }}
+  .ph-nono-cell[data-nono-state="1"] {{
+    background: linear-gradient(135deg, #ffd773, #d69e2e);
+    border-color: #fff6dc;
+    box-shadow: 0 0 12px rgba(255, 215, 115, 0.38);
+  }}
+  .ph-nono-cell[data-nono-state="2"]::after {{
+    content: "✕"; position: absolute; inset: 0; display: grid; place-items: center;
+    color: rgba(148, 163, 184, 0.72); font-size: 15px; font-weight: 700;
+  }}
+  .ph-nono-synth-bar {{
+    margin: 10px 0 6px; padding: 10px 14px; border-radius: 10px;
+    background: rgba(214, 178, 110, 0.1); border: 1px solid rgba(214, 178, 110, 0.34);
+    font-size: 13.5px; color: #f8efd8;
+  }}
+  @media (max-width: 600px) {{
+    .ph-isis-slot-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+    .ph-sb-grid {{ grid-template-columns: repeat(5, 48px); grid-template-rows: repeat(5, 48px); }}
+    .ph-nono-grid {{ grid-template-columns: 58px repeat(5, 42px); grid-template-rows: 52px repeat(5, 42px); }}
+  }}
+
+  /* --- Obsidian & Brushed Brass Archival Refinement Layer --- */
+  .card {{
+    max-width: 900px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(214, 178, 110, 0.06);
+  }}
+  body.in-iframe .card {{
+    max-width: 100%;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }}
+  .topbar {{
+    padding: 14px 28px;
+    background: rgba(10, 11, 14, 0.72);
+    border-bottom: 1px solid var(--border);
+  }}
+  .badge {{
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    background: rgba(214, 178, 110, 0.12);
+    color: var(--gold-bright);
+    border: 1px solid var(--border-brass);
+  }}
+  .badge-hard {{
+    background: rgba(214, 178, 110, 0.18);
+    color: var(--gold-bright);
+    border-color: rgba(214, 178, 110, 0.48);
+  }}
+  .badge-photo-native {{
+    background: rgba(94, 234, 212, 0.10);
+    color: var(--cyan);
+    border-color: rgba(94, 234, 212, 0.34);
+  }}
+  .badge-mastermind {{
+    background: rgba(248, 113, 113, 0.12);
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.36);
+  }}
+  .badge-grand-synthesis {{
+    background: linear-gradient(135deg, rgba(214, 178, 110, 0.20), rgba(94, 234, 212, 0.10));
+    border: 1px solid rgba(214, 178, 110, 0.48);
+    color: var(--gold-bright);
+  }}
+  .badge-sub {{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }}
+  .topbar-id {{
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+  }}
+  .photo-wrap {{
+    background: #08090c;
+    border-bottom: 1px solid var(--border);
+  }}
+  .photo-caption {{
+    left: 16px;
+    bottom: 14px;
+    padding: 5px 11px;
+    border-radius: 6px;
+    background: rgba(10, 11, 14, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: var(--text-soft);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+  }}
+  .content {{
+    padding: 28px 32px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }}
+  /* Orderly Archival Chapters */
+  .arch-section {{
+    position: relative;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+  }}
+  .arch-section:first-child {{
+    padding-top: 0;
+    border-top: none;
+  }}
+  .section-kicker {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }}
+  .kicker-num {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(214, 178, 110, 0.12);
+    border: 1px solid var(--border-brass);
+    color: var(--gold);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }}
+  .kicker-zh {{
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }}
+  .kicker-en {{
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }}
+  .section-kicker::after {{
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), transparent);
+  }}
+  .lit-card {{
+    margin: 0;
+    padding: 20px 24px;
+    background: linear-gradient(135deg, rgba(214, 178, 110, 0.08), rgba(214, 178, 110, 0.015));
+    border: 1px solid rgba(214, 178, 110, 0.18);
+    border-left: 3px solid var(--gold);
+    border-radius: 4px 10px 10px 4px;
+  }}
+  .lit-quote {{
+    margin: 0 0 12px;
+    font-family: var(--serif);
+    font-size: 17.5px;
+    line-height: 1.9;
+    color: #f3e8cf;
+    letter-spacing: 0.02em;
+  }}
+  .lit-meta {{
+    font-size: 13px;
+    color: var(--gold);
+  }}
+  .lit-sim {{
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(214, 178, 110, 0.10);
+    border: 1px solid rgba(214, 178, 110, 0.24);
+    color: var(--gold-bright);
+  }}
+  h1 {{
+    margin: 0 0 12px;
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.38;
+    color: var(--text);
+    letter-spacing: 0.03em;
+  }}
+  .riddle-body {{
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 15px;
+    line-height: 1.82;
+  }}
+  .cipher-block {{
+    margin: 0;
+    padding: 20px 22px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }}
+  .cipher-label {{
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }}
+  .ciphertext-box {{
+    background: #0d1017;
+    border: 1px dashed rgba(214, 178, 110, 0.42);
+    color: var(--gold-bright);
+    border-radius: 10px;
+  }}
+  .cipher-table th {{
+    background: rgba(214, 178, 110, 0.08);
+    color: var(--gold-bright);
+    border-color: var(--border);
+  }}
+  .cipher-table td {{
+    border-color: var(--border);
+  }}
+  .matrix-table td {{
+    background: rgba(10, 11, 14, 0.55);
+  }}
+  .tool-btn {{
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border-brass);
+    background: rgba(214, 178, 110, 0.10);
+    color: var(--gold-bright);
+    font-size: 13px;
+    font-weight: 600;
+  }}
+  .tool-btn:hover {{
+    background: rgba(214, 178, 110, 0.20);
+    border-color: rgba(214, 178, 110, 0.52);
+  }}
+  .mini-btn {{
+    padding: 5px 11px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text-soft);
+    font-size: 12px;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }}
+  .mini-btn:hover {{
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(214, 178, 110, 0.36);
+    color: var(--text);
+  }}
+  .mini-btn.active {{
+    background: rgba(214, 178, 110, 0.16);
+    border-color: var(--border-brass);
+    color: var(--gold-bright);
+  }}
+  .hard-wrapper {{ margin-bottom: 0; gap: 14px; }}
+  .hard-stage {{
+    padding: 18px;
+    border-radius: 12px;
+    background: rgba(10, 11, 14, 0.42);
+    border: 1px solid var(--border-strong);
+  }}
+  .hard-stage-2 {{ border-color: var(--border-brass); }}
+  /* Field Notes: Progressive Hints + Scratchpad */
+  .field-notes-stack {{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }}
+  .progressive-hints {{
+    margin: 0;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }}
+  .hint-bar-label {{
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    letter-spacing: 0.03em;
+  }}
+  .hint-tier-btn {{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    border: 1px solid var(--border-brass);
+    background: rgba(214, 178, 110, 0.09);
+    color: var(--gold-bright);
+    font-size: 12.5px;
+    font-weight: 600;
+  }}
+  .hint-tier-num {{
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(214, 178, 110, 0.18);
+    color: var(--gold);
+  }}
+  .hint-tier-btn:hover:not(:disabled) {{
+    background: rgba(214, 178, 110, 0.18);
+  }}
+  .hint-tier-btn.revealed {{
+    border-color: rgba(94, 234, 212, 0.36);
+    background: rgba(94, 234, 212, 0.10);
+    color: var(--cyan);
+  }}
+  .hint-tier-btn.revealed .hint-tier-num {{
+    background: rgba(94, 234, 212, 0.16);
+    color: var(--cyan);
+  }}
+  .hint-tier-card {{
+    padding: 12px 15px;
+    border-radius: 9px;
+    background: #0d1017;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--gold);
+  }}
+  .scratchpad-box {{
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }}
+  .scratchpad-box summary {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-soft);
+  }}
+  .scratchpad-box summary::-webkit-details-marker {{ display: none; }}
+  .scratchpad-kicker {{
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(94, 234, 212, 0.10);
+    border: 1px solid rgba(94, 234, 212, 0.25);
+    color: var(--cyan);
+  }}
+  .scratchpad-area {{
+    background: #0b0d12;
+    border: 1px solid var(--border-strong);
+    color: var(--gold-bright);
+  }}
+  /* Verification Dock */
+  .verification-dock {{
+    padding: 18px 20px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(214, 178, 110, 0.06), rgba(18, 21, 29, 0.85));
+    border: 1px solid var(--border-brass);
+  }}
+  .verify-canvas-note {{
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-soft);
+  }}
+  .answer-input {{
+    padding: 13px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: #0b0d12;
+    color: var(--text);
+    font-size: 16px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }}
+  .answer-input:focus {{
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(214, 178, 110, 0.16);
+  }}
+  .submit-btn {{
+    padding: 13px 26px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #e5c686, #c69a4b);
+    color: #0c0e13;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow: 0 6px 20px rgba(214, 178, 110, 0.22);
+  }}
+  .submit-btn:hover {{
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(214, 178, 110, 0.30);
+  }}
+  .feedback {{ margin-top: 12px; min-height: 22px; font-size: 13.5px; }}
+  .feedback:empty {{ margin-top: 0; min-height: 0; }}
+  /* Archival Unlock Panel */
+  .unlock-panel {{
+    margin-top: 20px;
+    padding: 24px 26px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, rgba(74, 222, 128, 0.09), rgba(18, 21, 29, 0.94));
+    border: 1px solid rgba(74, 222, 128, 0.35);
+  }}
+  .unlock-title {{
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--emerald);
+    letter-spacing: 0.03em;
+  }}
+  .steps-list {{
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step-counter;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--text-soft);
+    font-size: 14px;
+  }}
+  .steps-list li {{
+    position: relative;
+    counter-increment: step-counter;
+    padding: 10px 14px 10px 44px;
+    margin: 0;
+    border-radius: 8px;
+    background: rgba(10, 11, 14, 0.45);
+    border: 1px solid var(--border);
+    line-height: 1.65;
+  }}
+  .steps-list li::before {{
+    content: counter(step-counter, decimal-leading-zero);
+    position: absolute;
+    left: 12px;
+    top: 11px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--emerald);
+    background: rgba(74, 222, 128, 0.12);
+    border: 1px solid rgba(74, 222, 128, 0.28);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }}
+  /* Grand Synthesis Dossier Harmonization */
+  .gs-clue-card {{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }}
+  .gs-clue-icon {{
+    background: rgba(214, 178, 110, 0.14);
+    border: 1px solid var(--border-brass);
+    color: var(--gold-bright);
+  }}
+  .gs-artifact-box {{
+    background: linear-gradient(160deg, #151923, #0e1118);
+    border: 1px solid var(--border-brass);
+  }}
+  .gs-ref-details {{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }}
+  .gs-survey-stage {{
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: #08090c;
+  }}
+  @media (max-width: 640px) {{
+    .topbar {{ padding: 12px 16px; }}
+    .content {{ padding: 20px 18px 26px; gap: 22px; }}
+    h1 {{ font-size: 21px; }}
+    .lit-card {{ padding: 16px 18px; }}
+    .verification-dock {{ padding: 14px 16px; }}
+  }}
 </style>
 </head>
 <body>
@@ -4174,7 +4824,7 @@ def render_puzzle_card_html(
         <span class="badge-sub">{esc(badge_en)}</span>
         {diff_badge}
       </div>
-      <span class="badge-sub">ID: {esc(str(puzzle.get("puzzle_id", "")))}</span>
+      <span class="badge-sub topbar-id">ID: {esc(str(puzzle.get("puzzle_id", "")))}</span>
     </header>
 
     <section class="photo-wrap">
@@ -4182,33 +4832,49 @@ def render_puzzle_card_html(
     </section>
 
     <section class="content">
-      <blockquote class="lit-card">
-        <p class="lit-quote">“{excerpt}”</p>
-        <div class="lit-meta">
-          <span>—— {author} {work}</span>
-          {sim_badge}
+      <section class="arch-section arch-section-epigraph">
+        <div class="section-kicker"><span class="kicker-num">01</span><span class="kicker-zh">诗境引子</span><span class="kicker-en">EPIGRAPH</span></div>
+        <blockquote class="lit-card">
+          <p class="lit-quote">“{excerpt}”</p>
+          <div class="lit-meta">
+            <span>—— {author} {work}</span>
+            {sim_badge}
+          </div>
+        </blockquote>
+      </section>
+
+      <section class="arch-section arch-section-briefing">
+        <div class="section-kicker"><span class="kicker-num">02</span><span class="kicker-zh">谜案卷宗</span><span class="kicker-en">BRIEFING</span></div>
+        <h1>{esc(str(puzzle.get("riddle_title", "")))}</h1>
+        <p class="riddle-body">{riddle_body_html}</p>
+      </section>
+
+      {workbench_section_html}
+
+      <section class="arch-section arch-section-notes">
+        <div class="section-kicker"><span class="kicker-num">{field_notes_num}</span><span class="kicker-zh">侦探锦囊与草稿</span><span class="kicker-en">FIELD NOTES</span></div>
+        <div class="field-notes-stack">
+          {hints_html}
+          {scratchpad_html}
         </div>
-      </blockquote>
+      </section>
 
-      <h1>{esc(str(puzzle.get("riddle_title", "")))}</h1>
-      <p class="riddle-body">{riddle_body_html}</p>
+      <section class="arch-section arch-section-verify">
+        <div class="section-kicker"><span class="kicker-num">{verify_num}</span><span class="kicker-zh">{verify_label_zh}</span><span class="kicker-en">VERIFICATION</span></div>
+        <div class="verification-dock">
+          {verify_note_html}
+          {answer_form_html}
+          <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+        </div>
 
-      {cipher_html}
-
-      {hints_html}
-
-      {scratchpad_html}
-
-      {answer_form_html}
-      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
-
-      <section id="unlockPanel" class="unlock-panel" aria-live="polite">
-        <h2 class="unlock-title">解密成功 · 视觉几何全息解析已解锁</h2>
-        {glyph_reveal_html if mode == 'glyph' else diag_img_html}
-        <ol class="steps-list">
-          {steps_html}
-        </ol>
-        {'' if mode == 'glyph' else glyph_reveal_html}
+        <section id="unlockPanel" class="unlock-panel" aria-live="polite">
+          <h2 class="unlock-title">解密成功 · 视觉几何全息解析已解锁</h2>
+          {glyph_reveal_html if mode == 'glyph' else diag_img_html}
+          <ol class="steps-list">
+            {steps_html}
+          </ol>
+          {'' if mode == 'glyph' else glyph_reveal_html}
+        </section>
       </section>
     </section>
   </main>
@@ -4216,6 +4882,7 @@ def render_puzzle_card_html(
 <script>
 {_PURE_JS_SHA256}
 (function () {{
+  try {{ if (window.self !== window.top) document.body.classList.add("in-iframe"); }} catch (_) {{}}
   const PUZZLE_ID = {puzzle_id_js};
   const EXPECTED_HASH = {verify_hash_js};
   const form = document.getElementById("puzzleForm");
@@ -5871,6 +6538,191 @@ def render_puzzle_card_html(
     }}
     shiftIn.addEventListener('input', renderPoly);
     boustroChk.addEventListener('change', renderPoly);
+  }});
+
+  // --- Puzzle Hunt Interactive Workbenches (ISIS / Star Battle / Nonogram) ---
+  document.querySelectorAll('[data-ph-isis-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-isis-widget');
+    var dots = [];
+    try {{ dots = JSON.parse(root.getAttribute('data-isis-dots') || '[]'); }} catch (e) {{}}
+    var listEl = root.querySelector('[data-isis-list="' + wid + '"]');
+    var resultEl = root.querySelector('[data-isis-result="' + wid + '"]');
+    var clearBtn = root.querySelector('[data-isis-clear="' + wid + '"]');
+    if (!listEl) return;
+
+    function refreshIsis() {{
+      var rows = Array.prototype.slice.call(listEl.querySelectorAll('[data-isis-row]'));
+      var out = [];
+      rows.forEach(function (row, idx) {{
+        var inp = row.querySelector('[data-isis-word]');
+        var badge = row.querySelector('[data-isis-pick]');
+        var word = (inp && inp.value || '').replace(/\s+/g, '');
+        var d = Number(dots[idx] || 1);
+        var ch = (word.length >= d) ? word.charAt(d - 1) : '·';
+        if (badge) badge.textContent = ch;
+        out.push(ch);
+      }});
+      if (resultEl) {{
+        var joined = out.join('');
+        resultEl.textContent = joined.indexOf('·') === -1 ? joined : out.join(' ');
+      }}
+    }}
+
+    listEl.addEventListener('click', function (ev) {{
+      var upBtn = ev.target.closest('[data-isis-up]');
+      var downBtn = ev.target.closest('[data-isis-down]');
+      if (!upBtn && !downBtn) return;
+      var row = ev.target.closest('[data-isis-row]');
+      if (!row) return;
+      if (upBtn && row.previousElementSibling) {{
+        listEl.insertBefore(row, row.previousElementSibling);
+        refreshIsis();
+      }} else if (downBtn && row.nextElementSibling) {{
+        listEl.insertBefore(row.nextElementSibling, row);
+        refreshIsis();
+      }}
+    }});
+    listEl.addEventListener('input', refreshIsis);
+    if (clearBtn) {{
+      clearBtn.addEventListener('click', function () {{
+        listEl.querySelectorAll('[data-isis-word]').forEach(function (inp) {{ inp.value = ''; }});
+        refreshIsis();
+      }});
+    }}
+    refreshIsis();
+  }});
+
+  document.querySelectorAll('[data-ph-sb-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-sb-widget');
+    var regions = [];
+    try {{ regions = JSON.parse(root.getAttribute('data-sb-regions') || '[]'); }} catch (e) {{}}
+    var cells = Array.prototype.slice.call(root.querySelectorAll('.ph-sb-cell'));
+    var statusEl = root.querySelector('[data-sb-status="' + wid + '"]');
+    var readoutEl = root.querySelector('[data-sb-readout="' + wid + '"]');
+    var clearBtn = root.querySelector('[data-sb-clear="' + wid + '"]');
+
+    function refreshSb() {{
+      var stars = [];
+      cells.forEach(function (c) {{
+        c.classList.remove('sb-conflict');
+        if (c.getAttribute('data-sb-state') === '1') {{
+          stars.push({{
+            el: c,
+            r: Number(c.getAttribute('data-sb-r')),
+            c: Number(c.getAttribute('data-sb-c')),
+            reg: Number(c.getAttribute('data-sb-reg')),
+            ch: c.getAttribute('data-sb-ch') || ''
+          }});
+        }}
+      }});
+      var conflicts = 0;
+      for (var i = 0; i < stars.length; i++) {{
+        for (var j = i + 1; j < stars.length; j++) {{
+          var a = stars[i], b = stars[j];
+          if (a.r === b.r || a.c === b.c || a.reg === b.reg || (Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1)) {{
+            a.el.classList.add('sb-conflict');
+            b.el.classList.add('sb-conflict');
+            conflicts++;
+          }}
+        }}
+      }}
+      var rowChars = ['_', '_', '_', '_', '_'];
+      stars.forEach(function (s) {{ if (rowChars[s.r] === '_') rowChars[s.r] = s.ch; }});
+      if (readoutEl) readoutEl.textContent = rowChars.join(' ');
+      if (statusEl) {{
+        statusEl.classList.remove('sb-ok', 'sb-err');
+        if (conflicts > 0) {{
+          statusEl.classList.add('sb-err');
+          statusEl.textContent = '已点亮星灯：' + stars.length + ' / 5 · 存在规则冲突（同行/同列/同色区或相邻）';
+        }} else if (stars.length === 5) {{
+          statusEl.classList.add('sb-ok');
+          statusEl.textContent = '✓ 5 颗星灯完美满足全部规则！请提交下方连读五言诗句。';
+        }} else {{
+          statusEl.textContent = '已点亮星灯：' + stars.length + ' / 5 · 等待推演';
+        }}
+      }}
+    }}
+
+    cells.forEach(function (cell) {{
+      cell.addEventListener('click', function () {{
+        var st = (Number(cell.getAttribute('data-sb-state') || '0') + 1) % 3;
+        cell.setAttribute('data-sb-state', String(st));
+        refreshSb();
+      }});
+    }});
+    if (clearBtn) {{
+      clearBtn.addEventListener('click', function () {{
+        cells.forEach(function (c) {{ c.setAttribute('data-sb-state', '0'); }});
+        refreshSb();
+      }});
+    }}
+    refreshSb();
+  }});
+
+  document.querySelectorAll('[data-ph-nono-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-nono-widget');
+    var cfg = {{ row_clues: [], col_clues: [] }};
+    try {{ cfg = JSON.parse(root.getAttribute('data-nono-cfg') || '{{}}'); }} catch (e) {{}}
+    var cells = Array.prototype.slice.call(root.querySelectorAll('.ph-nono-cell'));
+    var statusEl = root.querySelector('[data-nono-status="' + wid + '"]');
+    var clearBtn = root.querySelector('[data-nono-clear="' + wid + '"]');
+
+    function lineRuns(bits) {{
+      var runs = [], cur = 0;
+      for (var i = 0; i < bits.length; i++) {{
+        if (bits[i]) cur++;
+        else if (cur > 0) {{ runs.push(cur); cur = 0; }}
+      }}
+      if (cur > 0) runs.push(cur);
+      return runs.length ? runs : [0];
+    }}
+    function sameArr(a, b) {{
+      if (!a || !b || a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) {{ if (Number(a[i]) !== Number(b[i])) return false; }}
+      return true;
+    }}
+    function refreshNono() {{
+      var grid = [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]];
+      cells.forEach(function (c) {{
+        var r = Number(c.getAttribute('data-nono-r'));
+        var col = Number(c.getAttribute('data-nono-c'));
+        grid[r][col] = c.getAttribute('data-nono-state') === '1' ? 1 : 0;
+      }});
+      var okCount = 0;
+      for (var r = 0; r < 5; r++) {{
+        var okR = sameArr(lineRuns(grid[r]), cfg.row_clues[r] || [0]);
+        var elR = root.querySelector('[data-nono-row-clue="' + r + '"]');
+        if (elR) elR.classList.toggle('nono-ok', okR);
+        if (okR) okCount++;
+      }}
+      for (var col = 0; col < 5; col++) {{
+        var colBits = [grid[0][col], grid[1][col], grid[2][col], grid[3][col], grid[4][col]];
+        var okC = sameArr(lineRuns(colBits), cfg.col_clues[col] || [0]);
+        var elC = root.querySelector('[data-nono-col-clue="' + col + '"]');
+        if (elC) elC.classList.toggle('nono-ok', okC);
+        if (okC) okCount++;
+      }}
+      if (statusEl) {{
+        statusEl.textContent = okCount === 10
+          ? '✓ 全部 10 条行列线索已满足！像素古字已显影，请结合下方合字线索作答。'
+          : ('已满足行列：' + okCount + ' / 10');
+      }}
+    }}
+
+    cells.forEach(function (cell) {{
+      cell.addEventListener('click', function () {{
+        var st = (Number(cell.getAttribute('data-nono-state') || '0') + 1) % 3;
+        cell.setAttribute('data-nono-state', String(st));
+        refreshNono();
+      }});
+    }});
+    if (clearBtn) {{
+      clearBtn.addEventListener('click', function () {{
+        cells.forEach(function (c) {{ c.setAttribute('data-nono-state', '0'); }});
+        refreshNono();
+      }});
+    }}
+    refreshNono();
   }});
 
 }})();

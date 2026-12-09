@@ -351,9 +351,10 @@ def build_puzzle_from_analysis(
     is_mastermind_plugin = plugin.mode == "mastermind"
     is_photo_native_plugin = plugin.mode == "photo_native"
     is_grand_synthesis_plugin = plugin.mode == "grand_synthesis"
+    is_puzzle_hunt_plugin = plugin.mode == "puzzle_hunt"
     effective_difficulty = "mastermind" if (is_mastermind_plugin and difficulty == "normal") else difficulty
 
-    if is_grand_synthesis_plugin:
+    if is_grand_synthesis_plugin or is_puzzle_hunt_plugin:
         from src.multifeature_extractor import extract_multifeature_profile
 
         enriched_analysis["_multifeature"] = extract_multifeature_profile(
@@ -366,7 +367,7 @@ def build_puzzle_from_analysis(
     rng_seed = seed if seed is not None else stable_seed(f"{base_seed_key}:{plugin.name}:{effective_difficulty}")
     rng = random.Random(rng_seed)
 
-    skip_hard_layer = is_photo_native_plugin or is_grand_synthesis_plugin
+    skip_hard_layer = is_photo_native_plugin or is_grand_synthesis_plugin or is_puzzle_hunt_plugin
     layer1_secret = None if (effective_difficulty == "hard" and not skip_hard_layer) else secret
     enriched_analysis["_difficulty"] = effective_difficulty
     core = plugin.generate(enriched_analysis, literature, layer1_secret, rng)
