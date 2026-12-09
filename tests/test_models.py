@@ -73,6 +73,12 @@ class DeviceAndLineContract(unittest.TestCase):
             self.assertGreater(len(lines), 0)
             self.assertIn("fixture decoder error", engine.last_line_error)
 
+        low_mem_engine = vm.VisionModels("cpu", local_files_only=True, low_memory=True)
+        with patch.dict(sys.modules, {"controlnet_aux": aux, "controlnet_aux.mlsd.utils": decoder}):
+            lines, backend = low_mem_engine.detect_lines(frame())
+            self.assertEqual(backend, "mlsd")
+            self.assertEqual(low_mem_engine.loaded_models, ())
+
 
 @unittest.skipUnless(HAS_HF, "optional model dependencies not installed")
 class ModelContract(unittest.TestCase):
@@ -165,10 +171,20 @@ class ModelContract(unittest.TestCase):
             self.assertIn(winner, scores)
             self.assertEqual(scores.keys(), prompts.keys())
             self.assertAlmostEqual(sum(scores.values()), 1.0, places=6)
+            lora_img_emb = models.encode_image(image)
+            lora_txt_emb = models.encode_texts(["方形", "圆"])
+            self.assertEqual(lora_img_emb.shape, (16,))
+            self.assertEqual(lora_txt_emb.shape, (2, 16))
+            self.assertTrue(np.isfinite(lora_img_emb).all())
+            self.assertTrue(np.isfinite(lora_txt_emb).all())
             models.release_clip()
             plain = vm.VisionModels(device, local_files_only=True)
             _, plain_scores = plain.classify(image, prompts)
+            plain_img_emb = plain.encode_image(image)
+            plain_txt_emb = plain.encode_texts(["方形", "圆"])
             self.assertFalse(np.allclose(list(plain_scores.values()), list(scores.values())))
+            self.assertFalse(np.allclose(plain_img_emb, lora_img_emb))
+            self.assertFalse(np.allclose(plain_txt_emb, lora_txt_emb))
             plain.release()
 
     def test_cpu(self):

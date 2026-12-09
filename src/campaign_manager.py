@@ -1,0 +1,816 @@
+"""City/Campus Orienteering Campaign Manager (state persistence, visual check-in, scoring, completion hooks)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import logging
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import threading
+import time
+from typing import Any, Callable
+import urllib.request
+import uuid
+
+from fastapi import HTTPException
+
+import main as analyzer_main
+from src.ciphers import normalize_answer
+
+logger = logging.getLogger("city_geo_puzzle.campaign")
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+DEFAULT_CAMPAIGNS_DIR = ROOT_DIR / "data" / "campaigns"
+DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
+
+MODE_LABELS_ZH = {
+    "grid": "网格立面",
+    "symmetry": "中轴对称",
+    "circle": "圆环穹顶",
+    "perspective": "纵深透视",
+    "glyph": "象形汉字",
+}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+class CampaignManager:
+    """Manages orienteering campaign routes, persistent team sessions, visual check-in, and leaderboards."""
+
+    def __init__(
+        self,
+        *,
+        campaigns_dir: Path = DEFAULT_CAMPAIGNS_DIR,
+        outputs_dir: Path = DEFAULT_OUTPUTS_DIR,
+        completion_cmd: str | None = None,
+        completion_webhook_url: str | None = None,
+        on_complete_callback: Callable[[dict[str, Any]], None] | None = None,
+    ) -> None:
+        self.campaigns_dir = Path(campaigns_dir).resolve()
+        self.outputs_dir = Path(outputs_dir).resolve()
+        self.state_dir = self.outputs_dir / "campaigns"
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.sessions_path = self.state_dir / "sessions.json"
+        self.last_event_path = self.state_dir / "last_completion_event.json"
+
+        self.completion_cmd = completion_cmd if completion_cmd is not None else os.environ.get("CAMPAIGN_COMPLETE_CMD")
+        self.completion_webhook_url = (
+            completion_webhook_url
+            if completion_webhook_url is not None
+            else os.environ.get("CAMPAIGN_COMPLETE_WEBHOOK_URL")
+        )
+        self.on_complete_callback = on_complete_callback
+
+        self._lock = threading.RLock()
+        self._campaigns: dict[str, dict[str, Any]] = {}
+        self._sessions: dict[str, dict[str, Any]] = {}
+        self.reload_campaigns()
+        self._load_sessions()
+
+    def reload_campaigns(self) -> None:
+        loaded: dict[str, dict[str, Any]] = {}
+        if self.campaigns_dir.is_dir():
+            for fp in sorted(self.campaigns_dir.glob("*.json")):
+                try:
+                    data = json.loads(fp.read_text(encoding="utf-8"))
+                    cid = str(data.get("campaign_id") or fp.stem).strip()
+                    if cid and isinstance(data.get("checkpoints"), list) and data["checkpoints"]:
+                        data["campaign_id"] = cid
+                        loaded[cid] = data
+                except Exception as exc:
+                    logger.warning("Failed to load campaign config %s: %s", fp, exc)
+        self._campaigns = loaded
+
+    def _load_sessions(self) -> None:
+        if not self.sessions_path.is_file():
+            self._sessions = {}
+            return
+        try:
+            raw = json.loads(self.sessions_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                self._sessions = raw
+            else:
+                self._sessions = {}
+        except Exception as exc:
+            logger.warning("Failed to read sessions.json: %s", exc)
+            self._sessions = {}
+
+    def _save_sessions(self) -> None:
+        payload = json.dumps(self._sessions, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        analyzer_main._atomic_write(self.sessions_path, payload.encode("utf-8"))
+
+    def _get_campaign_or_404(self, campaign_id: str) -> dict[str, Any]:
+        camp = self._campaigns.get(str(campaign_id).strip())
+        if camp is None:
+            self.reload_campaigns()
+            camp = self._campaigns.get(str(campaign_id).strip())
+        if camp is None:
+            raise HTTPException(status_code=404, detail=f"未找到定向路线：{campaign_id}")
+        return camp
+
+    def _get_session_or_404(self, session_id: str) -> dict[str, Any]:
+        sess = self._sessions.get(str(session_id).strip())
+        if sess is None:
+            raise HTTPException(status_code=404, detail=f"未找到闯关队伍记录：{session_id}")
+        return sess
+
+    def list_campaigns(self) -> list[dict[str, Any]]:
+        """Return public campaign overviews without leaking answers or fragment secrets."""
+        result: list[dict[str, Any]] = []
+        for cid, camp in self._campaigns.items():
+            cps = []
+            for idx, cp in enumerate(camp.get("checkpoints") or []):
+                mode = str(cp.get("expected_mode", "grid"))
+                cps.append(
+                    {
+                        "index": idx,
+                        "id": cp.get("id", f"cp_{idx+1:02d}"),
+                        "code": cp.get("code", f"ST-{idx+1:02d}"),
+                        "name": cp.get("name", f"第 {idx+1} 站"),
+                        "location_name": cp.get("location_name", ""),
+                        "expected_mode": mode,
+                        "expected_mode_label": MODE_LABELS_ZH.get(mode, mode),
+                        "recommended_cipher": cp.get("recommended_cipher", "auto"),
+                    }
+                )
+            lb = self.get_leaderboard(cid)
+            result.append(
+                {
+                    "campaign_id": cid,
+                    "title": camp.get("title", cid),
+                    "subtitle": camp.get("subtitle", ""),
+                    "campus": camp.get("campus", ""),
+                    "story_intro": camp.get("story_intro", ""),
+                    "checkpoint_count": len(cps),
+                    "checkpoints": cps,
+                    "meta_title": (camp.get("meta_puzzle") or {}).get("title", "终极汇合关"),
+                    "completed_teams": len(lb["entries"]),
+                    "active_teams": lb["active_teams"],
+                }
+            )
+        return result
+
+    def start_session(self, campaign_id: str, team_name: str) -> dict[str, Any]:
+        cleaned_team = str(team_name or "").strip()
+        if not cleaned_team:
+            raise HTTPException(status_code=400, detail="请输入参赛队名后再开始定向闯关。")
+        if len(cleaned_team) > 32:
+            cleaned_team = cleaned_team[:32]
+
+        with self._lock:
+            camp = self._get_campaign_or_404(campaign_id)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            session_id = f"camp_{stamp}_{uuid.uuid4().hex[:6]}"
+            now_ts = time.time()
+            session: dict[str, Any] = {
+                "session_id": session_id,
+                "campaign_id": camp["campaign_id"],
+                "team_name": cleaned_team,
+                "started_at": _now_iso(),
+                "started_ts": now_ts,
+                "completed_at": None,
+                "completed_ts": None,
+                "current_stage_index": 0,
+                "stage_status": "awaiting_checkin",
+                "fragments": [],
+                "checkpoints": {},
+                "meta_puzzle": {
+                    "solved": False,
+                    "solved_at": None,
+                    "hints_used": 0,
+                    "wrong_attempts": 0,
+                    "score_earned": 0,
+                },
+                "total_hints_used": 0,
+                "total_wrong_attempts": 0,
+                "score_penalty": 0,
+                "time_penalty_sec": 0,
+                "score": 0,
+                "completed": False,
+                "elapsed_sec": 0.0,
+                "effective_elapsed_sec": 0.0,
+            }
+            self._sessions[session_id] = session
+            self._save_sessions()
+            return self._build_public_session(session, camp)
+
+    def get_session(self, session_id: str) -> dict[str, Any]:
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            return self._build_public_session(session, camp)
+
+    def _compute_live_elapsed(self, session: dict[str, Any]) -> tuple[float, float]:
+        if session.get("completed") and session.get("completed_ts") is not None:
+            raw_elapsed = max(0.0, float(session["completed_ts"]) - float(session["started_ts"]))
+        else:
+            raw_elapsed = max(0.0, time.time() - float(session["started_ts"]))
+        raw_elapsed = round(raw_elapsed, 2)
+        effective = round(raw_elapsed + float(session.get("time_penalty_sec", 0)), 2)
+        return raw_elapsed, effective
+
+    def _build_certificate(self, session: dict[str, Any], camp: dict[str, Any]) -> dict[str, Any]:
+        meta = camp.get("meta_puzzle") or {}
+        checkpoints_cfg = camp.get("checkpoints") or []
+        trophy_wall = []
+        for idx, cp in enumerate(checkpoints_cfg):
+            cp_state = (session.get("checkpoints") or {}).get(str(idx)) or {}
+            trophy_wall.append(
+                {
+                    "index": idx,
+                    "code": cp.get("code", f"ST-{idx+1:02d}"),
+                    "name": cp.get("name", f"第 {idx+1} 站"),
+                    "location_name": cp.get("location_name", ""),
+                    "expected_mode": cp.get("expected_mode", "grid"),
+                    "expected_mode_label": MODE_LABELS_ZH.get(str(cp.get("expected_mode", "")), ""),
+                    "fragment_char": cp.get("fragment_char", ""),
+                    "photo_url": cp_state.get("photo_url"),
+                    "diagnostic_url": cp_state.get("diagnostic_url"),
+                    "cipher_display_name": cp_state.get("cipher_display_name"),
+                    "score_earned": cp_state.get("score_earned", 0),
+                }
+            )
+        elapsed_sec, effective_elapsed = self._compute_live_elapsed(session)
+        return {
+            "title": meta.get("certificate_title", f"《{camp.get('title', '几何定向')} · 电子通关证书》"),
+            "quote": meta.get("certificate_quote", "以几何之眼，丈量城市与校园的诗意秩序。"),
+            "campaign_title": camp.get("title", ""),
+            "team_name": session.get("team_name", ""),
+            "session_id": session.get("session_id", ""),
+            "score": session.get("score", 0),
+            "elapsed_sec": elapsed_sec,
+            "effective_elapsed_sec": effective_elapsed,
+            "total_hints_used": session.get("total_hints_used", 0),
+            "completed_at": session.get("completed_at"),
+            "fragments": [f.get("char", "") for f in (session.get("fragments") or [])],
+            "trophy_wall": trophy_wall,
+        }
+
+    def _build_public_session(self, session: dict[str, Any], camp: dict[str, Any]) -> dict[str, Any]:
+        checkpoints_cfg = camp.get("checkpoints") or []
+        total_cp = len(checkpoints_cfg)
+        cur_idx = int(session.get("current_stage_index", 0))
+        elapsed_sec, effective_elapsed = self._compute_live_elapsed(session)
+
+        # Build node progress array (4 checkpoints + 1 meta)
+        nodes: list[dict[str, Any]] = []
+        cp_states = session.get("checkpoints") or {}
+        for idx, cp in enumerate(checkpoints_cfg):
+            st = cp_states.get(str(idx)) or {}
+            if st.get("solved"):
+                node_status = "completed"
+            elif idx == cur_idx and not session.get("completed"):
+                node_status = "current"
+            else:
+                node_status = "locked"
+            nodes.append(
+                {
+                    "index": idx,
+                    "code": cp.get("code", f"ST-{idx+1:02d}"),
+                    "name": cp.get("name", f"第 {idx+1} 站"),
+                    "location_name": cp.get("location_name", ""),
+                    "expected_mode": cp.get("expected_mode", "grid"),
+                    "expected_mode_label": MODE_LABELS_ZH.get(str(cp.get("expected_mode", "")), ""),
+                    "status": node_status,
+                    "checked_in": bool(st.get("checked_in", False)),
+                    "solved": bool(st.get("solved", False)),
+                    "photo_url": st.get("photo_url"),
+                    "score_earned": st.get("score_earned", 0),
+                }
+            )
+        meta_cfg = camp.get("meta_puzzle") or {}
+        meta_status = "completed" if session.get("completed") else ("current" if cur_idx >= total_cp else "locked")
+        nodes.append(
+            {
+                "index": total_cp,
+                "code": "META",
+                "name": meta_cfg.get("title", "终极汇合关"),
+                "location_name": "终极星盘汇合点",
+                "expected_mode": "meta",
+                "expected_mode_label": "终极汇合",
+                "status": meta_status,
+                "checked_in": cur_idx >= total_cp,
+                "solved": bool(session.get("completed", False)),
+                "photo_url": None,
+                "score_earned": (session.get("meta_puzzle") or {}).get("score_earned", 0),
+            }
+        )
+
+        # Current checkpoint payload (only current or unlocked info — never leak future fragment_char or answers)
+        current_checkpoint: dict[str, Any] | None = None
+        previous_direction_clue: str | None = None
+        if cur_idx > 0 and cur_idx <= total_cp:
+            previous_direction_clue = checkpoints_cfg[cur_idx - 1].get("next_direction_clue")
+
+        if cur_idx < total_cp and not session.get("completed"):
+            cp = checkpoints_cfg[cur_idx]
+            st = cp_states.get(str(cur_idx)) or {}
+            mode = str(cp.get("expected_mode", "grid"))
+            sample_rel = cp.get("sample_image")
+            sample_url = f"/{sample_rel.lstrip('/')}" if sample_rel else None
+            current_checkpoint = {
+                "index": cur_idx,
+                "id": cp.get("id", f"cp_{cur_idx+1:02d}"),
+                "code": cp.get("code", f"ST-{cur_idx+1:02d}"),
+                "name": cp.get("name", f"第 {cur_idx+1} 站"),
+                "location_name": cp.get("location_name", ""),
+                "expected_mode": mode,
+                "expected_mode_label": MODE_LABELS_ZH.get(mode, mode),
+                "recommended_cipher": cp.get("recommended_cipher", "auto"),
+                "story_text": cp.get("story_text", ""),
+                "navigation_clue": cp.get("navigation_clue", ""),
+                "sample_path": sample_rel,
+                "sample_url": sample_url,
+                "checked_in": bool(st.get("checked_in", False)),
+                "card_url": st.get("card_url"),
+                "puzzle_id": st.get("puzzle_id"),
+                "photo_url": st.get("photo_url"),
+                "diagnostic_url": st.get("diagnostic_url"),
+                "cipher_display_name": st.get("cipher_display_name"),
+                "riddle_title": st.get("riddle_title"),
+                "verification": st.get("verification"),
+                "hints_used": int(st.get("hints_used", 0)),
+                "wrong_attempts": int(st.get("wrong_attempts", 0)),
+            }
+
+        # Meta-puzzle payload (only exposed when all checkpoints are solved!)
+        meta_public: dict[str, Any] | None = None
+        if cur_idx >= total_cp:
+            meta_public = {
+                "title": meta_cfg.get("title", "终极汇合关"),
+                "story_text": meta_cfg.get("story_text", ""),
+                "riddle_prompt": meta_cfg.get("riddle_prompt", ""),
+                "hints": list(meta_cfg.get("hints") or []),
+                "solved": bool(session.get("completed", False)),
+                "hints_used": int((session.get("meta_puzzle") or {}).get("hints_used", 0)),
+                "wrong_attempts": int((session.get("meta_puzzle") or {}).get("wrong_attempts", 0)),
+            }
+
+        # Fragment inventory slots (fixed length = total_cp)
+        unlocked_map = {int(f["index"]): f for f in (session.get("fragments") or [])}
+        fragment_slots = []
+        for idx in range(total_cp):
+            if idx in unlocked_map:
+                f = unlocked_map[idx]
+                fragment_slots.append(
+                    {
+                        "index": idx,
+                        "unlocked": True,
+                        "char": f.get("char", ""),
+                        "label": f.get("label", ""),
+                        "checkpoint_name": f.get("checkpoint_name", ""),
+                    }
+                )
+            else:
+                fragment_slots.append(
+                    {
+                        "index": idx,
+                        "unlocked": False,
+                        "char": "?",
+                        "label": f"残片 {idx + 1}",
+                        "checkpoint_name": checkpoints_cfg[idx].get("name", ""),
+                    }
+                )
+
+        return {
+            "session_id": session["session_id"],
+            "campaign_id": session["campaign_id"],
+            "campaign_title": camp.get("title", ""),
+            "campaign_subtitle": camp.get("subtitle", ""),
+            "story_intro": camp.get("story_intro", ""),
+            "team_name": session["team_name"],
+            "started_at": session["started_at"],
+            "started_ts": session["started_ts"],
+            "completed_at": session.get("completed_at"),
+            "current_stage_index": cur_idx,
+            "total_checkpoints": total_cp,
+            "stage_status": session.get("stage_status", "awaiting_checkin"),
+            "completed": bool(session.get("completed", False)),
+            "score": int(session.get("score", 0)),
+            "total_hints_used": int(session.get("total_hints_used", 0)),
+            "total_wrong_attempts": int(session.get("total_wrong_attempts", 0)),
+            "score_penalty": int(session.get("score_penalty", 0)),
+            "time_penalty_sec": int(session.get("time_penalty_sec", 0)),
+            "elapsed_sec": elapsed_sec,
+            "effective_elapsed_sec": effective_elapsed,
+            "nodes": nodes,
+            "fragments": fragment_slots,
+            "previous_direction_clue": previous_direction_clue,
+            "current_checkpoint": current_checkpoint,
+            "meta_puzzle": meta_public,
+            "certificate": self._build_certificate(session, camp) if session.get("completed") else None,
+        }
+
+    def checkin_stage(
+        self,
+        session_id: str,
+        *,
+        puzzle_service: Any,
+        image_path: Path,
+        source_rel_path: str,
+        lenient: bool = False,
+        cipher_override: str | None = None,
+    ) -> dict[str, Any]:
+        """Verify field photo against current checkpoint's expected geometry; generate live puzzle card if passed."""
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            checkpoints_cfg = camp.get("checkpoints") or []
+            cur_idx = int(session.get("current_stage_index", 0))
+
+            if session.get("completed"):
+                raise HTTPException(status_code=400, detail="该队伍已完成全部定向闯关。")
+            if cur_idx >= len(checkpoints_cfg):
+                raise HTTPException(status_code=400, detail="已集齐全部点位碎片，请直接作答终极汇合谜题。")
+
+            cp = checkpoints_cfg[cur_idx]
+            expected_mode = str(cp.get("expected_mode", "grid"))
+            clip_threshold = float(cp.get("clip_threshold", 0.28))
+
+            # 1) Visual anti-cheat inspection (Chinese-CLIP LoRA + geometric analyzer)
+            verification = puzzle_service.verify_checkin_geometry(
+                image_path=image_path,
+                expected_mode=expected_mode,
+                clip_threshold=clip_threshold,
+            )
+
+            strict_passed = bool(verification.get("strict_passed", False))
+            passed = strict_passed or bool(lenient)
+            verification["lenient_mode"] = bool(lenient)
+            verification["lenient_override"] = bool(lenient and not strict_passed)
+            verification["passed"] = passed
+
+            if not passed:
+                expected_label = MODE_LABELS_ZH.get(expected_mode, expected_mode)
+                pred_mode = verification.get("clip_predicted_mode")
+                pred_label = MODE_LABELS_ZH.get(str(pred_mode), str(pred_mode)) if pred_mode else "其他结构"
+                reason = (
+                    f"视觉打卡未通过：本站需要拍摄「{expected_label} ({expected_mode})」结构，"
+                    f"但当前照片识别偏向「{pred_label}」且几何可靠度不足。"
+                    f"请重新对准建筑主体拍摄，或开启演示「宽容模式」打卡。"
+                )
+                verification["reason"] = reason
+                return {
+                    "passed": False,
+                    "reason": reason,
+                    "diagnostics": verification,
+                    "session": self._build_public_session(session, camp),
+                }
+
+            # 2) Verification passed -> generate live interactive puzzle card from player's real photo!
+            chosen_cipher = str(cipher_override or cp.get("recommended_cipher") or "auto").strip().lower()
+            cp_difficulty = str(cp.get("difficulty") or "normal").strip().lower()
+            cp_genre = str(cp.get("genre") or "all").strip().lower()
+
+            puzzle = puzzle_service.generate_puzzle(
+                image_path=image_path,
+                source_rel_path=source_rel_path,
+                mode=expected_mode,
+                cipher=chosen_cipher,
+                genre=cp_genre,
+                difficulty=cp_difficulty,
+                full_diagnostic=True,
+            )
+
+            verification["reason"] = (
+                "课堂演示宽容模式打卡通过，已根据现场照片生成专属谜题卡。"
+                if verification["lenient_override"]
+                else f"视觉验真通过（{MODE_LABELS_ZH.get(expected_mode, expected_mode)}结构匹配），已实时生成专属谜题卡！"
+            )
+
+            prev_cp_state = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
+            session.setdefault("checkpoints", {})[str(cur_idx)] = {
+                "checked_in": True,
+                "checkin_at": _now_iso(),
+                "photo_url": puzzle.get("source_url"),
+                "photo_rel_path": source_rel_path,
+                "diagnostic_url": puzzle.get("diagnostic_url"),
+                "puzzle_id": puzzle.get("puzzle_id"),
+                "card_url": puzzle.get("card_url"),
+                "cipher": puzzle.get("cipher"),
+                "cipher_display_name": puzzle.get("cipher_display_name"),
+                "riddle_title": puzzle.get("riddle_title"),
+                "verification": verification,
+                "solved": False,
+                "solved_at": None,
+                "hints_used": int(prev_cp_state.get("hints_used", 0)),
+                "wrong_attempts": int(prev_cp_state.get("wrong_attempts", 0)),
+                "score_earned": 0,
+            }
+            session["stage_status"] = "puzzle_active"
+            self._save_sessions()
+
+            return {
+                "passed": True,
+                "card_url": puzzle.get("card_url"),
+                "puzzle": puzzle,
+                "diagnostics": verification,
+                "session": self._build_public_session(session, camp),
+            }
+
+    def solve_stage(
+        self,
+        session_id: str,
+        *,
+        puzzle_service: Any,
+        answer: str,
+        hints_used: int = 0,
+        stage: str = "auto",
+    ) -> dict[str, Any]:
+        """Submit answer for current checkpoint puzzle or meta-puzzle, update score/fragments/leaderboard."""
+        cleaned_input = str(answer or "").strip()
+        if not cleaned_input:
+            raise HTTPException(status_code=400, detail="请先输入答案后再提交。")
+        safe_hints = max(0, min(3, int(hints_used or 0)))
+
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            scoring = camp.get("scoring") or {}
+            cp_base = int(scoring.get("checkpoint_base_score", 200))
+            meta_base = int(scoring.get("meta_base_score", 200))
+            hint_pen = int(scoring.get("hint_penalty", 25))
+            wrong_pen = int(scoring.get("wrong_attempt_penalty", 10))
+            hint_time_pen = int(scoring.get("hint_time_penalty_sec", 30))
+
+            checkpoints_cfg = camp.get("checkpoints") or []
+            total_cp = len(checkpoints_cfg)
+            cur_idx = int(session.get("current_stage_index", 0))
+
+            if session.get("completed"):
+                return {
+                    "passed": True,
+                    "completed": True,
+                    "stage_type": "completed",
+                    "message": "该队伍已经完成全部关卡！",
+                    "certificate": self._build_certificate(session, camp),
+                    "leaderboard": self.get_leaderboard(camp["campaign_id"]),
+                    "session": self._build_public_session(session, camp),
+                }
+
+            is_meta = (stage == "meta") or (cur_idx >= total_cp)
+
+            if not is_meta:
+                cp_cfg = checkpoints_cfg[cur_idx]
+                cp_state = (session.get("checkpoints") or {}).get(str(cur_idx))
+                if not cp_state or not cp_state.get("puzzle_id"):
+                    raise HTTPException(status_code=400, detail="请先在当前点位拍照视觉打卡并生成谜题卡。")
+
+                cp_state["hints_used"] = max(int(cp_state.get("hints_used", 0)), safe_hints)
+                verdict = puzzle_service.verify_answer(str(cp_state["puzzle_id"]), cleaned_input)
+                if not verdict.get("passed"):
+                    cp_state["wrong_attempts"] = int(cp_state.get("wrong_attempts", 0)) + 1
+                    session["total_wrong_attempts"] = int(session.get("total_wrong_attempts", 0)) + 1
+                    self._save_sessions()
+                    return {
+                        "passed": False,
+                        "completed": False,
+                        "stage_type": "checkpoint",
+                        "message": verdict.get("message") or "答案不正确，请重新核对实景几何特征与密文。",
+                        "session": self._build_public_session(session, camp),
+                    }
+
+                # Checkpoint solved!
+                hints_here = int(cp_state.get("hints_used", 0))
+                wrongs_here = int(cp_state.get("wrong_attempts", 0))
+                penalty_here = hints_here * hint_pen + wrongs_here * wrong_pen
+                earned = max(50, cp_base - penalty_here)
+
+                cp_state["solved"] = True
+                cp_state["solved_at"] = _now_iso()
+                cp_state["score_earned"] = earned
+
+                session["total_hints_used"] = int(session.get("total_hints_used", 0)) + hints_here
+                session["score_penalty"] = int(session.get("score_penalty", 0)) + penalty_here
+                session["time_penalty_sec"] = int(session.get("time_penalty_sec", 0)) + hints_here * hint_time_pen
+                session["score"] = int(session.get("score", 0)) + earned
+
+                frag_record = {
+                    "index": cur_idx,
+                    "char": str(cp_cfg.get("fragment_char", "")),
+                    "label": str(cp_cfg.get("fragment_label", f"残片 {cur_idx + 1}")),
+                    "checkpoint_name": str(cp_cfg.get("name", "")),
+                    "unlocked_at": _now_iso(),
+                }
+                existing_indices = {int(f["index"]) for f in session.get("fragments") or []}
+                if cur_idx not in existing_indices:
+                    session.setdefault("fragments", []).append(frag_record)
+                    session["fragments"].sort(key=lambda item: int(item["index"]))
+
+                next_idx = cur_idx + 1
+                session["current_stage_index"] = next_idx
+                session["stage_status"] = "awaiting_checkin" if next_idx < total_cp else "meta_active"
+                raw_elapsed, eff_elapsed = self._compute_live_elapsed(session)
+                session["elapsed_sec"] = raw_elapsed
+                session["effective_elapsed_sec"] = eff_elapsed
+                self._save_sessions()
+
+                return {
+                    "passed": True,
+                    "completed": False,
+                    "stage_type": "checkpoint",
+                    "score_earned": earned,
+                    "awarded_fragment": frag_record,
+                    "next_direction_clue": cp_cfg.get("next_direction_clue", ""),
+                    "meta_unlocked": next_idx >= total_cp,
+                    "message": (
+                        f"点位解密成功！获得残片「{frag_record['char']}」（+{earned} 分）。"
+                        + ("四枚残片已全部集齐，终极汇合关已激活！" if next_idx >= total_cp else "下一站导航线索已解锁！")
+                    ),
+                    "session": self._build_public_session(session, camp),
+                }
+
+            # Meta-puzzle verification
+            if cur_idx < total_cp:
+                raise HTTPException(status_code=400, detail="请先完成全部前置点位并集齐所有碎片。")
+
+            meta_cfg = camp.get("meta_puzzle") or {}
+            meta_state = session.setdefault("meta_puzzle", {})
+            meta_state["hints_used"] = max(int(meta_state.get("hints_used", 0)), safe_hints)
+
+            accepted = {normalize_answer(a) for a in (meta_cfg.get("accepted_answers") or []) if str(a).strip()}
+            submitted_norm = normalize_answer(cleaned_input)
+            if submitted_norm not in accepted:
+                meta_state["wrong_attempts"] = int(meta_state.get("wrong_attempts", 0)) + 1
+                session["total_wrong_attempts"] = int(session.get("total_wrong_attempts", 0)) + 1
+                self._save_sessions()
+                return {
+                    "passed": False,
+                    "completed": False,
+                    "stage_type": "meta",
+                    "message": "终极口令不正确，请结合收集到的四枚残片与校史线索再次推演。",
+                    "session": self._build_public_session(session, camp),
+                }
+
+            # Meta-puzzle solved -> campaign complete!
+            hints_here = int(meta_state.get("hints_used", 0))
+            wrongs_here = int(meta_state.get("wrong_attempts", 0))
+            penalty_here = hints_here * hint_pen + wrongs_here * wrong_pen
+            earned = max(60, meta_base - penalty_here)
+
+            meta_state["solved"] = True
+            meta_state["solved_at"] = _now_iso()
+            meta_state["score_earned"] = earned
+
+            session["total_hints_used"] = int(session.get("total_hints_used", 0)) + hints_here
+            session["score_penalty"] = int(session.get("score_penalty", 0)) + penalty_here
+            session["time_penalty_sec"] = int(session.get("time_penalty_sec", 0)) + hints_here * hint_time_pen
+            session["score"] = int(session.get("score", 0)) + earned
+            session["completed"] = True
+            session["stage_status"] = "completed"
+            session["completed_at"] = _now_iso()
+            session["completed_ts"] = time.time()
+            raw_elapsed, eff_elapsed = self._compute_live_elapsed(session)
+            session["elapsed_sec"] = raw_elapsed
+            session["effective_elapsed_sec"] = eff_elapsed
+            self._save_sessions()
+
+            leaderboard = self.get_leaderboard(camp["campaign_id"])
+            certificate = self._build_certificate(session, camp)
+            completion_event = self.on_campaign_complete(session, camp=camp, leaderboard=leaderboard)
+
+            return {
+                "passed": True,
+                "completed": True,
+                "stage_type": "meta",
+                "score_earned": earned,
+                "message": f"恭喜「{session['team_name']}」完美通关《{camp.get('title', '')}》！",
+                "certificate": certificate,
+                "leaderboard": leaderboard,
+                "completion_event": completion_event,
+                "session": self._build_public_session(session, camp),
+            }
+
+    def get_leaderboard(self, campaign_id: str) -> dict[str, Any]:
+        """Return real-time ranked leaderboard sorted by score DESC, effective_elapsed_sec ASC."""
+        with self._lock:
+            camp = self._get_campaign_or_404(campaign_id)
+            completed_rows: list[dict[str, Any]] = []
+            active_count = 0
+            for sess in self._sessions.values():
+                if sess.get("campaign_id") != camp["campaign_id"]:
+                    continue
+                if sess.get("completed"):
+                    raw_elapsed, eff_elapsed = self._compute_live_elapsed(sess)
+                    completed_rows.append(
+                        {
+                            "session_id": sess["session_id"],
+                            "team_name": sess["team_name"],
+                            "score": int(sess.get("score", 0)),
+                            "elapsed_sec": raw_elapsed,
+                            "effective_elapsed_sec": eff_elapsed,
+                            "total_hints_used": int(sess.get("total_hints_used", 0)),
+                            "total_wrong_attempts": int(sess.get("total_wrong_attempts", 0)),
+                            "completed_at": sess.get("completed_at"),
+                            "_completed_ts": float(sess.get("completed_ts") or 0.0),
+                        }
+                    )
+                else:
+                    active_count += 1
+
+            completed_rows.sort(
+                key=lambda r: (-r["score"], r["effective_elapsed_sec"], r["_completed_ts"])
+            )
+            entries = []
+            for rank_idx, row in enumerate(completed_rows, start=1):
+                clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
+                clean_row["rank"] = rank_idx
+                entries.append(clean_row)
+
+            return {
+                "campaign_id": camp["campaign_id"],
+                "campaign_title": camp.get("title", ""),
+                "total_completed": len(entries),
+                "active_teams": active_count,
+                "entries": entries,
+            }
+
+    def on_campaign_complete(
+        self,
+        session_record: dict[str, Any],
+        *,
+        camp: dict[str, Any] | None = None,
+        leaderboard: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Completion hook: writes outputs/campaigns/last_completion_event.json and triggers optional cmd/webhook.
+
+        Designed for seamless integration with OpenClaw / hardware peripherals (e.g. celebratory LEDs,
+        thermal certificate printer, robot arm bell, or Discord/Feishu bot).
+        """
+        campaign_cfg = camp or self._campaigns.get(str(session_record.get("campaign_id", ""))) or {}
+        lb = leaderboard or self.get_leaderboard(str(session_record.get("campaign_id", "")))
+        rank = next(
+            (e["rank"] for e in lb.get("entries", []) if e.get("session_id") == session_record.get("session_id")),
+            None,
+        )
+        cp_photos = [
+            cp_state.get("photo_url")
+            for _, cp_state in sorted((session_record.get("checkpoints") or {}).items(), key=lambda kv: int(kv[0]))
+            if cp_state.get("photo_url")
+        ]
+        event_payload: dict[str, Any] = {
+            "event": "campaign_completed",
+            "timestamp": _now_iso(),
+            "campaign_id": session_record.get("campaign_id"),
+            "campaign_title": campaign_cfg.get("title", ""),
+            "session_id": session_record.get("session_id"),
+            "team_name": session_record.get("team_name"),
+            "rank": rank,
+            "score": int(session_record.get("score", 0)),
+            "elapsed_sec": float(session_record.get("elapsed_sec", 0.0)),
+            "effective_elapsed_sec": float(session_record.get("effective_elapsed_sec", 0.0)),
+            "total_hints_used": int(session_record.get("total_hints_used", 0)),
+            "fragments": [f.get("char", "") for f in (session_record.get("fragments") or [])],
+            "checkpoint_photos": cp_photos,
+        }
+
+        payload_bytes = (json.dumps(event_payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+        analyzer_main._atomic_write(self.last_event_path, payload_bytes)
+
+        if self.on_complete_callback is not None:
+            try:
+                self.on_complete_callback(event_payload)
+            except Exception as exc:
+                logger.warning("on_complete_callback failed: %s", exc)
+
+        if self.completion_cmd:
+            self._dispatch_completion_cmd(self.completion_cmd, event_payload)
+
+        if self.completion_webhook_url:
+            self._dispatch_completion_webhook(self.completion_webhook_url, payload_bytes)
+
+        return event_payload
+
+    def _dispatch_completion_cmd(self, cmd_str: str, event_payload: dict[str, Any]) -> None:
+        def _run() -> None:
+            try:
+                args = shlex.split(cmd_str)
+                env = os.environ.copy()
+                env["CAMPAIGN_EVENT_FILE"] = str(self.last_event_path)
+                env["CAMPAIGN_TEAM_NAME"] = str(event_payload.get("team_name", ""))
+                env["CAMPAIGN_SCORE"] = str(event_payload.get("score", 0))
+                subprocess.run(args, env=env, timeout=15, check=False)
+            except Exception as exc:
+                logger.warning("Completion command failed: %s", exc)
+
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _dispatch_completion_webhook(self, url: str, payload_bytes: bytes) -> None:
+        def _post() -> None:
+            try:
+                req = urllib.request.Request(
+                    url,
+                    data=payload_bytes,
+                    headers={"Content-Type": "application/json; charset=utf-8"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=8):
+                    pass
+            except Exception as exc:
+                logger.warning("Completion webhook POST failed: %s", exc)
+
+        threading.Thread(target=_post, daemon=True).start()

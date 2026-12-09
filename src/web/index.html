@@ -1,0 +1,2846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>城隅几何眼 · 城市定向闯关与实景出题工坊</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-glow: #162033;
+    --surface: #141923;
+    --surface-2: #1c2230;
+    --surface-3: #232b3b;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(88, 232, 255, 0.34);
+    --text: #eef2f7;
+    --muted: #93a0b4;
+    --cyan: #58e8ff;
+    --cyan-soft: rgba(88, 232, 255, 0.12);
+    --gold: #d8b566;
+    --gold-bright: #f5da96;
+    --gold-soft: rgba(216, 181, 102, 0.14);
+    --emerald: #6cee80;
+    --danger: #ff6b7a;
+    --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(88, 232, 255, 0.12), transparent 65%),
+      radial-gradient(ellipse 60% 35% at 85% 8%, rgba(216, 181, 102, 0.09), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top status bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(11, 14, 20, 0.88);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, rgba(88, 232, 255, 0.2), rgba(216, 181, 102, 0.22));
+    border: 1px solid rgba(216, 181, 102, 0.45);
+    color: var(--gold);
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: 0 0 18px rgba(88, 232, 255, 0.14);
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    font-family: var(--mono);
+  }
+  .status-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-family: var(--mono);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    color: #d6deea;
+  }
+  .pill-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+  .pill-cyan {
+    color: var(--cyan);
+    border-color: rgba(88, 232, 255, 0.32);
+    background: rgba(88, 232, 255, 0.09);
+  }
+  .pill-gold {
+    color: #f2d48b;
+    border-color: rgba(216, 181, 102, 0.36);
+    background: rgba(216, 181, 102, 0.1);
+  }
+  .pill-emerald {
+    color: #8af79b;
+    border-color: rgba(108, 238, 128, 0.36);
+    background: rgba(108, 238, 128, 0.1);
+  }
+
+  /* Dual-mode navigation tabs */
+  .mode-tabs-wrap {
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(16, 21, 31, 0.72);
+  }
+  .mode-tabs {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 8px 20px;
+    display: flex;
+    gap: 10px;
+  }
+  .mode-tab {
+    flex: 1 1 0;
+    padding: 10px 18px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.18s ease;
+  }
+  .mode-tab:hover {
+    color: #ffffff;
+    border-color: rgba(88, 232, 255, 0.35);
+    background: rgba(88, 232, 255, 0.06);
+  }
+  .mode-tab.active {
+    color: #09111a;
+    border-color: transparent;
+    background: linear-gradient(135deg, #58e8ff 0%, #37a8e0 48%, #e2c170 125%);
+    box-shadow: 0 8px 22px rgba(88, 232, 255, 0.22);
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Main layout */
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 20px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+  }
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.03em;
+  }
+  .panel-hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ==================== Campaign Mode Styles ==================== */
+  .campaign-hero {
+    background:
+      radial-gradient(ellipse 75% 75% at 88% 12%, rgba(216, 181, 102, 0.15), transparent 62%),
+      radial-gradient(ellipse 65% 65% at 10% 0%, rgba(88, 232, 255, 0.12), transparent 60%),
+      var(--surface);
+    border: 1px solid rgba(216, 181, 102, 0.32);
+  }
+  .campaign-hero-title {
+    margin: 6px 0 8px;
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff8e6;
+    letter-spacing: 0.05em;
+  }
+  .campaign-hero-sub {
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: var(--cyan);
+  }
+  .campaign-story {
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(11, 14, 20, 0.55);
+    border-left: 3px solid var(--gold);
+    color: #dce4f0;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .route-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .route-preview-node {
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+  }
+  .route-preview-node.meta {
+    border-color: rgba(216, 181, 102, 0.38);
+    background: rgba(216, 181, 102, 0.07);
+  }
+  .route-preview-code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+  }
+  .route-preview-node.meta .route-preview-code { color: var(--gold-bright); }
+  .route-preview-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 4px 0 2px;
+  }
+  .route-preview-loc {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .team-start-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .team-input {
+    flex: 1 1 240px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(216, 181, 102, 0.42);
+    background: #0d111a;
+    color: #ffffff;
+    font-size: 15px;
+    outline: none;
+  }
+  .team-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(88, 232, 255, 0.16);
+  }
+
+  /* Telemetry Dashboard */
+  .telemetry-panel {
+    background: linear-gradient(160deg, rgba(20, 26, 38, 0.96), rgba(14, 18, 28, 0.96));
+    border: 1px solid rgba(88, 232, 255, 0.24);
+  }
+  .telemetry-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .team-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .team-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, rgba(216, 181, 102, 0.25), rgba(88, 232, 255, 0.2));
+    border: 1px solid rgba(216, 181, 102, 0.5);
+    font-size: 20px;
+  }
+  .team-name-display {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .team-sub-display {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .telemetry-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .metric-box {
+    min-width: 104px;
+    padding: 8px 14px;
+    border-radius: 11px;
+    background: rgba(10, 13, 20, 0.72);
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .metric-label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+  .metric-val.gold { color: var(--gold-bright); }
+
+  /* 4+1 Node Progress Stepper */
+  .node-stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .step-node {
+    position: relative;
+    padding: 12px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border);
+    text-align: center;
+    transition: all 0.25s ease;
+  }
+  .step-node.completed {
+    background: linear-gradient(145deg, rgba(216, 181, 102, 0.18), rgba(216, 181, 102, 0.06));
+    border-color: rgba(216, 181, 102, 0.65);
+    box-shadow: 0 0 18px rgba(216, 181, 102, 0.16);
+  }
+  .step-node.current {
+    background: linear-gradient(145deg, rgba(88, 232, 255, 0.16), rgba(88, 232, 255, 0.04));
+    border-color: var(--cyan);
+    animation: pulseGlow 2.1s infinite;
+  }
+  .step-node.locked {
+    opacity: 0.5;
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(88, 232, 255, 0.34); }
+    50% { box-shadow: 0 0 0 6px rgba(88, 232, 255, 0.0); }
+  }
+  .step-icon {
+    width: 30px;
+    height: 30px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: var(--mono);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted);
+  }
+  .step-node.completed .step-icon {
+    background: var(--gold);
+    color: #161106;
+  }
+  .step-node.current .step-icon {
+    background: var(--cyan);
+    color: #07121b;
+  }
+  .step-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step-mode {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Clue Inventory (4 physical seal slots) */
+  .inventory-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 13px;
+    background: rgba(9, 12, 18, 0.72);
+    border: 1px solid rgba(216, 181, 102, 0.24);
+  }
+  .inventory-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    letter-spacing: 0.04em;
+  }
+  .inventory-slots {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .frag-slot {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1.5px dashed rgba(255, 255, 255, 0.18);
+    color: var(--muted);
+    transition: all 0.3s ease;
+  }
+  .frag-slot.unlocked {
+    border-style: solid;
+    border-color: var(--gold);
+    background: linear-gradient(145deg, rgba(216, 181, 102, 0.28), rgba(140, 96, 30, 0.16));
+    color: #fff6d9;
+    box-shadow: 0 6px 20px rgba(216, 181, 102, 0.25), inset 0 1px 0 rgba(255, 245, 210, 0.35);
+    transform: translateY(-2px);
+  }
+  .frag-char {
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .frag-sub {
+    font-size: 10px;
+    opacity: 0.8;
+  }
+
+  /* Mission card & check-in */
+  .direction-banner {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: rgba(108, 238, 128, 0.08);
+    border: 1px solid rgba(108, 238, 128, 0.35);
+    color: #d6ffe0;
+    font-size: 13px;
+  }
+  .mission-clue-box {
+    padding: 16px 18px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, rgba(216, 181, 102, 0.09), rgba(88, 232, 255, 0.05));
+    border: 1px solid rgba(216, 181, 102, 0.32);
+    margin-bottom: 16px;
+  }
+  .mission-story {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: #cfd9e7;
+  }
+  .mission-nav {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 16px;
+    color: #fff4d2;
+    line-height: 1.75;
+  }
+  .checkin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-top: 12px;
+  }
+  .checkin-btn {
+    flex: 1 1 240px;
+    padding: 14px 20px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #58e8ff 0%, #2a9be0 55%, #d8b566 130%);
+    color: #071018;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(88, 232, 255, 0.24);
+    transition: transform 0.14s ease, filter 0.15s ease;
+  }
+  .checkin-btn:hover:not(:disabled) {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+  }
+  .checkin-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .lenient-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: #d6deea;
+    cursor: pointer;
+  }
+  .lenient-toggle input { accent-color: var(--gold); width: 15px; height: 15px; }
+
+  .diag-banner {
+    display: none;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 11px;
+    font-size: 13px;
+  }
+  .diag-banner.visible { display: block; }
+  .diag-banner.ok {
+    background: rgba(108, 238, 128, 0.1);
+    border: 1px solid rgba(108, 238, 128, 0.4);
+    color: #dcffe4;
+  }
+  .diag-banner.fail {
+    background: rgba(255, 107, 122, 0.12);
+    border: 1px solid rgba(255, 107, 122, 0.45);
+    color: #ffd5da;
+  }
+
+  /* Campaign embedded puzzle bar */
+  .camp-puzzle-wrap {
+    margin-top: 18px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(88, 232, 255, 0.3);
+    background: #101318;
+  }
+  .camp-solve-bar {
+    padding: 14px 18px;
+    background: rgba(14, 19, 28, 0.94);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .camp-solve-input {
+    flex: 1 1 200px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(88, 232, 255, 0.35);
+    background: #0b0e14;
+    color: #ffffff;
+    font-size: 14px;
+    outline: none;
+  }
+
+  /* Meta-Puzzle Stage */
+  .meta-panel {
+    background:
+      radial-gradient(ellipse 75% 75% at 50% 0%, rgba(216, 181, 102, 0.18), transparent 65%),
+      var(--surface);
+    border: 1px solid rgba(216, 181, 102, 0.55);
+  }
+  .meta-frags-showcase {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin: 18px 0;
+    flex-wrap: wrap;
+  }
+  .meta-frag-big {
+    width: 78px;
+    height: 78px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    font-family: var(--serif);
+    font-size: 34px;
+    font-weight: 700;
+    color: #fff6d9;
+    background: linear-gradient(145deg, rgba(216, 181, 102, 0.32), rgba(135, 92, 26, 0.2));
+    border: 2px solid var(--gold);
+    box-shadow: 0 10px 26px rgba(216, 181, 102, 0.24);
+  }
+  .meta-hint-item {
+    margin-top: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(216, 181, 102, 0.08);
+    border: 1px solid rgba(216, 181, 102, 0.3);
+    color: #f4dfab;
+    font-size: 13px;
+  }
+
+  /* Victory Certificate */
+  .certificate-card {
+    position: relative;
+    padding: 28px 26px;
+    border-radius: 18px;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 0%, rgba(216, 181, 102, 0.22), transparent 65%),
+      linear-gradient(160deg, #171c28 0%, #10141e 100%);
+    border: 2px solid rgba(216, 181, 102, 0.72);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 240, 195, 0.16);
+    text-align: center;
+  }
+  .cert-kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+  .cert-title {
+    margin: 8px 0 6px;
+    font-family: var(--serif);
+    font-size: 26px;
+    color: #fff7df;
+  }
+  .cert-team {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--cyan);
+    margin: 8px 0;
+  }
+  .cert-quote {
+    font-family: var(--serif);
+    font-size: 14px;
+    color: #d9c89f;
+    margin: 0 auto 18px;
+    max-width: 640px;
+  }
+  .cert-stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .trophy-wall {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+    text-align: left;
+  }
+  .trophy-item {
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(10, 13, 20, 0.8);
+    border: 1px solid rgba(216, 181, 102, 0.35);
+  }
+  .trophy-item img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    display: block;
+  }
+  .trophy-cap {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .trophy-cap strong { color: var(--gold-bright); }
+
+  /* Leaderboard Table */
+  .lb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .lb-table th, .lb-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .lb-table th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .lb-table tr.me {
+    background: rgba(88, 232, 255, 0.09);
+  }
+  .lb-rank {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 90;
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: rgba(16, 23, 35, 0.96);
+    border: 1px solid rgba(216, 181, 102, 0.65);
+    color: #fff6db;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ==================== Studio Mode Styles (Preserved) ==================== */
+  .dropzone {
+    position: relative;
+    border: 2px dashed rgba(88, 232, 255, 0.36);
+    border-radius: 14px;
+    background:
+      linear-gradient(145deg, rgba(88, 232, 255, 0.04), rgba(216, 181, 102, 0.03)),
+      #0f131c;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    overflow: hidden;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--cyan);
+    background: rgba(88, 232, 255, 0.08);
+  }
+  .dropzone.has-preview {
+    border-style: solid;
+    border-color: rgba(216, 181, 102, 0.48);
+    padding: 14px;
+    min-height: 240px;
+  }
+  .dropzone-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 12px;
+    background: rgba(88, 232, 255, 0.1);
+    border: 1px solid rgba(88, 232, 255, 0.3);
+    color: var(--cyan);
+    font-size: 24px;
+  }
+  .dropzone-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #ffffff;
+    margin: 0 0 6px;
+  }
+  .dropzone-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .preview-wrap {
+    width: 100%;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .dropzone.has-preview .dropzone-empty { display: none; }
+  .dropzone.has-preview .preview-wrap { display: flex; }
+  .preview-img {
+    max-width: 100%;
+    max-height: 320px;
+    border-radius: 10px;
+    object-fit: contain;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+  .preview-bar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: rgba(11, 14, 20, 0.78);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: #d6deea;
+  }
+  .preview-name {
+    font-family: var(--mono);
+    color: var(--gold);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 70%;
+  }
+
+  .samples-section { margin-top: 16px; }
+  .samples-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .samples-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .sample-card {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    background: #0d1118;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    aspect-ratio: 4 / 3;
+  }
+  .sample-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(88, 232, 255, 0.5);
+  }
+  .sample-card.active {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(216, 181, 102, 0.25);
+  }
+  .sample-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .sample-tag {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(10, 13, 19, 0.82);
+    color: #f3e5c2;
+    font-size: 11px;
+    font-weight: 600;
+    backdrop-filter: blur(4px);
+  }
+
+  details.advanced-box {
+    margin-top: 18px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+  }
+  details.advanced-box summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #e6ecf5;
+    user-select: none;
+  }
+  details.advanced-box summary::-webkit-details-marker { display: none; }
+  .adv-summary-tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--cyan);
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(88, 232, 255, 0.1);
+  }
+  .adv-grid {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .field select, .field input[type="text"] {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0f131c;
+    color: #ffffff;
+    font-family: var(--sans);
+    font-size: 13px;
+    outline: none;
+  }
+  .field select:focus, .field input[type="text"]:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(88, 232, 255, 0.14);
+  }
+  .checkbox-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 22px;
+    font-size: 13px;
+    color: #d6deea;
+    cursor: pointer;
+  }
+  .checkbox-field input { accent-color: var(--cyan); width: 16px; height: 16px; }
+
+  .action-row {
+    margin-top: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .primary-btn {
+    flex: 1 1 240px;
+    padding: 13px 22px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4ce0fa 0%, #2496d8 52%, #d8b566 130%);
+    color: #071018;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(59, 211, 240, 0.24);
+    transition: transform 0.14s ease, filter 0.15s ease, opacity 0.15s ease;
+  }
+  .primary-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .ghost-btn {
+    padding: 9px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: #e4ebf5;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .ghost-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(88, 232, 255, 0.4); }
+  .ghost-btn-gold {
+    border-color: rgba(216, 181, 102, 0.45);
+    color: #f5da96;
+    background: rgba(216, 181, 102, 0.1);
+  }
+  .ghost-btn-gold:hover { background: rgba(216, 181, 102, 0.2); border-color: var(--gold); }
+
+  .loading-panel {
+    display: none;
+    margin-top: 16px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(88, 232, 255, 0.08), rgba(216, 181, 102, 0.07));
+    border: 1px solid rgba(88, 232, 255, 0.32);
+  }
+  .loading-panel.visible { display: block; }
+  .loading-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .loading-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffffff;
+  }
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(88, 232, 255, 0.22);
+    border-top-color: var(--cyan);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-timer { font-family: var(--mono); font-size: 12px; color: var(--gold); }
+  .loading-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+  .load-step {
+    padding: 5px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    background: rgba(11, 14, 20, 0.65);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all 0.25s ease;
+  }
+  .load-step.active { color: var(--cyan); border-color: rgba(88, 232, 255, 0.5); background: rgba(88, 232, 255, 0.12); }
+  .load-step.done { color: var(--emerald); border-color: rgba(108, 238, 128, 0.35); }
+
+  .error-banner {
+    display: none;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: rgba(255, 107, 122, 0.12);
+    border: 1px solid rgba(255, 107, 122, 0.42);
+    color: #ffd5da;
+    font-size: 13px;
+  }
+  .error-banner.visible { display: block; }
+
+  .stage-panel { display: none; padding: 0; overflow: hidden; }
+  .stage-panel.visible { display: block; }
+  .stage-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 22px;
+    background: rgba(10, 13, 19, 0.72);
+    border-bottom: 1px solid var(--border);
+  }
+  .stage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .stage-title { font-size: 15px; font-weight: 700; color: #ffffff; }
+  .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .composite-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 22px;
+    background: linear-gradient(90deg, rgba(88, 232, 255, 0.06), rgba(216, 181, 102, 0.06));
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .composite-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .composite-label {
+    color: #d6deea;
+    font-weight: 600;
+  }
+  .composite-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .composite-chip {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(16, 20, 27, 0.78);
+    color: #d6deea;
+    font-size: 12px;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .composite-chip:hover:not(.active) {
+    border-color: var(--cyan);
+    color: #ffffff;
+    background: rgba(88, 232, 255, 0.12);
+  }
+  .composite-chip.active {
+    border-color: rgba(216, 181, 102, 0.85);
+    background: rgba(216, 181, 102, 0.2);
+    color: #ffe39a;
+    font-weight: 700;
+    cursor: default;
+  }
+  .composite-chip .chip-pct {
+    font-family: var(--mono);
+    font-size: 11px;
+    opacity: 0.85;
+  }
+  .composite-note {
+    color: var(--cyan);
+    font-size: 11px;
+  }
+  .puzzle-frame {
+    width: 100%;
+    min-height: 760px;
+    border: none;
+    display: block;
+    background: #101318;
+  }
+
+  .history-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+  }
+  .history-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed var(--border);
+  }
+  .history-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+    color: inherit;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .history-card:hover { transform: translateY(-2px); border-color: rgba(88, 232, 255, 0.45); }
+  .history-card.active { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(216, 181, 102, 0.2); }
+  .history-thumb-wrap { position: relative; aspect-ratio: 16 / 10; background: #0b0e14; overflow: hidden; }
+  .history-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .history-badge {
+    position: absolute; left: 8px; top: 8px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: rgba(11, 14, 20, 0.84); color: var(--cyan); border: 1px solid rgba(88, 232, 255, 0.35);
+  }
+  .history-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
+  .history-title { font-size: 14px; font-weight: 700; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-sub { font-size: 12px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; font-family: var(--mono); }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 900px) {
+    .samples-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .adv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .route-preview-grid, .node-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .trophy-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .container { padding: 14px 12px 48px; gap: 16px; }
+    .panel { padding: 16px 14px; }
+    .topbar-inner { padding: 10px 14px; }
+    .mode-tabs { padding: 8px 12px; }
+    .mode-tab { font-size: 13px; padding: 9px 10px; }
+    .samples-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adv-grid { grid-template-columns: 1fr; }
+    .route-preview-grid, .node-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stage-toolbar { padding: 14px; }
+    .ghost-btn { font-size: 12px; padding: 8px 11px; }
+    .campaign-hero-title { font-size: 22px; }
+  }
+  .pn-mode-section {
+    margin: 14px 0 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(216, 181, 102, 0.08), rgba(88, 232, 255, 0.05));
+    border: 1px solid rgba(216, 181, 102, 0.28);
+  }
+  .pn-mode-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 0.85rem;
+    color: #f3d689;
+    font-weight: 600;
+  }
+  .pn-mode-sub {
+    font-size: 0.76rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .pn-pill-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pn-pill {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(16, 20, 27, 0.72);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pn-pill strong {
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .pn-pill span {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .pn-pill:hover {
+    border-color: rgba(216, 181, 102, 0.52);
+  }
+  .pn-pill.active {
+    background: linear-gradient(135deg, rgba(216, 181, 102, 0.24), rgba(88, 232, 255, 0.14));
+    border-color: rgba(216, 181, 102, 0.85);
+    box-shadow: 0 0 0 1px rgba(216, 181, 102, 0.28);
+  }
+  .pn-pill.active strong {
+    color: #ffe39a;
+  }
+  @media (max-width: 720px) {
+    .pn-pill-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">眼</div>
+        <div>
+          <h1 class="brand-title">城隅几何眼 · 城市定向闯关</h1>
+          <div class="brand-sub">CITY GEO PUZZLE · ORIENTEERING CAMPAIGN &amp; STUDIO</div>
+        </div>
+      </div>
+      <div class="status-pills" id="statusPills">
+        <span class="pill"><span class="pill-dot"></span><span id="statDevice">检测设备中...</span></span>
+        <span class="pill pill-gold" id="statLora">LoRA 探测中...</span>
+        <span class="pill pill-cyan" id="statKb">典籍与玩法加载中...</span>
+      </div>
+    </div>
+    <nav class="mode-tabs-wrap" aria-label="工作台模式切换">
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tabBtnCampaign" data-tab="campaign">
+          🧭 城市定向闯关（Campaign）
+        </button>
+        <button type="button" class="mode-tab" id="tabBtnStudio" data-tab="studio">
+          ✨ 单图自由出题工坊（Studio）
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== TAB 1: CAMPAIGN MODE ==================== -->
+  <main class="container tab-pane active" id="paneCampaign">
+    <!-- Lobby / Route Start -->
+    <section class="panel campaign-hero" id="campLobbySection">
+      <div class="panel-header" style="margin-bottom:8px;">
+        <span class="pill pill-gold" id="campCampusPill">上海交通大学</span>
+        <span class="pill pill-cyan" id="campStatsPill">加载路线中...</span>
+      </div>
+      <h2 class="campaign-hero-title" id="campHeroTitle">《寻迹交大 · 几何诗境》</h2>
+      <p class="campaign-hero-sub" id="campHeroSub">校园建筑几何视觉定向越野挑战赛 · 4 站实景视觉打卡 + 终极汇合谜题</p>
+      <div class="campaign-story" id="campHeroStory">正在加载定向路线背景导语...</div>
+      <div class="route-preview-grid" id="campRoutePreview"></div>
+
+      <div class="team-start-form">
+        <input
+          type="text"
+          id="campTeamInput"
+          class="team-input"
+          placeholder="输入你的参赛队名（如：思源探秘小队）"
+          maxlength="32"
+        />
+        <button type="button" class="primary-btn" id="campStartBtn" style="flex:0 1 220px;">
+          🚀 启程闯关（开始计时）
+        </button>
+      </div>
+      <div class="error-banner" id="campLobbyError"></div>
+    </section>
+
+    <!-- Active Campaign Telemetry + Stepper + Inventory -->
+    <section class="panel telemetry-panel hidden" id="campDashboardSection">
+      <div class="telemetry-top">
+        <div class="team-badge">
+          <div class="team-avatar">🧭</div>
+          <div>
+            <div class="team-name-display" id="campTeamDisplay">-</div>
+            <div class="team-sub-display" id="campRouteDisplay">-</div>
+          </div>
+        </div>
+        <div class="telemetry-metrics">
+          <div class="metric-box">
+            <div class="metric-label">闯关计时</div>
+            <div class="metric-val" id="campTimerDisplay">00:00</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">当前得分</div>
+            <div class="metric-val gold" id="campScoreDisplay">0</div>
+          </div>
+          <button type="button" class="ghost-btn" id="campNewTeamBtn">🔄 切换 / 新建队伍</button>
+        </div>
+      </div>
+
+      <!-- 4+1 Node Progress Bar -->
+      <div class="node-stepper" id="campNodeStepper"></div>
+
+      <!-- Clue Inventory -->
+      <div class="inventory-bar">
+        <div>
+          <div class="inventory-label">📜 线索碎片收集槽（Clue Inventory）</div>
+          <div class="panel-hint" id="campInventoryHint">依次前往 4 个校园几何点位拍照验真并解谜，集齐全部四枚残片激活终极关</div>
+        </div>
+        <div class="inventory-slots" id="campFragmentSlots"></div>
+      </div>
+    </section>
+
+    <!-- Current Checkpoint Mission Card -->
+    <section class="panel hidden" id="campMissionSection">
+      <div class="direction-banner hidden" id="campDirectionBanner"></div>
+      <div class="panel-header">
+        <div>
+          <span class="pill pill-cyan" id="campStageCodePill">ST-01</span>
+          <span class="pill pill-gold" id="campStageModePill">网格立面</span>
+          <h3 class="panel-title" id="campStageTitle" style="margin-top:8px;font-size:19px;">当前点位</h3>
+        </div>
+        <span class="panel-hint" id="campStageLoc"></span>
+      </div>
+
+      <div class="mission-clue-box">
+        <p class="mission-story" id="campStageStory"></p>
+        <p class="mission-nav" id="campStageNav"></p>
+      </div>
+
+      <div class="checkin-actions">
+        <input type="file" id="campPhotoInput" accept="image/*" capture="environment" hidden />
+        <button type="button" class="checkin-btn" id="campCheckinCameraBtn">
+          📸 现场拍照视觉打卡（调用摄像头 / 选图）
+        </button>
+        <button type="button" class="ghost-btn ghost-btn-gold" id="campCheckinSampleBtn">
+          🏛 使用本站实景测试图快捷打卡
+        </button>
+        <label class="lenient-toggle" title="课堂演示防卡死开关：光线不佳或角度偏移时允许通过并出题">
+          <input type="checkbox" id="campLenientCheck" />
+          <span>演示宽容模式</span>
+        </label>
+      </div>
+
+      <div class="diag-banner" id="campDiagBanner"></div>
+
+      <!-- Embedded Live Puzzle Card after Check-in -->
+      <div class="camp-puzzle-wrap hidden" id="campPuzzleWrap">
+        <div class="stage-toolbar">
+          <div class="stage-meta">
+            <span class="stage-title" id="campPuzzleTitle">本站实景谜题卡</span>
+            <span class="pill pill-cyan" id="campPuzzleCipher"></span>
+            <span class="pill pill-emerald">视觉验真已通过</span>
+          </div>
+          <div class="stage-actions">
+            <a class="ghost-btn" id="campPuzzleOpenBtn" href="#" target="_blank" rel="noopener">↗ 新窗口查看</a>
+          </div>
+        </div>
+        <iframe id="campPuzzleFrame" class="puzzle-frame" title="定向点位专属谜题卡" scrolling="no"></iframe>
+        <div class="camp-solve-bar">
+          <span style="font-size:13px;color:var(--muted);">在上方谜题卡内答对会自动推进，也可在此直接提交本站答案：</span>
+          <input type="text" id="campManualAnswerInput" class="camp-solve-input" placeholder="输入本站谜题答案..." />
+          <button type="button" class="ghost-btn ghost-btn-gold" id="campManualSolveBtn">提交验证并领取碎片</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Meta-Puzzle Stage -->
+    <section class="panel meta-panel hidden" id="campMetaSection">
+      <div class="panel-header">
+        <div>
+          <span class="pill pill-gold">FINAL META-PUZZLE · 终极汇合关</span>
+          <h3 class="panel-title" id="campMetaTitle" style="margin-top:8px;font-size:21px;">终极星盘 · 四字归源</h3>
+        </div>
+      </div>
+      <div class="meta-frags-showcase" id="campMetaFrags"></div>
+      <div class="mission-clue-box">
+        <p class="mission-story" id="campMetaStory"></p>
+        <p class="mission-nav" id="campMetaPrompt"></p>
+      </div>
+      <div id="campMetaHintsBox"></div>
+      <div class="action-row">
+        <input type="text" id="campMetaAnswerInput" class="team-input" placeholder="输入四字终极通关口令..." />
+        <button type="button" class="primary-btn" id="campMetaSubmitBtn" style="flex:0 1 200px;">🔓 提交终极口令</button>
+        <button type="button" class="ghost-btn" id="campMetaHintBtn">💡 查看一阶提示</button>
+      </div>
+      <div class="diag-banner" id="campMetaFeedback"></div>
+    </section>
+
+    <!-- Victory Certificate -->
+    <section class="panel hidden" id="campCertSection" style="padding:0;background:transparent;border:none;box-shadow:none;">
+      <div class="certificate-card">
+        <div class="cert-kicker">OFFICIAL COMPLETION CERTIFICATE · CITY GEO ORIENTEERING</div>
+        <h2 class="cert-title" id="certTitle">《寻迹交大 · 几何定向电子通关证书》</h2>
+        <div class="cert-team" id="certTeamName"></div>
+        <p class="cert-quote" id="certQuote"></p>
+        <div class="cert-stats" id="certStats"></div>
+        <div class="meta-frags-showcase" id="certFrags" style="margin:12px 0;"></div>
+        <h4 style="margin:18px 0 8px;color:var(--gold-bright);font-size:14px;">🏆 四站实景几何战利品墙</h4>
+        <div class="trophy-wall" id="certTrophyWall"></div>
+        <div style="margin-top:20px;">
+          <button type="button" class="ghost-btn ghost-btn-gold" id="certRestartBtn">🧭 开启新一轮挑战</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Leaderboard -->
+    <section class="panel" id="campLeaderboardSection">
+      <div class="panel-header">
+        <h3 class="panel-title">🏆 实时队伍排行榜</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="panel-hint" id="campLbMeta">按综合得分与有效耗时实时排序</span>
+          <button type="button" class="ghost-btn" id="campLbRefreshBtn" style="padding:5px 10px;font-size:12px;">↻ 刷新</button>
+        </div>
+      </div>
+      <div id="campLbBody"></div>
+    </section>
+  </main>
+
+  <!-- ==================== TAB 2: STUDIO MODE (PRESERVED) ==================== -->
+  <main class="container tab-pane" id="paneStudio">
+    <!-- Upload & Control Workbench -->
+    <section class="panel" aria-label="上传与出题控制区">
+      <div class="panel-header">
+        <h2 class="panel-title">实景拍照 / 上传出题</h2>
+        <span class="panel-hint">零配置直接上传即可智能出题，也支持点击下方内置建筑样例试玩</span>
+      </div>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="拖拽或点击选择建筑照片">
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <div class="dropzone-empty">
+          <div class="dropzone-icon">⌘</div>
+          <p class="dropzone-title">拖拽建筑照片到这里，或点击选择 / 手机直接拍照</p>
+          <p class="dropzone-sub">支持 JPG / PNG / WebP（自动校正 EXIF 方向，最大 20MB）</p>
+        </div>
+        <div class="preview-wrap">
+          <img id="previewImg" class="preview-img" alt="已选建筑照片预览" />
+          <div class="preview-bar">
+            <span class="preview-name" id="previewName">未选择图片</span>
+            <button type="button" class="ghost-btn" id="clearPhotoBtn">更换照片</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="samples-section">
+        <div class="samples-label">
+          <span>快捷样例图（点击直接选中试玩）</span>
+          <span id="sampleCountHint"></span>
+        </div>
+        <div class="samples-grid" id="samplesGrid"></div>
+      </div>
+
+      <div class="pn-mode-section" id="photoNativeSection">
+        <div class="pn-mode-head">
+          <span>✦ 全维实景综合档案（Grand Synthesis · 默认首推）</span>
+          <span class="pn-mode-sub">同步提取照片五维几何特征，联动古希腊、炼金猪圈、元素摩斯与东方星宿深度推理</span>
+        </div>
+        <div class="pn-pill-row" id="pnPillRow">
+          <button type="button" class="pn-pill active" data-pn-cipher="grand_synthesis">
+            <strong>全维综合 · 智能轮换</strong>
+            <span>自动匹配跨学科密档</span>
+          </button>
+          <button type="button" class="pn-pill" data-pn-cipher="greek_polybius_manuscript">
+            <strong>亚历山大手稿</strong>
+            <span>古希腊波利比奥斯+牛耕式</span>
+          </button>
+          <button type="button" class="pn-pill" data-pn-cipher="alchemy_pigpen_astrolabe">
+            <strong>炼金圣殿星盘</strong>
+            <span>四元素相位+猪圈+象形笔画</span>
+          </button>
+          <button type="button" class="pn-pill" data-pn-cipher="periodic_morse_telegraph">
+            <strong>元素光频密电</strong>
+            <span>摩斯灯光+化学元素周期表</span>
+          </button>
+          <button type="button" class="pn-pill" data-pn-cipher="oriental_bagua_architecture">
+            <strong>营造星宿罗盘</strong>
+            <span>朱砂干支印章+六宫星宿阵</span>
+          </button>
+        </div>
+      </div>
+
+      <details class="advanced-box" id="advancedBox">
+        <summary>
+          <span>实景画布 / 经典密码与高级参数（可选）</span>
+          <span class="adv-summary-tag" id="advSummaryTag">全维综合默认 · cipher=grand_synthesis</span>
+        </summary>
+        <div class="adv-grid">
+          <div class="field">
+            <label for="modeSelect">几何识别模式</label>
+            <select id="modeSelect">
+              <option value="auto">auto · 智能自动识别（Chinese-CLIP）</option>
+              <option value="grid">grid · 网格立面</option>
+              <option value="circle">circle · 圆环穹顶/钟盘</option>
+              <option value="symmetry">symmetry · 中轴镜像对称</option>
+              <option value="perspective">perspective · 纵深透视长廊</option>
+              <option value="glyph">glyph · 建筑线框象形字</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cipherSelect">全维 / 实景 / 经典密码（33 种全收录）</label>
+            <select id="cipherSelect">
+              <option value="grand_synthesis">grand_synthesis · 全维综合档案智能轮换（默认）</option>
+              <option value="photo_native">photo_native · 实景画布智能轮换</option>
+              <option value="auto">auto · 经典几何密码轮换</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="genreSelect">文学典籍风格</label>
+            <select id="genreSelect">
+              <option value="all">全部典籍（智能匹配）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="difficultySelect">难度等级</label>
+            <select id="difficultySelect">
+              <option value="normal">标准单层（normal）</option>
+              <option value="hard">双层套娃（hard）</option>
+              <option value="mastermind">高阶侦探（mastermind）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="secretInput">自定义密码答案（留空自动生成）</label>
+            <input type="text" id="secretInput" placeholder="例如：SIYUAN 或留空" maxlength="32" />
+          </div>
+          <label class="checkbox-field">
+            <input type="checkbox" id="fullDiagCheck" checked />
+            <span>生成完整 2×2 全息诊断图（深度 + 线框 + 对称热力）</span>
+          </label>
+        </div>
+      </details>
+
+      <div class="action-row">
+        <button type="button" class="primary-btn" id="generateBtn">
+          解析几何并生成谜题
+        </button>
+      </div>
+
+      <div class="loading-panel" id="loadingPanel" role="status" aria-live="polite">
+        <div class="loading-top">
+          <div class="loading-title">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="loadingMainText">正在解析实景几何与文学意象...</span>
+          </div>
+          <span class="loading-timer" id="loadingTimer">0.0s</span>
+        </div>
+        <div class="loading-steps">
+          <span class="load-step active" data-step="0">1. 提取 3D 深度与建筑线框</span>
+          <span class="load-step" data-step="1">2. 检索文学意象与象形汉字</span>
+          <span class="load-step" data-step="2">3. 编织交互密码卡</span>
+        </div>
+      </div>
+
+      <div class="error-banner" id="errorBanner" role="alert"></div>
+    </section>
+
+    <!-- Interactive Puzzle Stage -->
+    <section class="panel stage-panel" id="stagePanel" aria-label="交互谜题主展示舞台">
+      <div class="stage-toolbar">
+        <div class="stage-meta">
+          <span class="stage-title" id="stageTitle">实时谜题卡</span>
+          <span class="pill pill-cyan" id="stageCipherPill"></span>
+          <span class="pill pill-gold" id="stageElapsedPill"></span>
+        </div>
+        <div class="stage-actions">
+          <button type="button" class="ghost-btn ghost-btn-gold" id="rerollBtn">
+            ↻ 换一种玩法重出一题
+          </button>
+          <a class="ghost-btn" id="openNewTabBtn" href="#" target="_blank" rel="noopener">
+            ↗ 新标签页全屏打开
+          </a>
+          <a class="ghost-btn" id="downloadCardBtn" href="#" download>
+            ⬇ 下载独立离线 HTML 卡片
+          </a>
+        </div>
+      </div>
+      <div class="composite-bar hidden" id="stageCompositeBar">
+        <div class="composite-left">
+          <span class="composite-label" id="stageCompositeLabel">几何特征分布：</span>
+          <div class="composite-chips" id="stageCompositeChips"></div>
+        </div>
+        <span class="composite-note" id="stageCompositeNote"></span>
+      </div>
+      <iframe
+        id="puzzleFrame"
+        class="puzzle-frame"
+        title="交互式实景几何谜题卡"
+        scrolling="no"
+      ></iframe>
+    </section>
+
+    <!-- History Section -->
+    <section class="panel" aria-label="历史出题记录">
+      <div class="panel-header">
+        <h2 class="panel-title">历史出题记录</h2>
+        <span class="panel-hint" id="historyCountHint">点击任意历史谜题即可瞬间切换重玩</span>
+      </div>
+      <div id="historyContainer"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toastBox" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  // -------------------- Toast & Tab Switching --------------------
+  const toastBox = document.getElementById("toastBox");
+  let toastTimer = null;
+  function showToast(msg) {
+    toastBox.textContent = msg;
+    toastBox.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastBox.classList.remove("show"), 3600);
+  }
+
+  const tabBtns = [
+    document.getElementById("tabBtnCampaign"),
+    document.getElementById("tabBtnStudio"),
+  ];
+  const tabPanes = {
+    campaign: document.getElementById("paneCampaign"),
+    studio: document.getElementById("paneStudio"),
+  };
+  function switchTab(tabName) {
+    tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+    Object.entries(tabPanes).forEach(([k, el]) => el.classList.toggle("active", k === tabName));
+  }
+  tabBtns.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+  // ==================== CAMPAIGN MODE LOGIC ====================
+  const CAMP_STORAGE_KEY = "city_geo_puzzle_campaign_session_id";
+  const campState = {
+    campaigns: [],
+    activeCampaignId: null,
+    session: null,
+    timerInterval: null,
+    stageHintsUsed: 0,
+    metaHintsRevealed: 0,
+    frameObserver: null,
+    isBusy: false,
+  };
+
+  const cEls = {
+    lobbySection: document.getElementById("campLobbySection"),
+    campusPill: document.getElementById("campCampusPill"),
+    statsPill: document.getElementById("campStatsPill"),
+    heroTitle: document.getElementById("campHeroTitle"),
+    heroSub: document.getElementById("campHeroSub"),
+    heroStory: document.getElementById("campHeroStory"),
+    routePreview: document.getElementById("campRoutePreview"),
+    teamInput: document.getElementById("campTeamInput"),
+    startBtn: document.getElementById("campStartBtn"),
+    lobbyError: document.getElementById("campLobbyError"),
+    dashboardSection: document.getElementById("campDashboardSection"),
+    teamDisplay: document.getElementById("campTeamDisplay"),
+    routeDisplay: document.getElementById("campRouteDisplay"),
+    timerDisplay: document.getElementById("campTimerDisplay"),
+    scoreDisplay: document.getElementById("campScoreDisplay"),
+    newTeamBtn: document.getElementById("campNewTeamBtn"),
+    nodeStepper: document.getElementById("campNodeStepper"),
+    fragmentSlots: document.getElementById("campFragmentSlots"),
+    missionSection: document.getElementById("campMissionSection"),
+    directionBanner: document.getElementById("campDirectionBanner"),
+    stageCodePill: document.getElementById("campStageCodePill"),
+    stageModePill: document.getElementById("campStageModePill"),
+    stageTitle: document.getElementById("campStageTitle"),
+    stageLoc: document.getElementById("campStageLoc"),
+    stageStory: document.getElementById("campStageStory"),
+    stageNav: document.getElementById("campStageNav"),
+    photoInput: document.getElementById("campPhotoInput"),
+    checkinCameraBtn: document.getElementById("campCheckinCameraBtn"),
+    checkinSampleBtn: document.getElementById("campCheckinSampleBtn"),
+    lenientCheck: document.getElementById("campLenientCheck"),
+    diagBanner: document.getElementById("campDiagBanner"),
+    puzzleWrap: document.getElementById("campPuzzleWrap"),
+    puzzleTitle: document.getElementById("campPuzzleTitle"),
+    puzzleCipher: document.getElementById("campPuzzleCipher"),
+    puzzleOpenBtn: document.getElementById("campPuzzleOpenBtn"),
+    puzzleFrame: document.getElementById("campPuzzleFrame"),
+    manualAnswerInput: document.getElementById("campManualAnswerInput"),
+    manualSolveBtn: document.getElementById("campManualSolveBtn"),
+    metaSection: document.getElementById("campMetaSection"),
+    metaTitle: document.getElementById("campMetaTitle"),
+    metaFrags: document.getElementById("campMetaFrags"),
+    metaStory: document.getElementById("campMetaStory"),
+    metaPrompt: document.getElementById("campMetaPrompt"),
+    metaHintsBox: document.getElementById("campMetaHintsBox"),
+    metaAnswerInput: document.getElementById("campMetaAnswerInput"),
+    metaSubmitBtn: document.getElementById("campMetaSubmitBtn"),
+    metaHintBtn: document.getElementById("campMetaHintBtn"),
+    metaFeedback: document.getElementById("campMetaFeedback"),
+    certSection: document.getElementById("campCertSection"),
+    certTitle: document.getElementById("certTitle"),
+    certTeamName: document.getElementById("certTeamName"),
+    certQuote: document.getElementById("certQuote"),
+    certStats: document.getElementById("certStats"),
+    certFrags: document.getElementById("certFrags"),
+    certTrophyWall: document.getElementById("certTrophyWall"),
+    certRestartBtn: document.getElementById("certRestartBtn"),
+    lbMeta: document.getElementById("campLbMeta"),
+    lbBody: document.getElementById("campLbBody"),
+    lbRefreshBtn: document.getElementById("campLbRefreshBtn"),
+  };
+
+  function formatDuration(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  function showCampDiag(el, text, ok) {
+    if (!text) {
+      el.classList.remove("visible", "ok", "fail");
+      el.textContent = "";
+      return;
+    }
+    el.textContent = text;
+    el.classList.remove("ok", "fail");
+    el.classList.add("visible", ok ? "ok" : "fail");
+  }
+
+  function syncCampIframeHeight() {
+    try {
+      const doc = cEls.puzzleFrame.contentDocument;
+      if (!doc || !doc.body) return;
+      const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight, 660);
+      cEls.puzzleFrame.style.height = `${h + 24}px`;
+    } catch (_) {}
+  }
+
+  cEls.puzzleFrame.addEventListener("load", () => {
+    syncCampIframeHeight();
+    try {
+      const doc = cEls.puzzleFrame.contentDocument;
+      if (!doc || !doc.body) return;
+      if (campState.frameObserver) campState.frameObserver.disconnect();
+      const mo = new MutationObserver(() => syncCampIframeHeight());
+      mo.observe(doc.body, { childList: true, subtree: true, attributes: true });
+      campState.frameObserver = mo;
+      doc.querySelectorAll("details").forEach(d => d.addEventListener("toggle", syncCampIframeHeight));
+    } catch (_) {}
+  });
+
+  function updateCampTimer() {
+    const sess = campState.session;
+    if (!sess) return;
+    let sec = Number(sess.elapsed_sec || 0);
+    if (!sess.completed && sess.started_ts) {
+      sec = Math.max(0, Date.now() / 1000 - Number(sess.started_ts));
+    }
+    const pen = Number(sess.time_penalty_sec || 0);
+    cEls.timerDisplay.textContent = pen > 0 ? `${formatDuration(sec)} (+${pen}s)` : formatDuration(sec);
+  }
+
+  function startCampTimerLoop() {
+    if (campState.timerInterval) clearInterval(campState.timerInterval);
+    updateCampTimer();
+    campState.timerInterval = setInterval(updateCampTimer, 1000);
+  }
+
+  function renderLobby(camp) {
+    if (!camp) return;
+    campState.activeCampaignId = camp.campaign_id;
+    cEls.campusPill.textContent = camp.campus || "城市几何定向";
+    cEls.statsPill.textContent = `${camp.checkpoint_count} 站 + 终极关 · 已完赛 ${camp.completed_teams || 0} 队`;
+    cEls.heroTitle.textContent = camp.title || camp.campaign_id;
+    cEls.heroSub.textContent = camp.subtitle || "";
+    cEls.heroStory.textContent = camp.story_intro || "";
+
+    cEls.routePreview.innerHTML = "";
+    (camp.checkpoints || []).forEach(cp => {
+      const div = document.createElement("div");
+      div.className = "route-preview-node";
+      div.innerHTML = `
+        <div class="route-preview-code">${cp.code} · ${cp.expected_mode_label}</div>
+        <div class="route-preview-name">${cp.name}</div>
+        <div class="route-preview-loc">${cp.location_name || ""}</div>
+      `;
+      cEls.routePreview.appendChild(div);
+    });
+    const metaDiv = document.createElement("div");
+    metaDiv.className = "route-preview-node meta";
+    metaDiv.innerHTML = `
+      <div class="route-preview-code">META · 终极汇合</div>
+      <div class="route-preview-name">${camp.meta_title || "终极汇合关"}</div>
+      <div class="route-preview-loc">集齐四枚残片解锁</div>
+    `;
+    cEls.routePreview.appendChild(metaDiv);
+  }
+
+  function renderCampaignSession(sess) {
+    campState.session = sess;
+    if (!sess) {
+      cEls.lobbySection.classList.remove("hidden");
+      cEls.dashboardSection.classList.add("hidden");
+      cEls.missionSection.classList.add("hidden");
+      cEls.metaSection.classList.add("hidden");
+      cEls.certSection.classList.add("hidden");
+      if (campState.timerInterval) clearInterval(campState.timerInterval);
+      return;
+    }
+
+    campState.activeCampaignId = sess.campaign_id;
+    cEls.lobbySection.classList.add("hidden");
+    cEls.dashboardSection.classList.remove("hidden");
+    cEls.teamDisplay.textContent = sess.team_name;
+    cEls.routeDisplay.textContent = `${sess.campaign_title} · ${sess.session_id}`;
+    cEls.scoreDisplay.textContent = `${sess.score} 分`;
+    startCampTimerLoop();
+
+    // 4+1 Node Stepper
+    cEls.nodeStepper.innerHTML = "";
+    (sess.nodes || []).forEach((node, idx) => {
+      const div = document.createElement("div");
+      div.className = `step-node ${node.status}`;
+      const iconText = node.status === "completed" ? "✓" : (node.status === "locked" ? "🔒" : (node.code === "META" ? "★" : String(idx + 1)));
+      div.innerHTML = `
+        <div class="step-icon">${iconText}</div>
+        <div class="step-name" title="${node.name}">${node.name}</div>
+        <div class="step-mode">${node.expected_mode_label || node.expected_mode}</div>
+      `;
+      cEls.nodeStepper.appendChild(div);
+    });
+
+    // Clue Inventory
+    cEls.fragmentSlots.innerHTML = "";
+    (sess.fragments || []).forEach(slot => {
+      const div = document.createElement("div");
+      div.className = `frag-slot${slot.unlocked ? " unlocked" : ""}`;
+      div.title = slot.unlocked ? `${slot.label}（${slot.checkpoint_name}）` : "尚未解锁";
+      div.innerHTML = `
+        <div class="frag-char">${slot.unlocked ? slot.char : "?"}</div>
+        <div class="frag-sub">${slot.unlocked ? "已收集" : `残片${slot.index + 1}`}</div>
+      `;
+      cEls.fragmentSlots.appendChild(div);
+    });
+
+    // Stage routing: completed -> certificate | meta -> metaSection | checkpoint -> missionSection
+    if (sess.completed && sess.certificate) {
+      cEls.missionSection.classList.add("hidden");
+      cEls.metaSection.classList.add("hidden");
+      cEls.certSection.classList.remove("hidden");
+      renderCertificate(sess.certificate);
+      loadLeaderboard(sess.campaign_id);
+      return;
+    }
+
+    cEls.certSection.classList.add("hidden");
+
+    if (sess.meta_puzzle && sess.current_stage_index >= sess.total_checkpoints) {
+      cEls.missionSection.classList.add("hidden");
+      cEls.metaSection.classList.remove("hidden");
+      renderMetaStage(sess);
+      return;
+    }
+
+    cEls.metaSection.classList.add("hidden");
+    cEls.missionSection.classList.remove("hidden");
+
+    const cp = sess.current_checkpoint;
+    if (!cp) return;
+    campState.stageHintsUsed = Number(cp.hints_used || 0);
+
+    if (sess.previous_direction_clue) {
+      cEls.directionBanner.textContent = `🧭 上一站解锁方位指引：${sess.previous_direction_clue}`;
+      cEls.directionBanner.classList.remove("hidden");
+    } else {
+      cEls.directionBanner.classList.add("hidden");
+    }
+
+    cEls.stageCodePill.textContent = `${cp.code} · 第 ${cp.index + 1}/${sess.total_checkpoints} 站`;
+    cEls.stageModePill.textContent = `目标几何：${cp.expected_mode_label} (${cp.expected_mode})`;
+    cEls.stageTitle.textContent = cp.name;
+    cEls.stageLoc.textContent = cp.location_name || "";
+    cEls.stageStory.textContent = cp.story_text || "";
+    cEls.stageNav.textContent = `📍 寻点诗笺：${cp.navigation_clue || ""}`;
+
+    cEls.checkinSampleBtn.disabled = !cp.sample_path;
+
+    if (cp.checked_in && cp.card_url) {
+      cEls.puzzleWrap.classList.remove("hidden");
+      cEls.puzzleTitle.textContent = cp.riddle_title || `${cp.name} · 专属实景谜题卡`;
+      cEls.puzzleCipher.textContent = cp.cipher_display_name || cp.recommended_cipher || "";
+      cEls.puzzleOpenBtn.href = cp.card_url;
+      if (cEls.puzzleFrame.getAttribute("data-card-url") !== cp.card_url) {
+        cEls.puzzleFrame.setAttribute("data-card-url", cp.card_url);
+        cEls.puzzleFrame.src = cp.card_url;
+      }
+      if (cp.verification && cp.verification.reason) {
+        showCampDiag(cEls.diagBanner, cp.verification.reason, true);
+      }
+    } else {
+      cEls.puzzleWrap.classList.add("hidden");
+      cEls.puzzleFrame.removeAttribute("data-card-url");
+      cEls.puzzleFrame.removeAttribute("src");
+      showCampDiag(cEls.diagBanner, "", true);
+    }
+  }
+
+  function renderMetaStage(sess) {
+    const mp = sess.meta_puzzle;
+    cEls.metaTitle.textContent = mp.title || "终极汇合关";
+    cEls.metaStory.textContent = mp.story_text || "";
+    cEls.metaPrompt.textContent = mp.riddle_prompt || "";
+    cEls.metaFrags.innerHTML = "";
+    (sess.fragments || []).forEach(f => {
+      const el = document.createElement("div");
+      el.className = "meta-frag-big";
+      el.textContent = f.char;
+      cEls.metaFrags.appendChild(el);
+    });
+    renderMetaHints(mp.hints || []);
+  }
+
+  function renderMetaHints(hints) {
+    cEls.metaHintsBox.innerHTML = "";
+    const count = Math.min(campState.metaHintsRevealed, hints.length);
+    for (let i = 0; i < count; i++) {
+      const div = document.createElement("div");
+      div.className = "meta-hint-item";
+      div.textContent = `💡 提示 ${i + 1}：${hints[i]}`;
+      cEls.metaHintsBox.appendChild(div);
+    }
+    cEls.metaHintBtn.disabled = count >= hints.length;
+    cEls.metaHintBtn.textContent = count >= hints.length
+      ? "提示已全部展开"
+      : `💡 查看第 ${count + 1} 阶提示（-25分）`;
+  }
+
+  function renderCertificate(cert) {
+    cEls.certTitle.textContent = cert.title;
+    cEls.certTeamName.textContent = `授予队伍：${cert.team_name}`;
+    cEls.certQuote.textContent = `“${cert.quote}”`;
+    cEls.certStats.innerHTML = `
+      <span class="pill pill-gold">最终得分：${cert.score} 分</span>
+      <span class="pill pill-cyan">总耗时：${formatDuration(cert.elapsed_sec)}</span>
+      <span class="pill">有效成绩：${formatDuration(cert.effective_elapsed_sec)}</span>
+      <span class="pill pill-emerald">提示使用：${cert.total_hints_used} 次</span>
+    `;
+    cEls.certFrags.innerHTML = "";
+    (cert.fragments || []).forEach(ch => {
+      const el = document.createElement("div");
+      el.className = "meta-frag-big";
+      el.style.width = "60px";
+      el.style.height = "60px";
+      el.style.fontSize = "26px";
+      el.textContent = ch;
+      cEls.certFrags.appendChild(el);
+    });
+    cEls.certTrophyWall.innerHTML = "";
+    (cert.trophy_wall || []).forEach(item => {
+      const card = document.createElement("div");
+      card.className = "trophy-item";
+      card.innerHTML = `
+        ${item.photo_url ? `<img src="${item.photo_url}" alt="${item.name}" />` : ""}
+        <div class="trophy-cap">
+          <div><strong>[${item.fragment_char}] ${item.name}</strong></div>
+          <div style="color:var(--muted);font-size:11px;">${item.expected_mode_label} · +${item.score_earned}分</div>
+        </div>
+      `;
+      cEls.certTrophyWall.appendChild(card);
+    });
+  }
+
+  async function loadLeaderboard(campaignId) {
+    const cid = campaignId || campState.activeCampaignId;
+    if (!cid) return;
+    try {
+      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/leaderboard`);
+      const data = await resp.json();
+      cEls.lbMeta.textContent = `已完赛 ${data.total_completed || 0} 队 · 进行中 ${data.active_teams || 0} 队`;
+      const entries = data.entries || [];
+      if (!entries.length) {
+        cEls.lbBody.innerHTML = '<div class="history-empty">暂无完赛队伍，成为第一支登顶《寻迹交大》的探秘队吧！</div>';
+        return;
+      }
+      const mySid = campState.session ? campState.session.session_id : "";
+      const rows = entries.map(e => `
+        <tr class="${e.session_id === mySid ? "me" : ""}">
+          <td class="lb-rank">#${e.rank}</td>
+          <td><strong>${e.team_name}</strong></td>
+          <td style="color:var(--gold-bright);font-family:var(--mono);font-weight:700;">${e.score}</td>
+          <td style="font-family:var(--mono);">${formatDuration(e.effective_elapsed_sec)}</td>
+          <td style="font-family:var(--mono);color:var(--muted);">${e.total_hints_used} 次</td>
+        </tr>
+      `).join("");
+      cEls.lbBody.innerHTML = `
+        <table class="lb-table">
+          <thead>
+            <tr><th>排名</th><th>队名</th><th>综合得分</th><th>有效耗时</th><th>提示次数</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    } catch (_) {
+      cEls.lbBody.innerHTML = '<div class="history-empty">排行榜加载失败。</div>';
+    }
+  }
+
+  async function performCampaignCheckin({ file = null, samplePath = null }) {
+    if (!campState.session || campState.isBusy) return;
+    campState.isBusy = true;
+    cEls.checkinCameraBtn.disabled = true;
+    cEls.checkinSampleBtn.disabled = true;
+    showCampDiag(cEls.diagBanner, "正在执行视觉打卡验真并实时生成本站专属谜题卡，请稍候...", true);
+
+    const fd = new FormData();
+    if (file) {
+      fd.append("file", file, file.name);
+    } else if (samplePath) {
+      fd.append("sample_path", samplePath);
+    }
+    fd.append("lenient", cEls.lenientCheck.checked ? "true" : "false");
+
+    try {
+      const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(campState.session.session_id)}/checkin`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || `视觉打卡失败 (HTTP ${resp.status})`);
+      }
+      if (!data.passed) {
+        showCampDiag(cEls.diagBanner, data.reason || "视觉打卡未通过，请重新拍摄。", false);
+      } else {
+        showToast("📸 视觉打卡验真通过！专属实景谜题卡已展开");
+        renderCampaignSession(data.session);
+        cEls.puzzleWrap.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } catch (err) {
+      showCampDiag(cEls.diagBanner, err.message || "视觉打卡请求异常。", false);
+    } finally {
+      campState.isBusy = false;
+      cEls.checkinCameraBtn.disabled = false;
+      cEls.checkinSampleBtn.disabled = !(campState.session && campState.session.current_checkpoint && campState.session.current_checkpoint.sample_path);
+    }
+  }
+
+  async function submitCampaignSolve(answer, { stage = "auto", hintsUsed = 0 } = {}) {
+    if (!campState.session || campState.isBusy) return;
+    const cleaned = String(answer || "").trim();
+    if (!cleaned) return;
+    campState.isBusy = true;
+    try {
+      const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(campState.session.session_id)}/solve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer: cleaned, hints_used: hintsUsed, stage }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || `提交验证失败 (HTTP ${resp.status})`);
+      }
+      if (!data.passed) {
+        if (stage === "meta") {
+          showCampDiag(cEls.metaFeedback, data.message || "终极口令不正确。", false);
+        } else {
+          showCampDiag(cEls.diagBanner, data.message || "答案不正确，请重试。", false);
+        }
+        return;
+      }
+      cEls.manualAnswerInput.value = "";
+      cEls.metaAnswerInput.value = "";
+      showToast(data.message || "解密成功！");
+      renderCampaignSession(data.session);
+      loadLeaderboard(data.session.campaign_id);
+      if (data.completed) {
+        cEls.certSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        cEls.dashboardSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } catch (err) {
+      showToast(err.message || "提交验证出错");
+    } finally {
+      campState.isBusy = false;
+    }
+  }
+
+  // Listen to interactive puzzle card iframe postMessage events!
+  window.addEventListener("message", (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object" || !campState.session || campState.session.completed) return;
+    const cp = campState.session.current_checkpoint;
+    if (!cp || !cp.puzzle_id || msg.puzzle_id !== cp.puzzle_id) return;
+
+    if (msg.type === "city_geo_puzzle:hint") {
+      campState.stageHintsUsed = Math.max(campState.stageHintsUsed, Number(msg.hints_used || 0));
+    } else if (msg.type === "city_geo_puzzle:solved" && msg.answer) {
+      const hints = Math.max(campState.stageHintsUsed, Number(msg.hints_used || 0));
+      submitCampaignSolve(msg.answer, { stage: "checkpoint", hintsUsed: hints });
+    }
+  });
+
+  // Campaign UI Event Listeners
+  cEls.startBtn.addEventListener("click", async () => {
+    const teamName = cEls.teamInput.value.trim();
+    if (!teamName) {
+      cEls.lobbyError.textContent = "请先输入参赛队名！";
+      cEls.lobbyError.classList.add("visible");
+      return;
+    }
+    cEls.lobbyError.classList.remove("visible");
+    const cid = campState.activeCampaignId || "sjtu_geometry_hunt";
+    cEls.startBtn.disabled = true;
+    try {
+      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ team_name: teamName }),
+      });
+      const sess = await resp.json();
+      if (!resp.ok) throw new Error(sess.detail || "建队失败");
+      localStorage.setItem(CAMP_STORAGE_KEY, sess.session_id);
+      campState.metaHintsRevealed = 0;
+      renderCampaignSession(sess);
+      loadLeaderboard(cid);
+      showToast(`🚩 欢迎「${sess.team_name}」，定向闯关已开始计时！`);
+    } catch (err) {
+      cEls.lobbyError.textContent = err.message || "无法创建定向闯关队伍。";
+      cEls.lobbyError.classList.add("visible");
+    } finally {
+      cEls.startBtn.disabled = false;
+    }
+  });
+
+  function resetToLobby() {
+    localStorage.removeItem(CAMP_STORAGE_KEY);
+    campState.metaHintsRevealed = 0;
+    renderCampaignSession(null);
+    loadLeaderboard(campState.activeCampaignId);
+  }
+  cEls.newTeamBtn.addEventListener("click", resetToLobby);
+  cEls.certRestartBtn.addEventListener("click", resetToLobby);
+  cEls.lbRefreshBtn.addEventListener("click", () => loadLeaderboard(campState.activeCampaignId));
+
+  cEls.checkinCameraBtn.addEventListener("click", () => {
+    cEls.photoInput.value = "";
+    cEls.photoInput.click();
+  });
+  cEls.photoInput.addEventListener("change", () => {
+    if (cEls.photoInput.files && cEls.photoInput.files[0]) {
+      performCampaignCheckin({ file: cEls.photoInput.files[0] });
+    }
+  });
+  cEls.checkinSampleBtn.addEventListener("click", () => {
+    const cp = campState.session && campState.session.current_checkpoint;
+    if (cp && cp.sample_path) {
+      performCampaignCheckin({ samplePath: cp.sample_path });
+    }
+  });
+  cEls.manualSolveBtn.addEventListener("click", () => {
+    submitCampaignSolve(cEls.manualAnswerInput.value, { stage: "checkpoint", hintsUsed: campState.stageHintsUsed });
+  });
+  cEls.manualAnswerInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") cEls.manualSolveBtn.click();
+  });
+
+  cEls.metaHintBtn.addEventListener("click", () => {
+    if (!campState.session || !campState.session.meta_puzzle) return;
+    campState.metaHintsRevealed += 1;
+    renderMetaHints(campState.session.meta_puzzle.hints || []);
+  });
+  cEls.metaSubmitBtn.addEventListener("click", () => {
+    submitCampaignSolve(cEls.metaAnswerInput.value, { stage: "meta", hintsUsed: campState.metaHintsRevealed });
+  });
+  cEls.metaAnswerInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") cEls.metaSubmitBtn.click();
+  });
+
+  async function bootstrapCampaign() {
+    try {
+      const resp = await fetch("/api/campaigns");
+      const data = await resp.json();
+      campState.campaigns = data.campaigns || [];
+      if (campState.campaigns.length) {
+        renderLobby(campState.campaigns[0]);
+        loadLeaderboard(campState.campaigns[0].campaign_id);
+      }
+      const savedSid = localStorage.getItem(CAMP_STORAGE_KEY);
+      if (savedSid) {
+        const sResp = await fetch(`/api/campaigns/session/${encodeURIComponent(savedSid)}`);
+        if (sResp.ok) {
+          const sess = await sResp.json();
+          renderCampaignSession(sess);
+        } else {
+          localStorage.removeItem(CAMP_STORAGE_KEY);
+        }
+      }
+    } catch (_) {}
+  }
+
+  // ==================== STUDIO MODE LOGIC (PRESERVED) ====================
+  const state = {
+    selectedFile: null,
+    selectedSamplePath: null,
+    selectedPreviewUrl: null,
+    currentPuzzle: null,
+    classificationBySource: {},
+    ciphers: [],
+    modes: [],
+    isGenerating: false,
+    timerHandle: null,
+    stepHandle: null,
+    frameObserver: null,
+  };
+
+  const els = {
+    statDevice: document.getElementById("statDevice"),
+    statLora: document.getElementById("statLora"),
+    statKb: document.getElementById("statKb"),
+    dropzone: document.getElementById("dropzone"),
+    fileInput: document.getElementById("fileInput"),
+    previewImg: document.getElementById("previewImg"),
+    previewName: document.getElementById("previewName"),
+    clearPhotoBtn: document.getElementById("clearPhotoBtn"),
+    samplesGrid: document.getElementById("samplesGrid"),
+    sampleCountHint: document.getElementById("sampleCountHint"),
+    modeSelect: document.getElementById("modeSelect"),
+    cipherSelect: document.getElementById("cipherSelect"),
+    genreSelect: document.getElementById("genreSelect"),
+    difficultySelect: document.getElementById("difficultySelect"),
+    secretInput: document.getElementById("secretInput"),
+    fullDiagCheck: document.getElementById("fullDiagCheck"),
+    advSummaryTag: document.getElementById("advSummaryTag"),
+    generateBtn: document.getElementById("generateBtn"),
+    loadingPanel: document.getElementById("loadingPanel"),
+    loadingMainText: document.getElementById("loadingMainText"),
+    loadingTimer: document.getElementById("loadingTimer"),
+    errorBanner: document.getElementById("errorBanner"),
+    stagePanel: document.getElementById("stagePanel"),
+    stageTitle: document.getElementById("stageTitle"),
+    stageCipherPill: document.getElementById("stageCipherPill"),
+    stageElapsedPill: document.getElementById("stageElapsedPill"),
+    stageCompositeBar: document.getElementById("stageCompositeBar"),
+    stageCompositeLabel: document.getElementById("stageCompositeLabel"),
+    stageCompositeChips: document.getElementById("stageCompositeChips"),
+    stageCompositeNote: document.getElementById("stageCompositeNote"),
+    rerollBtn: document.getElementById("rerollBtn"),
+    openNewTabBtn: document.getElementById("openNewTabBtn"),
+    downloadCardBtn: document.getElementById("downloadCardBtn"),
+    puzzleFrame: document.getElementById("puzzleFrame"),
+    historyContainer: document.getElementById("historyContainer"),
+    historyCountHint: document.getElementById("historyCountHint"),
+  };
+
+  function showError(msg) {
+    if (!msg) {
+      els.errorBanner.classList.remove("visible");
+      els.errorBanner.textContent = "";
+      return;
+    }
+    els.errorBanner.textContent = msg;
+    els.errorBanner.classList.add("visible");
+  }
+
+  const GS_CIPHERS = new Set([
+    "grand_synthesis",
+    "greek_polybius_manuscript",
+    "alchemy_pigpen_astrolabe",
+    "periodic_morse_telegraph",
+    "oriental_bagua_architecture",
+  ]);
+  const PN_CIPHERS = new Set(["photo_native", "tracing_overlay", "witness_trace", "gorogoa_slices"]);
+
+  function syncPhotoNativePills() {
+    const cur = els.cipherSelect.value;
+    document.querySelectorAll("#pnPillRow .pn-pill").forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-pn-cipher") === cur);
+    });
+  }
+
+  document.querySelectorAll("#pnPillRow .pn-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-pn-cipher") || "grand_synthesis";
+      els.cipherSelect.value = target;
+      syncPhotoNativePills();
+      updateAdvSummary();
+    });
+  });
+
+  function updateAdvSummary() {
+    const m = els.modeSelect.value;
+    const c = els.cipherSelect.value;
+    const g = els.genreSelect.value;
+    const d = els.difficultySelect.value;
+    syncPhotoNativePills();
+    if (m === "auto" && c === "grand_synthesis" && g === "all" && d === "normal" && !els.secretInput.value.trim()) {
+      els.advSummaryTag.textContent = "全维综合默认 · cipher=grand_synthesis";
+    } else {
+      const parts = [`mode=${m}`, `cipher=${c}`];
+      if (g !== "all") parts.push(`genre=${g}`);
+      if (d !== "normal") parts.push(`difficulty=${d}`);
+      if (els.secretInput.value.trim()) parts.push("自定义密码");
+      els.advSummaryTag.textContent = parts.join(" · ");
+    }
+  }
+
+  function renderCipherOptions(filterMode) {
+    const prev = els.cipherSelect.value || "grand_synthesis";
+    els.cipherSelect.innerHTML = "";
+    const gsOpt = document.createElement("option");
+    gsOpt.value = "grand_synthesis";
+    gsOpt.textContent = "grand_synthesis · 全维综合档案智能轮换（默认）";
+    els.cipherSelect.appendChild(gsOpt);
+
+    const pnOpt = document.createElement("option");
+    pnOpt.value = "photo_native";
+    pnOpt.textContent = "photo_native · 实景画布智能轮换";
+    els.cipherSelect.appendChild(pnOpt);
+
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "auto";
+    autoOpt.textContent = "auto · 经典几何密码轮换";
+    els.cipherSelect.appendChild(autoOpt);
+
+    const groups = filterMode && filterMode !== "auto"
+      ? state.modes.filter(m => m.id === filterMode || m.id === "grand_synthesis" || m.id === "photo_native")
+      : state.modes;
+
+    groups.forEach(modeObj => {
+      const og = document.createElement("optgroup");
+      og.label = `${modeObj.title} (${modeObj.id})`;
+      state.ciphers
+        .filter(c => c.mode === modeObj.id)
+        .forEach(c => {
+          const opt = document.createElement("option");
+          opt.value = c.name;
+          opt.textContent = `${c.display_name} (${c.name})`;
+          og.appendChild(opt);
+        });
+      els.cipherSelect.appendChild(og);
+    });
+
+    if (Array.from(els.cipherSelect.options).some(o => o.value === prev)) {
+      els.cipherSelect.value = prev;
+    } else {
+      els.cipherSelect.value = "grand_synthesis";
+    }
+    updateAdvSummary();
+  }
+
+  function setSelectedPhoto({ file = null, samplePath = null, previewUrl = null, label = "" }) {
+    if (state.selectedPreviewUrl && state.selectedPreviewUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(state.selectedPreviewUrl);
+    }
+    state.selectedFile = file;
+    state.selectedSamplePath = samplePath;
+    state.selectedPreviewUrl = previewUrl;
+
+    document.querySelectorAll(".sample-card").forEach(card => {
+      card.classList.toggle("active", Boolean(samplePath) && card.dataset.samplePath === samplePath);
+    });
+
+    if (previewUrl) {
+      els.previewImg.src = previewUrl;
+      els.previewName.textContent = label || "已选择照片";
+      els.dropzone.classList.add("has-preview");
+    } else {
+      els.previewImg.removeAttribute("src");
+      els.previewName.textContent = "未选择图片";
+      els.dropzone.classList.remove("has-preview");
+    }
+    showError("");
+  }
+
+  function handleLocalFile(file) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showError("请选择有效的图片文件（JPG / PNG / WebP）。");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const sizeKb = (file.size / 1024).toFixed(0);
+    setSelectedPhoto({
+      file,
+      samplePath: null,
+      previewUrl: url,
+      label: `${file.name} (${sizeKb} KB)`,
+    });
+  }
+
+  els.dropzone.addEventListener("click", (ev) => {
+    if (ev.target === els.clearPhotoBtn) return;
+    els.fileInput.click();
+  });
+  els.dropzone.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      els.fileInput.click();
+    }
+  });
+  els.fileInput.addEventListener("change", () => {
+    if (els.fileInput.files && els.fileInput.files[0]) {
+      handleLocalFile(els.fileInput.files[0]);
+    }
+  });
+  els.clearPhotoBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    els.fileInput.value = "";
+    setSelectedPhoto({});
+    els.fileInput.click();
+  });
+  ["dragenter", "dragover"].forEach(evt => {
+    els.dropzone.addEventListener(evt, (ev) => {
+      ev.preventDefault();
+      els.dropzone.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach(evt => {
+    els.dropzone.addEventListener(evt, (ev) => {
+      ev.preventDefault();
+      els.dropzone.classList.remove("dragover");
+    });
+  });
+  els.dropzone.addEventListener("drop", (ev) => {
+    const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (file) handleLocalFile(file);
+  });
+
+  els.modeSelect.addEventListener("change", () => renderCipherOptions(els.modeSelect.value));
+  [els.cipherSelect, els.genreSelect, els.difficultySelect, els.secretInput].forEach(el => {
+    el.addEventListener("change", updateAdvSummary);
+    el.addEventListener("input", updateAdvSummary);
+  });
+
+  function startLoadingAnimation() {
+    state.isGenerating = true;
+    els.generateBtn.disabled = true;
+    els.rerollBtn.disabled = true;
+    els.loadingPanel.classList.add("visible");
+    const stepTexts = [
+      "正在提取 3D 深度与建筑线框...",
+      "正在检索文学意象与象形汉字...",
+      "正在编织交互密码卡...",
+    ];
+    const stepEls = Array.from(els.loadingPanel.querySelectorAll(".load-step"));
+    let activeIdx = 0;
+    const setStep = (idx) => {
+      els.loadingMainText.textContent = stepTexts[idx];
+      stepEls.forEach((el, i) => {
+        el.classList.toggle("done", i < idx);
+        el.classList.toggle("active", i === idx);
+      });
+    };
+    setStep(0);
+
+    const startTs = performance.now();
+    els.loadingTimer.textContent = "0.0s";
+    state.timerHandle = setInterval(() => {
+      const sec = (performance.now() - startTs) / 1000;
+      els.loadingTimer.textContent = `${sec.toFixed(1)}s`;
+    }, 100);
+    state.stepHandle = setInterval(() => {
+      if (activeIdx < stepTexts.length - 1) {
+        activeIdx += 1;
+        setStep(activeIdx);
+      }
+    }, 1400);
+  }
+
+  function stopLoadingAnimation() {
+    state.isGenerating = false;
+    els.generateBtn.disabled = false;
+    els.rerollBtn.disabled = false;
+    els.loadingPanel.classList.remove("visible");
+    if (state.timerHandle) clearInterval(state.timerHandle);
+    if (state.stepHandle) clearInterval(state.stepHandle);
+    state.timerHandle = null;
+    state.stepHandle = null;
+  }
+
+  function syncIframeHeight() {
+    try {
+      const doc = els.puzzleFrame.contentDocument;
+      if (!doc || !doc.body) return;
+      const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight, 680);
+      els.puzzleFrame.style.height = `${h + 24}px`;
+    } catch (_) {}
+  }
+
+  els.puzzleFrame.addEventListener("load", () => {
+    syncIframeHeight();
+    try {
+      const doc = els.puzzleFrame.contentDocument;
+      if (!doc || !doc.body) return;
+      if (state.frameObserver) state.frameObserver.disconnect();
+      const mo = new MutationObserver(() => syncIframeHeight());
+      mo.observe(doc.body, { childList: true, subtree: true, attributes: true });
+      state.frameObserver = mo;
+      doc.querySelectorAll("details").forEach(d => d.addEventListener("toggle", syncIframeHeight));
+      doc.querySelectorAll("img").forEach(img => img.addEventListener("load", syncIframeHeight));
+    } catch (_) {}
+  });
+
+  function renderCompositeBar(puzzle) {
+    const srcKey = puzzle.source_path || "";
+    if (puzzle.classification && Array.isArray(puzzle.classification.candidates) && srcKey) {
+      state.classificationBySource[srcKey] = puzzle.classification;
+    }
+    const cls = (puzzle.classification && Array.isArray(puzzle.classification.candidates))
+      ? puzzle.classification
+      : (srcKey ? state.classificationBySource[srcKey] : null);
+
+    if (!cls || !Array.isArray(cls.candidates) || !cls.candidates.length) {
+      els.stageCompositeBar.classList.add("hidden");
+      return;
+    }
+
+    const activeMode = puzzle.mode || "";
+    const isDualCipher = puzzle.cipher === "dual_geo_chain";
+    const visible = cls.candidates.filter((c, i) => i < 2 || Number(c.clip_score || 0) >= 0.14 || c.active || c.mode === activeMode);
+    els.stageCompositeLabel.textContent = (cls.dual_geo_ready || cls.is_composite)
+      ? "✦ 检测到复合几何特征（点击切换视角或一图双关）："
+      : "几何特征分布（点击切换视角）：";
+    els.stageCompositeNote.textContent = cls.arbitrated
+      ? (cls.arbitration_reason || "OpenCV 几何仲裁已优先启用显著特征")
+      : (cls.multilabel ? "多标签模式已启用（Sigmoid 独立置信度）" : "");
+
+    els.stageCompositeChips.innerHTML = "";
+    visible.forEach(c => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isActive = !isDualCipher && c.mode === activeMode;
+      btn.className = `composite-chip${isActive ? " active" : ""}`;
+      const useSig = Boolean(cls.multilabel && c.sigmoid_score != null);
+      const pct = Math.round(Number(useSig ? c.sigmoid_score : (c.clip_score || 0)) * 100);
+      const geoTag = c.geo_reliable ? " · CV✓" : "";
+      btn.innerHTML = `<span>${c.label}</span><span class="chip-pct">${pct}%${geoTag}</span>${isActive ? "<span>✓</span>" : ""}`;
+      btn.title = isActive ? "当前出题模式" : `切换为「${c.label}」视角重出谜题`;
+      if (!isActive) {
+        btn.addEventListener("click", () => submitGenerate({ overrideMode: c.mode }));
+      }
+      els.stageCompositeChips.appendChild(btn);
+    });
+
+    if (cls.dual_geo_ready || cls.is_composite || visible.length >= 2) {
+      const dualBtn = document.createElement("button");
+      dualBtn.type = "button";
+      dualBtn.className = `composite-chip${isDualCipher ? " active" : ""}`;
+      dualBtn.style.borderColor = "rgba(216, 181, 102, 0.85)";
+      dualBtn.style.background = isDualCipher ? "rgba(216, 181, 102, 0.28)" : "rgba(216, 181, 102, 0.14)";
+      dualBtn.style.color = "#ffe39a";
+      dualBtn.style.fontWeight = "700";
+      const pairA = visible[0] ? visible[0].label : "几何A";
+      const pairB = visible[1] ? visible[1].label : "几何B";
+      dualBtn.innerHTML = `<span>⚡ 一图双关组合出题（${pairA} × ${pairB}）</span>${isDualCipher ? "<span>✓</span>" : ""}`;
+      dualBtn.title = "同时利用画面里的两种几何结构生成两重连环谜题";
+      if (!isDualCipher) {
+        dualBtn.addEventListener("click", () => submitGenerate({ overrideCipher: "dual_geo_chain" }));
+      }
+      els.stageCompositeChips.appendChild(dualBtn);
+    }
+    els.stageCompositeBar.classList.remove("hidden");
+  }
+
+  function showPuzzleOnStage(puzzle, { scroll = true } = {}) {
+    state.currentPuzzle = puzzle;
+    els.stagePanel.classList.add("visible");
+    els.stageTitle.textContent = puzzle.riddle_title || "实时谜题卡";
+    const diffTag = puzzle.difficulty === "mastermind" ? " · MASTERMIND" : (puzzle.difficulty === "hard" ? " · HARD" : "");
+    els.stageCipherPill.textContent = `${puzzle.cipher_display_name || puzzle.cipher}${diffTag}`;
+    els.stageElapsedPill.textContent = puzzle.elapsed_sec != null ? `耗时 ${puzzle.elapsed_sec}s` : puzzle.puzzle_id;
+
+    const cardUrl = puzzle.card_url || "#";
+    els.openNewTabBtn.href = cardUrl;
+    els.downloadCardBtn.href = cardUrl;
+    els.downloadCardBtn.setAttribute("download", `${puzzle.puzzle_id || "city_geo_puzzle"}.html`);
+    els.puzzleFrame.src = cardUrl;
+    renderCompositeBar(puzzle);
+
+    document.querySelectorAll(".history-card").forEach(card => {
+      card.classList.toggle("active", card.dataset.puzzleId === puzzle.puzzle_id);
+    });
+
+    if (scroll) {
+      els.stagePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  async function submitGenerate({ reroll = false, overrideMode = null, overrideCipher = null } = {}) {
+    if (state.isGenerating) return;
+    showError("");
+
+    const fd = new FormData();
+    if (overrideCipher && state.currentPuzzle && state.currentPuzzle.source_path) {
+      fd.append("sample_path", state.currentPuzzle.source_path);
+      fd.append("mode", "auto");
+      fd.append("cipher", overrideCipher);
+    } else if (overrideMode && state.currentPuzzle && state.currentPuzzle.source_path) {
+      fd.append("sample_path", state.currentPuzzle.source_path);
+      fd.append("mode", overrideMode);
+      fd.append("cipher", "auto");
+    } else if (reroll && state.currentPuzzle && state.currentPuzzle.source_path) {
+      fd.append("sample_path", state.currentPuzzle.source_path);
+      fd.append("mode", state.currentPuzzle.mode || els.modeSelect.value);
+      const curCipher = state.currentPuzzle.cipher || "";
+      const isCurGs = GS_CIPHERS.has(curCipher);
+      const isCurPn = PN_CIPHERS.has(curCipher);
+      fd.append("cipher", isCurGs ? "grand_synthesis" : (isCurPn ? "photo_native" : "auto"));
+      if (state.currentPuzzle.cipher) {
+        fd.append("exclude_cipher", state.currentPuzzle.cipher);
+      }
+    } else if (state.selectedFile) {
+      fd.append("file", state.selectedFile, state.selectedFile.name);
+      fd.append("mode", els.modeSelect.value);
+      fd.append("cipher", els.cipherSelect.value);
+    } else if (state.selectedSamplePath) {
+      fd.append("sample_path", state.selectedSamplePath);
+      fd.append("mode", els.modeSelect.value);
+      fd.append("cipher", els.cipherSelect.value);
+    } else {
+      showError("请先拖拽/选择一张照片，或点击下方快捷样例图。");
+      return;
+    }
+
+    fd.append("genre", els.genreSelect.value);
+    fd.append("difficulty", els.difficultySelect.value);
+    if (els.secretInput.value.trim()) {
+      fd.append("secret", els.secretInput.value.trim());
+    }
+    fd.append("full_diagnostic", els.fullDiagCheck.checked ? "true" : "false");
+
+    startLoadingAnimation();
+    try {
+      const resp = await fetch("/api/generate", { method: "POST", body: fd });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || `出题请求失败 (HTTP ${resp.status})`);
+      }
+      if (data.source_path) {
+        state.selectedSamplePath = data.source_path;
+        state.selectedFile = null;
+      }
+      showPuzzleOnStage(data, { scroll: true });
+      loadHistory();
+    } catch (err) {
+      showError(err.message || "出题失败，请检查终端日志。");
+    } finally {
+      stopLoadingAnimation();
+    }
+  }
+
+  els.generateBtn.addEventListener("click", () => submitGenerate({ reroll: false }));
+  els.rerollBtn.addEventListener("click", () => submitGenerate({ reroll: true }));
+
+  function formatShortTime(iso) {
+    if (!iso) return "";
+    try {
+      const d = new Date(iso);
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  async function loadHistory() {
+    try {
+      const resp = await fetch("/api/history?limit=24");
+      const data = await resp.json();
+      const items = data.items || [];
+      els.historyCountHint.textContent = items.length
+        ? `共 ${items.length} 条记录 · 点击任意卡片即可切换重玩`
+        : "生成第一道谜题后将自动保存在此处";
+
+      if (!items.length) {
+        els.historyContainer.innerHTML = '<div class="history-empty">暂无历史出题记录，上传一张照片或点击样例图开始创作吧。</div>';
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "history-grid";
+      items.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "history-card";
+        btn.dataset.puzzleId = item.puzzle_id || "";
+        if (state.currentPuzzle && state.currentPuzzle.puzzle_id === item.puzzle_id) {
+          btn.classList.add("active");
+        }
+        const thumbUrl = item.source_url || "";
+        btn.innerHTML = `
+          <div class="history-thumb-wrap">
+            ${thumbUrl ? `<img class="history-thumb" src="${thumbUrl}" alt="" loading="lazy" />` : ""}
+            <span class="history-badge">${item.cipher_display_name || item.cipher}</span>
+          </div>
+          <div class="history-body">
+            <div class="history-title">${item.riddle_title || item.puzzle_id}</div>
+            <div class="history-sub">
+              <span>${item.mode_title || item.mode}${item.difficulty === "mastermind" ? " · MASTERMIND" : (item.difficulty === "hard" ? " · HARD" : "")}</span>
+              <span>${formatShortTime(item.created_at)}</span>
+            </div>
+          </div>
+        `;
+        btn.addEventListener("click", () => {
+          if (item.source_url && item.source_path) {
+            setSelectedPhoto({
+              samplePath: item.source_path,
+              previewUrl: item.source_url,
+              label: `历史照片 · ${item.puzzle_id}`,
+            });
+          }
+          showPuzzleOnStage(item, { scroll: true });
+        });
+        grid.appendChild(btn);
+      });
+      els.historyContainer.innerHTML = "";
+      els.historyContainer.appendChild(grid);
+    } catch (_) {
+      els.historyContainer.innerHTML = '<div class="history-empty">历史记录加载失败。</div>';
+    }
+  }
+
+  async function bootstrap() {
+    try {
+      const [healthRes, ciphersRes, samplesRes] = await Promise.all([
+        fetch("/api/health"),
+        fetch("/api/ciphers"),
+        fetch("/api/samples"),
+      ]);
+      const health = await healthRes.json();
+      const ciphersData = await ciphersRes.json();
+      const samplesData = await samplesRes.json();
+
+      els.statDevice.textContent = `${health.device || "CPU"}${health.low_memory ? " · 低显存" : ""}`;
+      els.statLora.textContent = health.clip_lora_enabled
+        ? `LoRA: ${health.clip_lora_name}`
+        : "CLIP 零样本 Base";
+      els.statKb.textContent = `${health.kb_count || 0} 条典籍 · ${health.cipher_count || 14} 种玩法`;
+
+      if (Array.isArray(health.genres)) {
+        els.genreSelect.innerHTML = "";
+        health.genres.forEach(g => {
+          const opt = document.createElement("option");
+          opt.value = g.id;
+          opt.textContent = g.label;
+          els.genreSelect.appendChild(opt);
+        });
+      }
+
+      state.ciphers = ciphersData.ciphers || [];
+      state.modes = ciphersData.modes || [];
+      renderCipherOptions("auto");
+
+      const samples = samplesData.samples || [];
+      els.sampleCountHint.textContent = samples.length ? `内置 ${samples.length} 张代表性建筑样例` : "";
+      els.samplesGrid.innerHTML = "";
+      samples.forEach(s => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "sample-card";
+        card.dataset.samplePath = s.sample_path;
+        card.title = `${s.category_label} · ${s.filename}`;
+        card.innerHTML = `
+          <img src="${s.url}" alt="${s.category_label}" loading="lazy" />
+          <span class="sample-tag">${s.category_label}</span>
+        `;
+        card.addEventListener("click", () => {
+          els.fileInput.value = "";
+          setSelectedPhoto({
+            samplePath: s.sample_path,
+            previewUrl: s.url,
+            label: `样例图 · ${s.category_label} (${s.filename})`,
+          });
+        });
+        els.samplesGrid.appendChild(card);
+      });
+    } catch (err) {
+      showError("无法连接后端服务，请确认 web_app.py 正在运行。");
+    }
+    loadHistory();
+    bootstrapCampaign();
+  }
+
+  bootstrap();
+})();
+</script>
+</body>
+</html>

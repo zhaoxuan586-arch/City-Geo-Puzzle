@@ -2,7 +2,19 @@
 
 第一阶段：单张建筑/街景照片 → 原始像素坐标下的几何锚点、结构化 JSON 和 2×2 诊断图。不生成或求解谜题，也不覆盖源图。自动路由和几何结果是候选证据，不能把任意街景都当作有密码。
 
-## 安装
+## 赵轩 Mac：从这里开始
+
+**当前使用的项目目录：「文稿 → city_geo_puzzle」（`~/Documents/city_geo_puzzle`）。** 源码、文档和生成结果都在这里。先看结果可以双击「先看这里 - 几何诊断示例.png」，或打开 `outputs/full_mps/synthetic_grid_diagnostic.png`。`data/sample_train_pairs.jsonl` 是训练格式示例，不是可视化入口或应用程序。
+
+Python 环境独立放在 `~/.venvs/city_geo_puzzle`，不是另一份源码，也不在 iCloud 文稿里。本机已安装好，直接从项目目录运行：
+
+```sh
+cd "$HOME/Documents/city_geo_puzzle"
+source "$HOME/.venvs/city_geo_puzzle/bin/activate"
+python main.py --image outputs/synthetic_grid.png --mode auto --device mps --local-files-only --out outputs/mps/
+```
+
+## 安装（仅新电脑或需要重建环境时）
 
 建议 Python 3.10 或 3.11。先建虚拟环境，先装与平台匹配的 PyTorch/torchvision，再装项目依赖。
 
@@ -16,13 +28,6 @@ python -m pip install 'torch>=2.6' torchvision
 python -m pip install -r requirements.txt
 # 可选：神经线框；不安装或检测失败会回退到 OpenCV LSD。
 python -m pip install -r requirements.txt controlnet-aux==0.0.10
-```
-
-赵轩的 Mac 已安装好一个可直接运行的环境，位于个人目录而非 iCloud 文稿。无需重新装依赖，可在项目目录执行：
-
-```sh
-source "$HOME/city_geo_puzzle/.venv/bin/activate"
-python main.py --image outputs/synthetic_grid.png --mode auto --device mps --local-files-only --out outputs/mps/
 ```
 
 - 设备自动按 CUDA → MPS → CPU 选择，也可使用 `--device mps` 等显式指定。CPU/MPS 使用 FP32，不使用 CUDA 专属量化库。遇到确有不支持的 MPS 算子，可在进程启动前设置 `PYTORCH_ENABLE_MPS_FALLBACK=1`，或显式切到 CPU。参见 [PyTorch MPS 指南](https://docs.pytorch.org/docs/stable/notes/mps.html)。
@@ -58,18 +63,125 @@ python main.py --image ./building.jpg --mode auto \
 
 ## Chinese-CLIP LoRA
 
-复制 `data/sample_train_pairs.jsonl` 为 `data/train_pairs.jsonl` 并换成真实文件及文本。每行一个 JSON 对象；相对图片路径默认从 JSONL 所在文件夹起算。样例路径故意是占位。
+### 一条命令训练（已放好数据的赵轩 Mac）
+
+在任何终端位置执行，不用先进入目录或手动激活环境：
 
 ```sh
-python -m src.train_chinese_clip_lora --check-data
+~/Documents/city_geo_puzzle/train.sh
+```
+
+默认使用本机已缓存的 Chinese-CLIP、自动选设备、本机走 MPS、训练 3 轮。实际每批 4 张图，梯度累积 2，适合内存较紧的 Mac。脚本会先核对 `data/train_pairs.jsonl` 和 `data/val_pairs.jsonl` 的路径、图片解码与跨集合的字节级重复；只用训练集更新权重，验证集不会被用于训练，也不自动计算准确率。相近但字节不同的照片仍需另外检查。
+
+- `./train.sh --check`：只核对数据和分组，不加载模型。
+- `./train.sh --smoke`：用至多 4 对真实图文做一次训练更新，权重仅用于自检。
+- `./train.sh --epochs 1`：用完整训练集先跑一轮。
+- 新电脑没有缓存时，安装依赖后可用 `./train.sh --download-model` 下载官方公开权重；图片仍在本机处理。
+
+每次正式训练生成独立的 `checkpoints/cn_clip_geo_lora/run-*/`，里面有 `training.log` 与 `adapter/`，不会覆盖以前的权重。推理时把该轮的 `adapter/` 路径传给 `main.py --clip-lora`。
+
+### 手动调用底层训练脚本
+
+如还没有训练清单，可复制 `data/sample_train_pairs.jsonl` 为 `data/train_pairs.jsonl` 并换成真实文件及文本。每行一个 JSON 对象；相对图片路径默认从 JSONL 所在文件夹起算。下面命令为本项目使用 `data/images/...` 路径的清单显式指定项目根目录；自建相对 JSONL 的清单则省略 `--image-root .`。样例路径故意是占位。
+
+```sh
+python -m src.train_chinese_clip_lora --check-data --image-root .
 PYTORCH_ENABLE_MPS_FALLBACK=1 python -m src.train_chinese_clip_lora \
-    --device mps --batch-size 8 --gradient-accumulation-steps 2
+    --image-root . --device mps --batch-size 8 --gradient-accumulation-steps 2
 # 16 GB Mac 如有内存压力，先缩小实际批次，同时保留梯度累积。
-python -m src.train_chinese_clip_lora --device mps --batch-size 4 \
+python -m src.train_chinese_clip_lora --image-root . --device mps --batch-size 4 \
     --gradient-accumulation-steps 4
 ```
 
 只训练注意力投影中的 LoRA 参数，采用双向对比损失。梯度累积不会增加单个微批次内的对比负样本数；至少要有两组可区分的图文对。输出目录 `checkpoints/cn_clip_geo_lora/` 保存 adapter config 和 safetensors；部署时配同一个 [Chinese-CLIP 基座](https://huggingface.co/docs/transformers/v4.57.3/model_doc/chinese_clip) 和处理器，以 [PEFT 标准方式](https://huggingface.co/docs/peft/main/en/guides/peft_model_config) 加载，不需要训练数据。
+
+## 常用命令行速查
+
+除自带环境探测的 `./run_web.sh` 与 `./train.sh` 外，运行 `python ...` 命令前先进入项目目录并激活虚拟环境：
+
+```bash
+cd ~/Documents/city_geo_puzzle
+source ~/.venvs/city_geo_puzzle/bin/activate
+```
+
+### 1. 启动本地 Web 工作台（网页出题 / 解密 / 校园定向闯关）
+
+```bash
+# 一键启动（默认自动加载最新 LoRA、监听 0.0.0.0:8000，并打印本机与局域网手机访问地址）
+./run_web.sh
+
+# 指定端口或设备；8GB Jetson Orin Nano 部署时开启低显存卸载
+./run_web.sh --port 8080 --device mps
+./run_web.sh --low-memory
+
+# 禁用 LoRA（零样本 Base）/ 仅读本地缓存 / 纯 OpenCV 离线几何模式
+./run_web.sh --clip-lora none --local-files-only
+./run_web.sh --geometry-only
+```
+
+也可直接调用 `python web_app.py`（支持相同参数）。启动后本机访问 `http://127.0.0.1:8000`，同 Wi-Fi 手机端访问终端打印的局域网 IP 地址。
+
+### 2. 命令行出题、查看玩法与校验答案（`puzzle.py`）
+
+```bash
+# 查看全部已注册玩法目录（14 种经典 + 11 种 Mastermind 侦探级 = 25 种）
+python puzzle.py --list-ciphers
+
+# 全自动智能出题（输出 *_puzzle.json、2×2 诊断图、象形叠字图与独立交互 HTML 谜题卡）
+python puzzle.py generate --image data/images/circle/circle_001.jpg --device mps --local-files-only
+
+# 指定模式、玩法、难度（normal / hard / mastermind）与自定义答案
+python puzzle.py generate \
+  --image data/images/grid/grid_001.jpg \
+  --mode grid --cipher grid_walk --difficulty hard \
+  --secret SIYUAN --full-diagnostic \
+  --clip-lora checkpoints/cn_clip_geo_lora/run-20261209-182432-OM62xh/adapter
+
+# 直接生成 Mastermind 烧脑级玩法
+python puzzle.py generate --image data/images/perspective/perspective_001.jpg --difficulty mastermind
+
+# 离线纯 OpenCV 几何出题
+python puzzle.py generate --image data/images/grid/grid_001.jpg --mode grid --geometry-only
+
+# 命令行校验玩家答案
+python puzzle.py verify --puzzle outputs/puzzles/grid_001_puzzle.json --answer "SIYUAN"
+```
+
+### 3. 训练与准确率评测（Chinese-CLIP LoRA）
+
+```bash
+# 仅检查训练/验证集图片解码与跨集合零重复（不加载模型）
+./train.sh --check
+
+# 冒烟训练自检（最多 4 对图文跑 1 轮）
+./train.sh --smoke
+
+# 一键正式训练（默认 10 轮、batch=4、梯度累积=2、仅读本地缓存）
+./train.sh
+
+# 对比零样本 Base 与指定 LoRA 权重在验证集（data/val_pairs.jsonl）上的准确率与图文检索 Top-1/Top-3
+python -m src.eval_lora \
+  --clip-lora checkpoints/cn_clip_geo_lora/run-20261209-182432-OM62xh/adapter \
+  --device mps --local-files-only
+```
+
+评测结果会在终端打印对比表格，并将完整 JSON 报告写入 `outputs/eval_lora_report.json`（可用 `--out` 指定路径）。
+
+### 4. 知识库校验、数据集扩充与自动化测试
+
+```bash
+# 审计文学典籍库（data/kb/*.json）与象形字谜库（data/glyph_riddles.json）
+python -m src.validate_kb
+
+# 增量抓取东方建筑/校园街景图片并做 80/20 分层合并与去重校验
+python add_eastern_dataset.py --per-category 55
+python add_eastern_dataset.py --merge-only
+
+# 运行全部单元测试 / 单独运行 Web 接口测试 / 端到端视觉几何冒烟测试
+python -m unittest discover -s tests -p "test_*.py" -v
+python -m unittest tests/test_web_app.py -v
+python -m tests.smoke_test --out outputs
+```
 
 ## 验收记录
 

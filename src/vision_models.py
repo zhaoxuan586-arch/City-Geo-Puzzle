@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import gc
 import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -11,7 +10,12 @@ from typing import TYPE_CHECKING, Any
 import cv2
 import numpy as np
 
-from .device_utils import choose_device, inference_dtype
+from .device_utils import (
+    autocast_context,
+    choose_device,
+    inference_dtype,
+    release_device_memory,
+)
 
 if TYPE_CHECKING:
     from PIL.Image import Image
@@ -20,6 +24,7 @@ DEPTH_MODEL_ID = "depth-anything/Depth-Anything-V2-Small-hf"
 DINO_MODEL_ID = "facebook/dinov2-small"
 MLSD_MODEL_ID = "lllyasviel/Annotators"
 CHINESE_CLIP_ID = "OFA-Sys/chinese-clip-vit-base-patch16"
+CHINESE_CLIP_MAX_TEXT_LENGTH = 52
 DEPTH_MAX_SIDE = 960
 DINO_MAX_SIDE = 420
 MLSD_MAX_SIDE = 512
@@ -96,6 +101,51 @@ def detect_opencv_lines(image_bgr: np.ndarray) -> list[Line]:
     return _segments(detected, h, w)
 
 
+def _unwrap_clip_model(model: Any) -> Any:
+    """Return the underlying ChineseCLIPModel while preserving in-place PEFT LoRA layers."""
+    get_base = getattr(model, "get_base_model", None)
+    if callable(get_base):
+        return get_base()
+    return model
+
+
+def _extract_pooled_output(outputs: Any) -> Any:
+    """Extract pooled CLS representation from HF model outputs with None-safe fallback."""
+    import torch
+
+    if isinstance(outputs, torch.Tensor):
+        return outputs[:, 0, :] if outputs.ndim == 3 else outputs
+    if isinstance(outputs, tuple):
+        pooled = outputs[1] if len(outputs) > 1 else None
+        if pooled is not None:
+            return pooled
+        hidden = outputs[0]
+        return hidden[:, 0, :] if isinstance(hidden, torch.Tensor) and hidden.ndim == 3 else hidden
+    pooled = getattr(outputs, "pooler_output", None)
+    if pooled is not None:
+        return pooled
+    hidden = getattr(outputs, "last_hidden_state", None)
+    if hidden is not None:
+        return hidden[:, 0, :] if hidden.ndim == 3 else hidden
+    raise RuntimeError(f"Unable to extract pooled representation from {type(outputs).__name__}")
+
+
+def extract_clip_text_features(model: Any, **text_inputs: Any) -> Any:
+    """Safely extract Chinese-CLIP text features for both native and PEFT LoRA models."""
+    base = _unwrap_clip_model(model)
+    outputs = base.text_model(**text_inputs)
+    pooled = _extract_pooled_output(outputs)
+    return base.text_projection(pooled)
+
+
+def extract_clip_image_features(model: Any, **image_inputs: Any) -> Any:
+    """Safely extract Chinese-CLIP image features for both native and PEFT LoRA models."""
+    base = _unwrap_clip_model(model)
+    outputs = base.vision_model(**image_inputs)
+    pooled = _extract_pooled_output(outputs)
+    return base.visual_projection(pooled)
+
+
 def load_chinese_clip(
     lora_path: str | Path | None = None, local_files_only: bool = False
 ) -> tuple[Any, Any]:
@@ -120,52 +170,69 @@ def load_chinese_clip(
 
 
 class VisionModels:
-    """Cache only requested models; call release() between stages on low-memory systems."""
+    """Strictly lazy model container with explicit and automatic low-memory cleanup."""
 
     def __init__(
         self,
         device: str = "auto",
         clip_lora_path: str | Path | None = None,
         local_files_only: bool = False,
+        low_memory: bool = False,
     ) -> None:
         self.device = choose_device(device)
         self.dtype = inference_dtype(self.device)
         self.clip_lora_path = clip_lora_path
         self.local_files_only = local_files_only
+        self.low_memory = bool(low_memory)
         self.last_line_error: str | None = None
         self._depth: Any = None
         self._dino: Any = None
         self._clip: Any = None
         self._mlsd: Any = None
 
-    def release(self) -> None:
-        """Drop model references and release cached CUDA/MPS allocations."""
-        import torch
+    @property
+    def loaded_models(self) -> tuple[str, ...]:
+        """Return names of currently resident sub-models."""
+        slots = (
+            ("depth_anything_v2", self._depth),
+            ("dinov2", self._dino),
+            ("chinese_clip", self._clip),
+            ("mlsd", self._mlsd),
+        )
+        return tuple(name for name, handle in slots if handle is not None)
 
+    def release_model(self, name: str) -> None:
+        """Drop a single sub-model reference and reclaim device memory."""
+        attr_map = {
+            "depth_anything_v2": "_depth",
+            "depth": "_depth",
+            "dinov2": "_dino",
+            "dino": "_dino",
+            "chinese_clip": "_clip",
+            "clip": "_clip",
+            "mlsd": "_mlsd",
+        }
+        attr = attr_map.get(name)
+        if attr is None:
+            raise ValueError(f"Unknown sub-model name: {name!r}")
+        if getattr(self, attr) is None:
+            return
+        setattr(self, attr, None)
+        release_device_memory(self.device)
+
+    def release(self) -> None:
+        """Drop all model references and release cached CUDA/MPS allocations."""
         active = any(model is not None for model in (self._depth, self._dino, self._clip, self._mlsd))
         self._depth = self._dino = self._clip = self._mlsd = None
         if not active:
             return
-        gc.collect()
-        if self.device.type == "cuda":
-            torch.cuda.empty_cache()
-        elif self.device.type == "mps":
-            torch.mps.empty_cache()
+        release_device_memory(self.device)
 
     release_all = release
 
     def release_clip(self) -> None:
         """Drop only ChineseCLIP (e.g. after zero-shot routing)."""
-        import torch
-
-        if self._clip is None:
-            return
-        self._clip = None
-        gc.collect()
-        if self.device.type == "cuda":
-            torch.cuda.empty_cache()
-        elif self.device.type == "mps":
-            torch.mps.empty_cache()
+        self.release_model("chinese_clip")
 
     def estimate_depth(self, image_bgr: np.ndarray) -> np.ndarray:
         """Return relative depth normalized to [0,1], in original image coordinates."""
@@ -174,38 +241,41 @@ class VisionModels:
         from transformers import AutoImageProcessor, AutoModelForDepthEstimation, pipeline
 
         h, w = _check_image(image_bgr)
-        if self._depth is None:
-            ip = AutoImageProcessor.from_pretrained(
-                DEPTH_MODEL_ID, use_fast=False, local_files_only=self.local_files_only
-            )
-            # Pipeline postprocessing interpolates on CPU; FP32 stays portable here.
-            model = AutoModelForDepthEstimation.from_pretrained(
-                DEPTH_MODEL_ID,
-                dtype=torch.float32,
-                use_safetensors=True,
-                local_files_only=self.local_files_only,
-            )
-            self._depth = pipeline(
-                "depth-estimation", model=model, image_processor=ip, device=self.device
-            )
-        rgb = _rgb_pil(image_bgr)
-        input_h, input_w = _bounded_hw(h, w, DEPTH_MAX_SIDE)
-        if (input_h, input_w) != (h, w):
-            rgb = rgb.resize((input_w, input_h), Image.Resampling.BILINEAR)
-        with torch.inference_mode():
-            output = self._depth(rgb)
-        raw = output["predicted_depth"].detach().float().cpu().numpy()
-        # Pipeline versions differ in whether a leading singleton batch remains.
-        if raw.ndim == 3 and raw.shape[0] == 1:
-            raw = raw[0]
-        if raw.ndim != 2 or not raw.size:
-            raise RuntimeError(f"Unexpected depth tensor shape: {raw.shape}")
-        if raw.shape != (h, w):
-            raw = cv2.resize(raw, (w, h), interpolation=cv2.INTER_LINEAR)
-        return _normalize_depth(raw)
+        try:
+            if self._depth is None:
+                ip = AutoImageProcessor.from_pretrained(
+                    DEPTH_MODEL_ID, use_fast=False, local_files_only=self.local_files_only
+                )
+                # Keep model weights in FP32 on MPS/CPU; CUDA runs under FP16 autocast.
+                model = AutoModelForDepthEstimation.from_pretrained(
+                    DEPTH_MODEL_ID,
+                    dtype=torch.float32,
+                    use_safetensors=True,
+                    local_files_only=self.local_files_only,
+                )
+                self._depth = pipeline(
+                    "depth-estimation", model=model, image_processor=ip, device=self.device
+                )
+            rgb = _rgb_pil(image_bgr)
+            input_h, input_w = _bounded_hw(h, w, DEPTH_MAX_SIDE)
+            if (input_h, input_w) != (h, w):
+                rgb = rgb.resize((input_w, input_h), Image.Resampling.BILINEAR)
+            with torch.no_grad(), autocast_context(self.device, self.dtype):
+                output = self._depth(rgb)
+            raw = output["predicted_depth"].detach().float().cpu().numpy()
+            if raw.ndim == 3 and raw.shape[0] == 1:
+                raw = raw[0]
+            if raw.ndim != 2 or not raw.size:
+                raise RuntimeError(f"Unexpected depth tensor shape: {raw.shape}")
+            if raw.shape != (h, w):
+                raw = cv2.resize(raw, (w, h), interpolation=cv2.INTER_LINEAR)
+            return _normalize_depth(raw)
+        finally:
+            if self.low_memory:
+                self.release_model("depth_anything_v2")
 
     def detect_lines(self, image_bgr: np.ndarray) -> tuple[list[Line], str]:
-        """Use MLSD segment coordinates directly; fall back to OpenCV LSD on failure."""
+        """Use MLSD segment coordinates directly; silently fall back to OpenCV LSD on failure."""
         h, w = _check_image(image_bgr)
         self.last_line_error = None
         try:
@@ -219,9 +289,8 @@ class VisionModels:
                 ).to(self.device)
             rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
             limit = min(MLSD_MAX_SIDE, max(256, max(h, w)))
-            # The decoder returns endpoints scaled back to the supplied image.
             input_h, input_w = _bounded_hw(h, w, limit, 64)
-            with torch.inference_mode():
+            with torch.no_grad(), autocast_context(self.device, self.dtype):
                 decoded = pred_lines(
                     rgb,
                     self._mlsd.model,
@@ -236,7 +305,10 @@ class VisionModels:
         except Exception as exc:
             self._mlsd = None
             self.last_line_error = f"{type(exc).__name__}: {exc}"
-        logger.debug("Using OpenCV LSD: %s", self.last_line_error)
+        finally:
+            if self.low_memory:
+                self.release_model("mlsd")
+        logger.debug("Using OpenCV LSD fallback: %s", self.last_line_error)
         return detect_opencv_lines(image_bgr), "opencv_lsd"
 
     def dinov2_patch_grid(self, image_bgr: np.ndarray) -> np.ndarray:
@@ -246,32 +318,110 @@ class VisionModels:
         from transformers import AutoImageProcessor, AutoModel
 
         h, w = _check_image(image_bgr)
-        if self._dino is None:
-            ip = AutoImageProcessor.from_pretrained(
-                DINO_MODEL_ID, use_fast=False, local_files_only=self.local_files_only
+        try:
+            if self._dino is None:
+                ip = AutoImageProcessor.from_pretrained(
+                    DINO_MODEL_ID, use_fast=False, local_files_only=self.local_files_only
+                )
+                model = AutoModel.from_pretrained(
+                    DINO_MODEL_ID,
+                    dtype=self.dtype,
+                    use_safetensors=True,
+                    attn_implementation="eager",
+                    local_files_only=self.local_files_only,
+                ).to(self.device).eval()
+                self._dino = model, ip
+            model, ip = self._dino
+            patch = int(model.config.patch_size)
+            target_h, target_w = _bounded_hw(h, w, DINO_MAX_SIDE, patch)
+            rgb = _rgb_pil(image_bgr).resize((target_w, target_h), Image.Resampling.BICUBIC)
+            pixels = ip(images=rgb, do_resize=False, do_center_crop=False, return_tensors="pt")[
+                "pixel_values"
+            ].to(device=self.device, dtype=self.dtype)
+            hp, wp = pixels.shape[-2] // patch, pixels.shape[-1] // patch
+            with torch.no_grad(), autocast_context(self.device, self.dtype):
+                tokens = model(pixel_values=pixels).last_hidden_state[:, 1:, :]
+            if tokens.shape[0] != 1 or tokens.shape[1] != hp * wp:
+                raise RuntimeError(f"DINOv2 returned {tokens.shape[1]} patches for grid {hp}x{wp}")
+            return tokens[0].reshape(hp, wp, -1).detach().float().cpu().numpy()
+        finally:
+            if self.low_memory:
+                self.release_model("dinov2")
+
+    def load_clip(self) -> tuple[Any, Any]:
+        """Lazily load and return (model, processor) on self.device in self.dtype."""
+        if self._clip is None:
+            model, processor = load_chinese_clip(self.clip_lora_path, self.local_files_only)
+            self._clip = model.to(device=self.device, dtype=self.dtype).eval(), processor
+        return self._clip
+
+    def encode_image(self, image_bgr: np.ndarray, *, release: bool | None = None) -> np.ndarray:
+        """Encode a single BGR image into a unit-normalized float32 Chinese-CLIP embedding."""
+        import torch
+
+        _check_image(image_bgr)
+        rgb = _rgb_pil(image_bgr)
+        should_release = self.low_memory if release is None else bool(release)
+        try:
+            model, processor = self.load_clip()
+            batch = processor(images=rgb, return_tensors="pt")
+            pixel_values = batch["pixel_values"].to(device=self.device, dtype=self.dtype)
+            with torch.no_grad(), autocast_context(self.device, self.dtype):
+                feats = extract_clip_image_features(model, pixel_values=pixel_values).float()
+                if feats.ndim == 2:
+                    feats = feats[0]
+                norm = feats.norm(p=2).clamp_min(1e-8)
+                emb = (feats / norm).cpu().numpy().astype(np.float32)
+            return emb
+        finally:
+            if should_release:
+                self.release_model("chinese_clip")
+
+    def encode_texts(
+        self,
+        texts: Sequence[str],
+        *,
+        batch_size: int = 32,
+        release: bool | None = None,
+    ) -> np.ndarray:
+        """Encode texts in memory-safe mini-batches into unit-normalized float32 embeddings (N, D)."""
+        import torch
+
+        text_list = [str(t) for t in texts]
+        if not text_list:
+            raise ValueError("encode_texts requires at least one non-empty string")
+        should_release = self.low_memory if release is None else bool(release)
+        step = max(1, int(batch_size))
+        chunks: list[np.ndarray] = []
+        try:
+            model, processor = self.load_clip()
+            max_len = min(
+                CHINESE_CLIP_MAX_TEXT_LENGTH,
+                int(model.config.text_config.max_position_embeddings),
             )
-            model = AutoModel.from_pretrained(
-                DINO_MODEL_ID,
-                dtype=self.dtype,
-                use_safetensors=True,
-                attn_implementation="eager",
-                local_files_only=self.local_files_only,
-            ).to(self.device).eval()
-            self._dino = model, ip
-        model, ip = self._dino
-        patch = int(model.config.patch_size)
-        target_h, target_w = _bounded_hw(h, w, DINO_MAX_SIDE, patch)
-        rgb = _rgb_pil(image_bgr).resize((target_w, target_h), Image.Resampling.BICUBIC)
-        # Bypass the checkpoint's center crop to retain the full field of view.
-        pixels = ip(images=rgb, do_resize=False, do_center_crop=False, return_tensors="pt")[
-            "pixel_values"
-        ].to(device=self.device, dtype=self.dtype)
-        hp, wp = pixels.shape[-2] // patch, pixels.shape[-1] // patch
-        with torch.inference_mode():
-            tokens = model(pixel_values=pixels).last_hidden_state[:, 1:, :]
-        if tokens.shape[0] != 1 or tokens.shape[1] != hp * wp:
-            raise RuntimeError(f"DINOv2 returned {tokens.shape[1]} patches for grid {hp}x{wp}")
-        return tokens[0].reshape(hp, wp, -1).detach().float().cpu().numpy()
+            for start in range(0, len(text_list), step):
+                sub = text_list[start : start + step]
+                batch = processor(
+                    text=sub,
+                    padding=True,
+                    truncation=True,
+                    max_length=max_len,
+                    return_tensors="pt",
+                )
+                inputs = {
+                    key: value.to(device=self.device, dtype=self.dtype)
+                    if value.is_floating_point()
+                    else value.to(self.device)
+                    for key, value in batch.items()
+                }
+                with torch.no_grad(), autocast_context(self.device, self.dtype):
+                    feats = extract_clip_text_features(model, **inputs).float()
+                    norms = feats.norm(p=2, dim=-1, keepdim=True).clamp_min(1e-8)
+                    chunks.append((feats / norms).cpu().numpy().astype(np.float32))
+            return np.concatenate(chunks, axis=0)
+        finally:
+            if should_release:
+                self.release_model("chinese_clip")
 
     def classify(
         self, image_bgr: np.ndarray, prompts: Mapping[str, str | Sequence[str]]
@@ -290,29 +440,110 @@ class VisionModels:
         if not names:
             raise ValueError("At least one class prompt is required")
         rgb = _rgb_pil(image_bgr)
-        if self._clip is None:
-            model, processor = load_chinese_clip(self.clip_lora_path, self.local_files_only)
-            self._clip = model.to(device=self.device, dtype=self.dtype).eval(), processor
-        model, processor = self._clip
-        batch = processor(
-            images=rgb,
-            text=texts,
-            padding=True,
-            truncation=True,
-            max_length=model.config.text_config.max_position_embeddings,
-            return_tensors="pt",
-        )
-        inputs = {
-            key: value.to(device=self.device, dtype=self.dtype)
-            if value.is_floating_point()
-            else value.to(self.device)
-            for key, value in batch.items()
-        }
-        with torch.inference_mode():
-            logits = model(**inputs, return_loss=False).logits_per_image[0].float()
-            class_logits = torch.stack([logits[group].mean() for group in groups])
-            if not torch.isfinite(class_logits).all().item():
-                raise RuntimeError("ChineseCLIP produced non-finite class scores")
-            probabilities = class_logits.softmax(dim=0).cpu().tolist()
-        scores = dict(zip(names, probabilities))
-        return max(scores, key=scores.__getitem__), scores
+        try:
+            model, processor = self.load_clip()
+            max_len = min(
+                CHINESE_CLIP_MAX_TEXT_LENGTH,
+                int(model.config.text_config.max_position_embeddings),
+            )
+            batch = processor(
+                images=rgb,
+                text=texts,
+                padding=True,
+                truncation=True,
+                max_length=max_len,
+                return_tensors="pt",
+            )
+            inputs = {
+                key: value.to(device=self.device, dtype=self.dtype)
+                if value.is_floating_point()
+                else value.to(self.device)
+                for key, value in batch.items()
+            }
+            with torch.no_grad(), autocast_context(self.device, self.dtype):
+                logits = model(**inputs, return_loss=False).logits_per_image[0].float()
+                class_logits = torch.stack([logits[group].mean() for group in groups])
+                if not torch.isfinite(class_logits).all().item():
+                    raise RuntimeError("ChineseCLIP produced non-finite class scores")
+                probabilities = class_logits.softmax(dim=0).cpu().tolist()
+            scores = dict(zip(names, probabilities))
+            return max(scores, key=scores.__getitem__), scores
+        finally:
+            if self.low_memory:
+                self.release_model("chinese_clip")
+
+    def classify_multilabel(
+        self,
+        image_bgr: np.ndarray,
+        prompts: Mapping[str, str | Sequence[str]],
+        *,
+        margin: float = 0.24,
+        threshold: float = 0.50,
+    ) -> tuple[str, dict[str, float], dict[str, float], list[str]]:
+        """Multi-label Chinese-CLIP classification via class-prototype cosine similarity + sigmoid."""
+        import torch
+        import torch.nn.functional as F
+
+        names, texts, groups = [], [], []
+        for name, examples in prompts.items():
+            values = [examples] if isinstance(examples, str) else list(examples)
+            if not values or any(not isinstance(t, str) or not t.strip() for t in values):
+                raise ValueError(f"Class {name!r} needs nonempty text prompts")
+            names.append(name)
+            groups.append(slice(len(texts), len(texts) + len(values)))
+            texts.extend(values)
+        if not names:
+            raise ValueError("At least one class prompt is required")
+        rgb = _rgb_pil(image_bgr)
+        try:
+            model, processor = self.load_clip()
+            max_len = min(
+                CHINESE_CLIP_MAX_TEXT_LENGTH,
+                int(model.config.text_config.max_position_embeddings),
+            )
+            img_batch = processor(images=rgb, return_tensors="pt")
+            pixel_values = img_batch["pixel_values"].to(device=self.device, dtype=self.dtype)
+            txt_batch = processor(
+                text=texts,
+                padding=True,
+                truncation=True,
+                max_length=max_len,
+                return_tensors="pt",
+            )
+            txt_inputs = {
+                key: value.to(device=self.device, dtype=self.dtype)
+                if value.is_floating_point()
+                else value.to(self.device)
+                for key, value in txt_batch.items()
+            }
+            with torch.no_grad(), autocast_context(self.device, self.dtype):
+                img_feat = F.normalize(
+                    extract_clip_image_features(model, pixel_values=pixel_values).float(),
+                    dim=-1,
+                )[0]
+                txt_feats = F.normalize(
+                    extract_clip_text_features(model, **txt_inputs).float(),
+                    dim=-1,
+                )
+                class_protos = torch.stack(
+                    [F.normalize(txt_feats[g].mean(dim=0), dim=-1) for g in groups], dim=0
+                )
+                cos_sim = img_feat @ class_protos.T
+                base = _unwrap_clip_model(model)
+                scale = base.logit_scale.exp().clamp(max=40.0).float()
+                sigmoid_probs = torch.sigmoid(scale * (cos_sim - float(margin))).cpu().tolist()
+                softmax_probs = (scale * cos_sim).softmax(dim=0).cpu().tolist()
+            softmax_scores = dict(zip(names, softmax_probs))
+            sigmoid_scores = dict(zip(names, sigmoid_probs))
+            primary = max(sigmoid_scores, key=sigmoid_scores.__getitem__)
+            active_modes = [
+                c
+                for c in sorted(names, key=lambda k: sigmoid_scores[k], reverse=True)
+                if sigmoid_scores[c] >= float(threshold)
+            ]
+            if not active_modes:
+                active_modes = [primary]
+            return primary, softmax_scores, sigmoid_scores, active_modes
+        finally:
+            if self.low_memory:
+                self.release_model("chinese_clip")

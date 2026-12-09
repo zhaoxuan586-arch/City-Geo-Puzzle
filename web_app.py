@@ -1,0 +1,1302 @@
+"""Lightweight local FastAPI + Uvicorn web workbench for City Geo Puzzle."""
+from __future__ import annotations
+
+import argparse
+import contextlib
+from datetime import datetime, timezone
+import io
+import json
+import logging
+from pathlib import Path
+import sys
+import threading
+import time
+from typing import Any, Callable
+import uuid
+import warnings
+
+import cv2
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+import numpy as np
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, Field
+
+import main as analyzer_main
+from src.campaign_manager import CampaignManager, DEFAULT_CAMPAIGNS_DIR
+from src.ciphers import (
+    ALL_CIPHERS,
+    ALL_REGISTERED_CIPHERS,
+    CIPHER_REGISTRY,
+    FULL_CIPHER_REGISTRY,
+    GRAND_SYNTHESIS_REGISTRY,
+    PHOTO_NATIVE_REGISTRY,
+    compute_depth_strata_features,
+    estimate_symmetry_axis_x,
+    get_cipher,
+)
+from src.geometry_analyzers import (
+    analyze_circle_angle,
+    analyze_grid,
+    analyze_perspective,
+    analyze_symmetry,
+)
+from src.glyph_matcher import match_chinese_glyph, render_glyph_overlay
+from src.mode_arbitrator import arbitrate_geometry_mode
+from src.puzzle_card import render_puzzle_card_html
+from src.puzzle_engine import (
+    build_puzzle_from_analysis,
+    load_literature_kb,
+    match_literature,
+    verify_puzzle_answer,
+)
+from src.vision_models import VisionModels, detect_opencv_lines
+from src.visualizer import make_diagnostic
+
+logger = logging.getLogger("city_geo_puzzle.web")
+
+ROOT_DIR = Path(__file__).resolve().parent
+DATA_IMAGES_DIR = ROOT_DIR / "data" / "images"
+DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
+WEB_INDEX_PATH = ROOT_DIR / "src" / "web" / "index.html"
+LORA_ROOT_DIR = ROOT_DIR / "checkpoints" / "cn_clip_geo_lora"
+
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
+ALLOWED_MODES = ("auto", "grid", "circle", "symmetry", "perspective", "glyph")
+
+MODE_TITLES = {
+    "grand_synthesis": "全维综合档案 (Grand Synthesis)",
+    "photo_native": "实景画布模式 (Photo-Native)",
+    "grid": "网格模式",
+    "circle": "圆环模式",
+    "symmetry": "对称模式",
+    "perspective": "透视模式",
+    "glyph": "象形字模式",
+    "dual_geo": "一图双关模式 (Dual-Geo)",
+    "mastermind": "高阶侦探级 (Mastermind)",
+}
+
+GENRE_LABELS = {
+    "classical_poetry": "古典诗词",
+    "mystery": "推理悬疑",
+    "scifi_modern": "科幻现代",
+    "architecture_math": "建筑几何",
+    "world_literature": "世界文学",
+}
+
+GENRE_ALIASES = {
+    "all": None,
+    "全部": None,
+    "": None,
+    "古风": "classical_poetry",
+    "古典": "classical_poetry",
+    "诗词": "classical_poetry",
+    "classical_poetry": "classical_poetry",
+    "推理": "mystery",
+    "悬疑": "mystery",
+    "mystery": "mystery",
+    "科幻": "scifi_modern",
+    "现代": "scifi_modern",
+    "scifi_modern": "scifi_modern",
+    "建筑": "architecture_math",
+    "几何": "architecture_math",
+    "architecture_math": "architecture_math",
+    "世界文学": "world_literature",
+    "文学": "world_literature",
+    "world_literature": "world_literature",
+}
+
+SAMPLE_CATEGORY_QUOTA = (
+    ("grid", "网格立面", 2),
+    ("circle", "圆环穹顶", 2),
+    ("symmetry", "中轴对称", 1),
+    ("perspective", "纵深透视", 1),
+)
+
+
+def discover_latest_lora(lora_root: Path = LORA_ROOT_DIR) -> Path | None:
+    """Find the most recent complete LoRA adapter under `checkpoints/cn_clip_geo_lora/run-*/adapter`."""
+    if not lora_root.is_dir():
+        return None
+    candidates: list[tuple[float, str, Path]] = []
+    for run_dir in lora_root.glob("run-*"):
+        adapter_dir = run_dir / "adapter"
+        cfg = adapter_dir / "adapter_config.json"
+        weights = adapter_dir / "adapter_model.safetensors"
+        if cfg.is_file() and weights.is_file() and weights.stat().st_size > 0:
+            candidates.append((weights.stat().st_mtime, run_dir.name, adapter_dir))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return candidates[0][2]
+
+
+def _load_lora_multilabel_meta(lora_path: Path | None) -> tuple[bool, float]:
+    """Read multilabel flag and cosine margin from adapter training_metadata.json."""
+    if lora_path is None:
+        return False, 0.24
+    meta_path = lora_path / "training_metadata.json"
+    if not meta_path.is_file():
+        return False, 0.24
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        return bool(meta.get("multilabel", False)), float(meta.get("multilabel_margin", 0.24))
+    except Exception:
+        return False, 0.24
+
+
+def resolve_device_label(requested: str = "auto") -> str:
+    """Resolve effective compute device string without crashing if torch is absent."""
+    try:
+        from src.device_utils import choose_device
+
+        return str(choose_device(requested))
+    except Exception:
+        return "cpu" if requested == "auto" else str(requested)
+
+
+def resolve_genre(raw_genre: str | None) -> str | None:
+    if raw_genre is None:
+        return None
+    cleaned = str(raw_genre).strip()
+    if cleaned in GENRE_ALIASES:
+        return GENRE_ALIASES[cleaned]
+    lowered = cleaned.lower()
+    if lowered in GENRE_ALIASES:
+        return GENRE_ALIASES[lowered]
+    return cleaned if cleaned in GENRE_LABELS else None
+
+
+def _rel_url(path: Path | None, root: Path, url_prefix: str) -> str | None:
+    if path is None or not path.is_file():
+        return None
+    try:
+        rel = path.resolve().relative_to(root.resolve())
+        return f"{url_prefix.rstrip('/')}/{rel.as_posix()}"
+    except ValueError:
+        return None
+
+
+def _sanitize_public_puzzle(record: dict[str, Any]) -> dict[str, Any]:
+    """Build a frontend-safe summary dict that NEVER leaks plaintext `answer` or `solution_steps`."""
+    lit = record.get("literature") or {}
+    return {
+        "puzzle_id": record.get("puzzle_id"),
+        "run_id": record.get("run_id"),
+        "riddle_title": record.get("riddle_title"),
+        "mode": record.get("mode"),
+        "mode_title": MODE_TITLES.get(str(record.get("mode", "")), str(record.get("mode", ""))),
+        "cipher": record.get("cipher"),
+        "cipher_display_name": record.get("cipher_display_name"),
+        "cipher_badge_en": record.get("cipher_badge_en"),
+        "difficulty": record.get("difficulty", "normal"),
+        "reliable": bool(record.get("reliable", False)),
+        "status": record.get("status"),
+        "card_url": record.get("card_url"),
+        "diagnostic_url": record.get("diagnostic_url"),
+        "glyph_overlay_url": record.get("glyph_overlay_url"),
+        "source_url": record.get("source_url"),
+        "source_path": record.get("source_rel_path"),
+        "literature": {
+            "id": lit.get("id"),
+            "author": lit.get("author"),
+            "work": lit.get("work"),
+            "excerpt": lit.get("excerpt"),
+            "similarity_score": lit.get("similarity_score"),
+            "matching_method": lit.get("matching_method"),
+            "genre": lit.get("genre"),
+        },
+        "glyph_match": record.get("glyph_match") or [],
+        "classification": record.get("classification"),
+        "elapsed_sec": record.get("elapsed_sec"),
+        "created_at": record.get("created_at"),
+        "warnings": record.get("warnings") or [],
+    }
+
+
+def _analyze_symmetry_opencv_fallback(image_bgr: np.ndarray) -> dict[str, Any]:
+    """Lightweight offline bilateral symmetry analyzer (used in geometry_only mode without DINOv2)."""
+    h, w = image_bgr.shape[:2]
+    gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+    small = cv2.resize(gray, (128, 128), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+    flipped = np.fliplr(small)
+    diff_map = np.abs(small - flipped)
+    mad = float(np.mean(diff_map))
+    flat_a = small - float(np.mean(small))
+    flat_b = flipped - float(np.mean(flipped))
+    denom = float(np.linalg.norm(flat_a) * np.linalg.norm(flat_b))
+    corr = float(np.sum(flat_a * flat_b) / denom) if denom > 1e-6 else 0.0
+    sym_score = float(np.clip(0.55 * max(0.0, corr) + 0.45 * max(0.0, 1.0 - mad * 2.5), 0.0, 1.0))
+
+    bands = [("top", 0, 42), ("middle", 42, 86), ("bottom", 86, 128)]
+    best_band = "middle"
+    best_val = -1.0
+    for name, r0, r1 in bands:
+        v = float(np.mean(diff_map[r0:r1, :]))
+        if v > best_val:
+            best_val = v
+            best_band = name
+    left_energy = float(np.mean(small[:, :64]))
+    right_energy = float(np.mean(small[:, 64:]))
+    anomaly_side = "left" if left_energy >= right_energy else "right"
+
+    heatmap_2d = np.clip(diff_map, 0.0, 1.0).astype(np.float32)
+    overlay = image_bgr.copy()
+    cv2.line(overlay, (w // 2, 0), (w // 2, h), (255, 232, 88), 2)
+    reliable = bool(sym_score >= 0.48 and float(np.std(gray)) >= 8.0)
+    metrics = {
+        "status": "ok" if reliable else "low_symmetry",
+        "reliable": reliable,
+        "symmetry_score": round(sym_score, 4),
+        "mean_abs_diff": round(mad, 4),
+        "anomaly_side": anomaly_side,
+        "anomaly_band": best_band,
+        "backend": "opencv_bilateral_fallback",
+    }
+    return {"metrics": metrics, "overlay": overlay, "heatmap": heatmap_2d}
+
+
+class VerifyRequest(BaseModel):
+    puzzle_id: str = Field(..., min_length=1, description="Generated puzzle_id")
+    answer: Any = Field(default=None, description="Player submitted text or structured answer")
+    payload: dict[str, Any] | list[Any] | None = Field(default=None, description="Optional structured interactive payload")
+
+
+class CampaignStartRequest(BaseModel):
+    team_name: str = Field(..., min_length=1, max_length=64, description="参赛队名")
+
+
+class CampaignSolveRequest(BaseModel):
+    answer: str = Field(..., min_length=1, description="玩家提交的谜题答案或终极口令")
+    hints_used: int = Field(default=0, ge=0, le=3, description="本关使用提示阶数")
+    stage: str = Field(default="auto", description="auto | checkpoint | meta")
+
+
+class PuzzleWebService:
+    """Thread-safe singleton coordinator for vision models, puzzle generation, and history."""
+
+    def __init__(
+        self,
+        *,
+        device: str = "auto",
+        clip_lora: Path | None = None,
+        auto_detect_lora: bool = True,
+        low_memory: bool = False,
+        local_files_only: bool = False,
+        geometry_only: bool = False,
+        outputs_dir: Path = DEFAULT_OUTPUTS_DIR,
+        data_images_dir: Path = DATA_IMAGES_DIR,
+        kb_path: Path | None = None,
+    ) -> None:
+        self.requested_device = device
+        self.device_label = "cpu" if geometry_only else resolve_device_label(device)
+        self.low_memory = bool(low_memory)
+        self.local_files_only = bool(local_files_only)
+        self.geometry_only = bool(geometry_only)
+
+        self.outputs_dir = Path(outputs_dir).resolve()
+        self.uploads_dir = self.outputs_dir / "web_uploads"
+        self.puzzles_dir = self.outputs_dir / "web_puzzles"
+        self.data_images_dir = Path(data_images_dir).resolve()
+
+        self.uploads_dir.mkdir(parents=True, exist_ok=True)
+        self.puzzles_dir.mkdir(parents=True, exist_ok=True)
+
+        if clip_lora is not None:
+            resolved_lora = Path(clip_lora).expanduser().resolve()
+            if not (resolved_lora / "adapter_config.json").is_file():
+                raise ValueError(f"--clip-lora directory missing adapter_config.json: {resolved_lora}")
+            self.clip_lora_path: Path | None = resolved_lora
+        elif auto_detect_lora and not geometry_only:
+            self.clip_lora_path = discover_latest_lora()
+        else:
+            self.clip_lora_path = None
+
+        self.kb_entries = load_literature_kb(kb_path)
+        self._lock = threading.Lock()
+        self._vision: VisionModels | None = None
+        self._puzzle_index: dict[str, Path] = {}
+        self._refresh_puzzle_index()
+
+    def _refresh_puzzle_index(self) -> None:
+        if not self.puzzles_dir.is_dir():
+            return
+        for fp in self.puzzles_dir.glob("*_puzzle.json"):
+            try:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+                pid = str(data.get("puzzle_id", "")).strip()
+                if pid:
+                    self._puzzle_index[pid] = fp
+            except Exception:
+                continue
+
+    def _get_vision(self) -> VisionModels:
+        if self._vision is None:
+            self._vision = VisionModels(
+                device=self.requested_device,
+                clip_lora_path=self.clip_lora_path,
+                local_files_only=self.local_files_only,
+                low_memory=self.low_memory,
+            )
+            self.device_label = str(self._vision.device)
+        return self._vision
+
+    def health_info(self) -> dict[str, Any]:
+        lora_rel: str | None = None
+        lora_name = "零样本 Base"
+        if self.clip_lora_path is not None:
+            try:
+                lora_rel = str(self.clip_lora_path.relative_to(ROOT_DIR))
+            except ValueError:
+                lora_rel = str(self.clip_lora_path)
+            lora_name = self.clip_lora_path.parent.name
+
+        genres_present = sorted({str(e.get("genre")) for e in self.kb_entries if e.get("genre")})
+        genres = [{"id": "all", "label": "全部典籍（智能匹配）"}] + [
+            {"id": g, "label": GENRE_LABELS.get(g, g)} for g in genres_present
+        ]
+        loaded = list(self._vision.loaded_models) if self._vision is not None else []
+        return {
+            "status": "ok",
+            "device": self.device_label.upper(),
+            "device_raw": self.device_label,
+            "low_memory": self.low_memory,
+            "geometry_only": self.geometry_only,
+            "clip_lora_enabled": self.clip_lora_path is not None,
+            "clip_lora_path": lora_rel,
+            "clip_lora_name": lora_name,
+            "kb_count": len(self.kb_entries),
+            "cipher_count": len(ALL_REGISTERED_CIPHERS),
+            "genres": genres,
+            "loaded_models": loaded,
+        }
+
+    def list_ciphers_info(self) -> dict[str, Any]:
+        items = [
+            {
+                "name": c.name,
+                "mode": c.mode,
+                "mode_title": MODE_TITLES.get(c.mode, c.mode),
+                "display_name": c.display_name,
+                "badge_en": c.badge_en,
+                "description": c.description,
+            }
+            for c in ALL_REGISTERED_CIPHERS
+        ]
+        gs_items = [item for item in items if item["mode"] == "grand_synthesis"]
+        pn_items = [item for item in items if item["mode"] == "photo_native"]
+        return {
+            "total": len(items),
+            "grand_synthesis_total": len(gs_items),
+            "grand_synthesis_ciphers": gs_items,
+            "photo_native_total": len(pn_items),
+            "photo_native_ciphers": pn_items,
+            "modes": [
+                {"id": m, "title": MODE_TITLES[m]}
+                for m in ("grand_synthesis", "photo_native", "dual_geo", "grid", "circle", "symmetry", "perspective", "glyph", "mastermind")
+            ],
+            "ciphers": items,
+        }
+
+    def list_samples(self) -> list[dict[str, Any]]:
+        samples: list[dict[str, Any]] = []
+        valid_exts = {".jpg", ".jpeg", ".png", ".webp"}
+        for category, cat_label, quota in SAMPLE_CATEGORY_QUOTA:
+            cat_dir = self.data_images_dir / category
+            if not cat_dir.is_dir():
+                continue
+            picked = 0
+            for fp in sorted(cat_dir.iterdir()):
+                if not fp.is_file() or fp.suffix.lower() not in valid_exts:
+                    continue
+                try:
+                    with Image.open(fp) as im:
+                        w, h = im.size
+                    if min(w, h) < 64:
+                        continue
+                except Exception:
+                    continue
+                rel_path = f"data/images/{category}/{fp.name}"
+                samples.append(
+                    {
+                        "id": f"{category}_{fp.stem}",
+                        "category": category,
+                        "category_label": cat_label,
+                        "filename": fp.name,
+                        "sample_path": rel_path,
+                        "url": f"/data/images/{category}/{fp.name}",
+                        "width": w,
+                        "height": h,
+                    }
+                )
+                picked += 1
+                if picked >= quota:
+                    break
+        return samples
+
+    def save_uploaded_image(self, filename: str | None, content: bytes) -> tuple[Path, str]:
+        if not content:
+            raise HTTPException(status_code=400, detail="上传的图片文件为空。")
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"图片过大（超过 {MAX_UPLOAD_BYTES // (1024 * 1024)} MB 限制），请压缩后重试。",
+            )
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(content)) as img:
+                    if img.width * img.height > analyzer_main.MAX_IMAGE_PIXELS:
+                        raise HTTPException(status_code=400, detail="图片像素超过 3600 万上限。")
+                    if min(img.width, img.height) < 8:
+                        raise HTTPException(status_code=400, detail="图片分辨率过小（至少 8×8 像素）。")
+                    corrected = ImageOps.exif_transpose(img).convert("RGB")
+        except HTTPException:
+            raise
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+            raise HTTPException(status_code=400, detail=f"无法解析上传的图片格式：{exc}") from exc
+
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        uid = uuid.uuid4().hex[:8]
+        out_name = f"upload_{stamp}_{uid}.jpg"
+        out_path = self.uploads_dir / out_name
+        buf = io.BytesIO()
+        corrected.save(buf, format="JPEG", quality=92, optimize=True)
+        analyzer_main._atomic_write(out_path, buf.getvalue())
+        return out_path, f"outputs/web_uploads/{out_name}"
+
+    def resolve_sample_or_upload_path(self, sample_path: str) -> tuple[Path, str]:
+        cleaned = str(sample_path).strip().lstrip("/")
+        if not cleaned or ".." in Path(cleaned).parts:
+            raise HTTPException(status_code=400, detail="非法的图片路径参数。")
+
+        # Support both `data/images/...` and `outputs/web_uploads/...` (for re-rolling uploaded photos).
+        if cleaned.startswith("data/images/"):
+            rel_sub = cleaned[len("data/images/") :]
+            candidate = (self.data_images_dir / rel_sub).resolve()
+            if not candidate.is_relative_to(self.data_images_dir) or not candidate.is_file():
+                raise HTTPException(status_code=404, detail=f"未找到样例图片：{sample_path}")
+            return candidate, f"data/images/{candidate.relative_to(self.data_images_dir).as_posix()}"
+
+        if cleaned.startswith("outputs/web_uploads/"):
+            rel_sub = cleaned[len("outputs/web_uploads/") :]
+            candidate = (self.uploads_dir / rel_sub).resolve()
+            if not candidate.is_relative_to(self.uploads_dir) or not candidate.is_file():
+                raise HTTPException(status_code=404, detail=f"未找到已上传图片：{sample_path}")
+            return candidate, f"outputs/web_uploads/{candidate.relative_to(self.uploads_dir).as_posix()}"
+
+        raise HTTPException(status_code=400, detail="sample_path 必须位于 data/images/ 或 outputs/web_uploads/ 下。")
+
+    def _choose_next_cipher(
+        self,
+        analysis: dict[str, Any],
+        exclude_cipher: str | None,
+        *,
+        grand_synthesis_only: bool = False,
+        photo_native_only: bool = False,
+    ) -> str:
+        if not exclude_cipher:
+            if grand_synthesis_only:
+                return "grand_synthesis"
+            return "photo_native" if photo_native_only else "auto"
+        if grand_synthesis_only or exclude_cipher in GRAND_SYNTHESIS_REGISTRY:
+            gs_pool = [c.name for c in GRAND_SYNTHESIS_REGISTRY.values() if c.name != exclude_cipher]
+            if gs_pool:
+                return gs_pool[uuid.uuid4().int % len(gs_pool)]
+            return "grand_synthesis"
+        if photo_native_only or exclude_cipher in PHOTO_NATIVE_REGISTRY:
+            pn_pool = [c.name for c in PHOTO_NATIVE_REGISTRY.values() if c.name != exclude_cipher]
+            if pn_pool:
+                return pn_pool[uuid.uuid4().int % len(pn_pool)]
+            return "photo_native"
+        mode = str(analysis.get("mode", "grid"))
+        eligible = [
+            c.name
+            for c in ALL_REGISTERED_CIPHERS
+            if (c.mode == mode or c.mode == "mastermind") and c.name != exclude_cipher and c.can_handle(analysis)
+        ]
+        if eligible:
+            idx = uuid.uuid4().int % len(eligible)
+            return eligible[idx]
+        # Fallback: pick any other cipher in the same mode
+        same_mode = [
+            c.name
+            for c in ALL_REGISTERED_CIPHERS
+            if (c.mode == mode or c.mode == "mastermind") and c.name != exclude_cipher
+        ]
+        if same_mode:
+            return same_mode[uuid.uuid4().int % len(same_mode)]
+        return "auto"
+
+    def _run_analysis(
+        self,
+        image_bgr,
+        image_path: Path,
+        *,
+        effective_mode: str,
+        full_diagnostic: bool,
+        run_id: str,
+    ) -> tuple[dict[str, Any], Path | None, list, list[dict[str, Any]], VisionModels | None]:
+        h, w = image_bgr.shape[:2]
+        warnings_out: list[str] = []
+        scores = None
+        arbitration = None
+        depth_map = None
+        symmetry = None
+        lines = []
+        line_backend = "not_requested"
+        availability = {
+            "depth_anything_v2": "disabled" if self.geometry_only else "not_requested",
+            "dinov2": "disabled" if self.geometry_only else "not_requested",
+            "chinese_clip": "not_requested",
+        }
+
+        if effective_mode == "glyph":
+            vision = None
+            if self.geometry_only:
+                lines, line_backend = detect_opencv_lines(image_bgr), "opencv_lsd"
+            else:
+                try:
+                    vision = self._get_vision()
+                    with contextlib.redirect_stdout(sys.stderr):
+                        lines, line_backend = vision.detect_lines(image_bgr)
+                except Exception as exc:
+                    warnings_out.append(f"线框模型回退 OpenCV LSD: {exc}")
+                    lines, line_backend = detect_opencv_lines(image_bgr), "opencv_lsd"
+            glyph_match = match_chinese_glyph(lines, (h, w), mode=None, top_k=3)
+            analysis = {
+                "schema_version": 1,
+                "mode": "glyph",
+                "requested_mode": "glyph",
+                "status": "ok" if glyph_match else "no_glyph_match",
+                "reliable": bool(glyph_match and glyph_match[0]["score"] >= 0.30),
+                "image": {"filename": image_path.name, "width": w, "height": h},
+                "models": {"wireframe": line_backend},
+                "metrics": {"glyph_match": glyph_match, "line_count": len(lines)},
+                "warnings": warnings_out,
+                "outputs": {},
+            }
+            return analysis, None, lines, glyph_match, vision
+
+        mode = effective_mode
+        vision: VisionModels | None = None
+        if self.geometry_only:
+            if mode == "auto":
+                warnings_out.append("当前为纯几何离线模式，已将 auto 回退为 grid 模式。")
+                mode = "grid"
+            lines, line_backend = detect_opencv_lines(image_bgr), "opencv_lsd"
+            if mode == "symmetry":
+                symmetry = _analyze_symmetry_opencv_fallback(image_bgr)
+                availability["dinov2"] = "opencv_fallback"
+            device = "cpu"
+        else:
+            vision = self._get_vision()
+            device = str(vision.device)
+            with contextlib.redirect_stdout(sys.stderr):
+                if mode == "auto":
+                    try:
+                        is_ml, ml_margin = _load_lora_multilabel_meta(self.clip_lora_path)
+                        sig_scores = None
+                        if is_ml:
+                            mode, scores, sig_scores, _ = vision.classify_multilabel(
+                                image_bgr, analyzer_main.PROMPTS, margin=ml_margin
+                            )
+                        else:
+                            mode, scores = vision.classify(image_bgr, analyzer_main.PROMPTS)
+                        availability["chinese_clip"] = "ready"
+                        if scores:
+                            arbitration = arbitrate_geometry_mode(
+                                image_bgr, scores, sigmoid_scores=sig_scores
+                            )
+                            mode = arbitration["selected_mode"]
+                            if max(scores.values()) < 0.35:
+                                warnings_out.append(
+                                    f"自动模式分类置信度偏低 ({max(scores.values()):.2f})，可手动指定模式重试。"
+                                )
+                    except Exception as exc:
+                        raise RuntimeError(f"Chinese-CLIP 自动分类失败：{exc}") from exc
+                    finally:
+                        if self.low_memory:
+                            vision.release_model("chinese_clip")
+
+                need_lines = mode in ("grid", "circle", "perspective") or full_diagnostic
+                need_depth = mode == "grid" or full_diagnostic
+                need_dino = mode == "symmetry" or full_diagnostic
+
+                if need_lines:
+                    lines, line_backend = vision.detect_lines(image_bgr)
+                    if self.low_memory:
+                        vision.release_model("mlsd")
+                    if line_backend != "mlsd":
+                        warnings_out.append("MLSD 不可用，已自动使用 OpenCV LSD 线框检测。")
+
+                if need_depth:
+                    try:
+                        depth_map = vision.estimate_depth(image_bgr)
+                        availability["depth_anything_v2"] = "ready"
+                    except Exception as exc:
+                        availability["depth_anything_v2"] = "unavailable"
+                        warnings_out.append(f"深度估计不可用：{exc}")
+                    finally:
+                        if self.low_memory:
+                            vision.release_model("depth_anything_v2")
+
+                if need_dino:
+                    try:
+                        features = vision.dinov2_patch_grid(image_bgr)
+                        symmetry = analyze_symmetry(image_bgr, features, depth_map=depth_map)
+                        availability["dinov2"] = "ready"
+                    except Exception as exc:
+                        availability["dinov2"] = "unavailable"
+                        if mode == "symmetry":
+                            raise RuntimeError(f"对称模式需要 DINOv2 特征：{exc}") from exc
+                        warnings_out.append(f"对称热力图不可用：{exc}")
+                    finally:
+                        if self.low_memory:
+                            vision.release_model("dinov2")
+
+        if mode == "grid":
+            result = analyze_grid(image_bgr, depth_map, lines)
+        elif mode == "symmetry":
+            result = symmetry
+        elif mode == "circle":
+            result = analyze_circle_angle(image_bgr, lines)
+        else:
+            result = analyze_perspective(image_bgr, lines)
+
+        metrics = result["metrics"]
+        status = str(metrics.get("status", "unknown"))
+        reliable = bool(metrics.get("reliable", status == "ok"))
+        if not reliable:
+            warnings_out.append(f"几何检测可靠性偏低 (status={status})，已自动启用兜底玩法。")
+
+        panel = make_diagnostic(
+            image_bgr,
+            result["overlay"],
+            lines,
+            depth_map,
+            None if symmetry is None else symmetry["heatmap"],
+            mode=mode,
+            line_backend=line_backend,
+            reliable=reliable,
+        )
+        diag_path = self.puzzles_dir / f"{run_id}_diagnostic.png"
+        ok, png = cv2.imencode(".png", panel)
+        if not ok:
+            raise RuntimeError("无法编码 2×2 诊断图 PNG")
+        analyzer_main._atomic_write(diag_path, png.tobytes())
+
+        glyph_lines = lines if lines else detect_opencv_lines(image_bgr)
+        glyph_match = match_chinese_glyph(glyph_lines, (h, w), mode=mode, top_k=3)
+
+        analysis = {
+            "schema_version": 1,
+            "mode": mode,
+            "requested_mode": effective_mode,
+            "status": status,
+            "reliable": reliable,
+            "image": {
+                "filename": image_path.name,
+                "width": w,
+                "height": h,
+                "coordinate_frame": "EXIF-oriented image; top-left origin, x right, y down",
+            },
+            "device": device,
+            "models": availability | {"wireframe": line_backend},
+            "classification": None
+            if scores is None
+            else {
+                "scores": scores,
+                "lora": self.clip_lora_path is not None,
+                **(
+                    {
+                        "clip_top1": arbitration["clip_top1"],
+                        "arbitrated": arbitration["arbitrated"],
+                        "arbitration_reason": arbitration["arbitration_reason"],
+                        "is_composite": arbitration["is_composite"],
+                        "multilabel": arbitration.get("multilabel", False),
+                        "active_modes": arbitration.get("active_modes", []),
+                        "dual_geo_ready": arbitration.get("dual_geo_ready", False),
+                        "fused_scores": arbitration["fused_scores"],
+                        "candidates": arbitration["candidates"],
+                    }
+                    if arbitration is not None
+                    else {}
+                ),
+            },
+            "metrics": metrics,
+            "warnings": warnings_out,
+            "outputs": {"diagnostic": str(diag_path)},
+        }
+        return analysis, diag_path, glyph_lines, glyph_match, vision
+
+    def generate_puzzle(
+        self,
+        *,
+        image_path: Path,
+        source_rel_path: str,
+        mode: str = "auto",
+        cipher: str = "grand_synthesis",
+        genre: str = "all",
+        difficulty: str = "normal",
+        secret: str | None = None,
+        full_diagnostic: bool = True,
+        exclude_cipher: str | None = None,
+    ) -> dict[str, Any]:
+        mode = str(mode or "auto").strip().lower()
+        cipher = str(cipher or "grand_synthesis").strip().lower()
+        difficulty = str(difficulty or "normal").strip().lower()
+        secret_clean = str(secret).strip() if secret and str(secret).strip() else None
+
+        if mode not in ALLOWED_MODES:
+            raise HTTPException(status_code=400, detail=f"不支持的几何模式：{mode}")
+        if cipher not in ("auto", "grand_synthesis", "photo_native") and cipher not in FULL_CIPHER_REGISTRY:
+            raise HTTPException(status_code=400, detail=f"不支持的解密玩法：{cipher}")
+        if difficulty not in ("normal", "hard", "mastermind"):
+            raise HTTPException(status_code=400, detail=f"不支持的难度等级：{difficulty}")
+
+        resolved_genre = resolve_genre(genre)
+        effective_mode = mode
+        if cipher not in ("auto", "grand_synthesis", "photo_native", "dual_geo_chain") and effective_mode == "auto":
+            plugin_mode = get_cipher(cipher).mode
+            if plugin_mode in ALLOWED_MODES:
+                effective_mode = plugin_mode
+
+        t0 = time.perf_counter()
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        run_id = f"{stamp}_{uuid.uuid4().hex[:6]}"
+
+        with self._lock:
+            image_bgr = analyzer_main.load_photo(image_path)
+            vision_ref: VisionModels | None = None
+            try:
+                analysis, diag_path, wireframe_lines, glyph_match, vision_ref = self._run_analysis(
+                    image_bgr,
+                    image_path,
+                    effective_mode=effective_mode,
+                    full_diagnostic=full_diagnostic,
+                    run_id=run_id,
+                )
+
+                glyph_overlay_path: Path | None = None
+                if glyph_match:
+                    top1 = glyph_match[0]
+                    overlay_bgr = render_glyph_overlay(
+                        image_bgr,
+                        wireframe_lines or [],
+                        top1["char"],
+                        score=top1["score"],
+                    )
+                    ok, png = cv2.imencode(".png", overlay_bgr)
+                    if ok:
+                        glyph_overlay_path = self.puzzles_dir / f"{run_id}_glyph_overlay.png"
+                        analyzer_main._atomic_write(glyph_overlay_path, png.tobytes())
+
+                final_mode = str(analysis["mode"])
+                metrics_dict = analysis.setdefault("metrics", {})
+                if (cipher == "depth_strata" or difficulty == "mastermind") and "depth_strata" not in metrics_dict:
+                    metrics_dict["depth_strata"] = compute_depth_strata_features(image_bgr, depth_map=None)
+                if (cipher == "mirror_xor_reveal" or difficulty == "mastermind" or final_mode == "symmetry") and "symmetry_axis_x" not in metrics_dict:
+                    metrics_dict["symmetry_axis_x"] = estimate_symmetry_axis_x(image_bgr)
+                if cipher == "dual_geo_chain":
+                    dual_metrics: dict[str, dict[str, Any]] = {final_mode: dict(metrics_dict)}
+                    cls_info = analysis.get("classification") or {}
+                    sec_pool = list(cls_info.get("active_modes") or []) + [
+                        str(c.get("mode")) for c in (cls_info.get("candidates") or [])
+                    ]
+                    secondary_mode = next(
+                        (m for m in sec_pool if m in ("grid", "symmetry", "circle", "perspective") and m != final_mode),
+                        "symmetry" if final_mode != "symmetry" else "grid",
+                    )
+                    lines_for_dual = wireframe_lines or detect_opencv_lines(image_bgr)
+                    if secondary_mode == "grid":
+                        dual_metrics["grid"] = analyze_grid(image_bgr, None, lines_for_dual)["metrics"]
+                    elif secondary_mode == "circle":
+                        dual_metrics["circle"] = analyze_circle_angle(image_bgr, lines_for_dual)["metrics"]
+                    elif secondary_mode == "perspective":
+                        dual_metrics["perspective"] = analyze_perspective(image_bgr, lines_for_dual)["metrics"]
+                    else:
+                        dual_metrics["symmetry"] = _analyze_symmetry_opencv_fallback(image_bgr)["metrics"]
+                    analysis["dual_geo_metrics"] = dual_metrics
+                if not self.geometry_only:
+                    try:
+                        vision_ref = vision_ref or self._get_vision()
+                        with contextlib.redirect_stdout(sys.stderr):
+                            literature = match_literature(
+                                image_bgr,
+                                final_mode,
+                                self.kb_entries,
+                                vision=vision_ref,
+                                use_lora=self.clip_lora_path is not None,
+                                genre=resolved_genre,
+                            )
+                    except Exception:
+                        literature = match_literature(
+                            image_bgr,
+                            final_mode,
+                            self.kb_entries,
+                            vision=None,
+                            use_lora=False,
+                            genre=resolved_genre,
+                        )
+                else:
+                    literature = match_literature(
+                        image_bgr,
+                        final_mode,
+                        self.kb_entries,
+                        vision=None,
+                        use_lora=False,
+                        genre=resolved_genre,
+                    )
+            finally:
+                if self.low_memory and vision_ref is not None:
+                    vision_ref.release()
+
+            selected_cipher = cipher
+            if selected_cipher in ("auto", "grand_synthesis", "photo_native") and exclude_cipher:
+                selected_cipher = self._choose_next_cipher(
+                    analysis,
+                    exclude_cipher,
+                    grand_synthesis_only=(selected_cipher == "grand_synthesis"),
+                    photo_native_only=(selected_cipher == "photo_native"),
+                )
+
+            puzzle = build_puzzle_from_analysis(
+                analysis,
+                literature,
+                secret=secret_clean,
+                diagnostic_image=str(diag_path) if diag_path and diag_path.is_file() else None,
+                source_image=str(image_path),
+                glyph_match=glyph_match,
+                glyph_overlay_image=str(glyph_overlay_path) if glyph_overlay_path else None,
+                cipher=selected_cipher,
+                difficulty=difficulty,
+                riddle_seed=run_id,
+                image_bgr=image_bgr,
+                wireframe_lines=wireframe_lines,
+                slices_dir=self.puzzles_dir / "slices",
+            )
+            if literature.get("genre"):
+                puzzle["literature"]["genre"] = literature.get("genre")
+
+            card_html_path = self.puzzles_dir / f"{run_id}_puzzle_card.html"
+            puzzle_json_path = self.puzzles_dir / f"{run_id}_puzzle.json"
+
+            html_doc = render_puzzle_card_html(
+                puzzle,
+                source_image_path=image_path,
+                diagnostic_image_path=diag_path if diag_path and diag_path.is_file() else None,
+                glyph_overlay_path=glyph_overlay_path,
+            )
+            analyzer_main._atomic_write(card_html_path, html_doc.encode("utf-8"))
+
+            elapsed_sec = round(time.perf_counter() - t0, 2)
+            created_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+            source_url = (
+                f"/{source_rel_path}"
+                if source_rel_path.startswith(("data/images/", "outputs/"))
+                else _rel_url(image_path, self.outputs_dir, "/outputs")
+            )
+            record = {
+                **puzzle,
+                "classification": analysis.get("classification"),
+                "run_id": run_id,
+                "created_at": created_at,
+                "elapsed_sec": elapsed_sec,
+                "source_rel_path": source_rel_path,
+                "source_url": source_url,
+                "card_url": _rel_url(card_html_path, self.outputs_dir, "/outputs"),
+                "diagnostic_url": _rel_url(diag_path, self.outputs_dir, "/outputs"),
+                "glyph_overlay_url": _rel_url(glyph_overlay_path, self.outputs_dir, "/outputs"),
+            }
+            analyzer_main._atomic_write(
+                puzzle_json_path,
+                (json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
+            )
+            self._puzzle_index[str(record["puzzle_id"])] = puzzle_json_path
+
+        return _sanitize_public_puzzle(record)
+
+    def _load_puzzle_by_id(self, puzzle_id: str) -> dict[str, Any] | None:
+        pid = str(puzzle_id).strip()
+        if not pid:
+            return None
+        fp = self._puzzle_index.get(pid)
+        if fp is None or not fp.is_file():
+            self._refresh_puzzle_index()
+            fp = self._puzzle_index.get(pid)
+        if fp is None or not fp.is_file():
+            return None
+        return json.loads(fp.read_text(encoding="utf-8"))
+
+    def verify_answer(self, puzzle_id: str, answer: Any) -> dict[str, Any]:
+        record = self._load_puzzle_by_id(puzzle_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"未找到编号为 {puzzle_id} 的谜题记录。")
+        verdict = verify_puzzle_answer(record, answer)
+        if verdict["passed"]:
+            verdict["diagnostic_url"] = record.get("diagnostic_url")
+            verdict["glyph_overlay_url"] = record.get("glyph_overlay_url")
+            verdict["solution_steps"] = record.get("solution_steps") or []
+        return verdict
+
+    def verify_checkin_geometry(
+        self,
+        *,
+        image_path: Path,
+        expected_mode: str,
+        clip_threshold: float = 0.28,
+    ) -> dict[str, Any]:
+        """Run visual anti-cheat check for orienteering check-in using Chinese-CLIP LoRA + geometric analyzer."""
+        expected = str(expected_mode or "grid").strip().lower()
+        with self._lock:
+            image_bgr = analyzer_main.load_photo(image_path)
+            gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+            if float(np.std(gray)) < 6.0:
+                return {
+                    "expected_mode": expected,
+                    "clip_used": False,
+                    "clip_predicted_mode": None,
+                    "clip_scores": None,
+                    "expected_clip_score": None,
+                    "clip_threshold": clip_threshold,
+                    "clip_matched": False,
+                    "geometry_status": "blank_image",
+                    "geometry_reliable": False,
+                    "strict_passed": False,
+                }
+
+            clip_used = False
+            clip_predicted_mode: str | None = None
+            clip_scores: dict[str, float] | None = None
+            expected_clip_score: float | None = None
+            clip_matched = False
+
+            vision_ref: VisionModels | None = None
+            lines: list = []
+            geometry_status = "unknown"
+            geometry_reliable = False
+
+            try:
+                if not self.geometry_only:
+                    try:
+                        vision_ref = self._get_vision()
+                        with contextlib.redirect_stdout(sys.stderr):
+                            pred, raw_scores = vision_ref.classify(image_bgr, analyzer_main.PROMPTS)
+                        clip_used = True
+                        clip_predicted_mode = str(pred)
+                        clip_scores = {str(k): round(float(v), 4) for k, v in (raw_scores or {}).items()}
+                        expected_clip_score = float(clip_scores.get(expected, 0.0))
+                        clip_matched = (clip_predicted_mode == expected) or (expected_clip_score >= clip_threshold)
+                    except Exception as exc:
+                        logger.warning("CLIP check-in classification unavailable, falling back to geometry: %s", exc)
+                    finally:
+                        if self.low_memory and vision_ref is not None:
+                            vision_ref.release_model("chinese_clip")
+
+                if expected == "symmetry":
+                    if not self.geometry_only and vision_ref is not None:
+                        try:
+                            with contextlib.redirect_stdout(sys.stderr):
+                                feats = vision_ref.dinov2_patch_grid(image_bgr)
+                            res = analyze_symmetry(image_bgr, feats, depth_map=None)
+                        except Exception:
+                            res = _analyze_symmetry_opencv_fallback(image_bgr)
+                        finally:
+                            if self.low_memory and vision_ref is not None:
+                                vision_ref.release_model("dinov2")
+                    else:
+                        res = _analyze_symmetry_opencv_fallback(image_bgr)
+                    metrics = res["metrics"]
+                    geometry_status = str(metrics.get("status", "unknown"))
+                    geometry_reliable = bool(metrics.get("reliable", geometry_status == "ok"))
+                elif expected == "glyph":
+                    lines = detect_opencv_lines(image_bgr)
+                    gm = match_chinese_glyph(lines, image_bgr.shape[:2], mode=None, top_k=3)
+                    geometry_status = "ok" if gm else "no_glyph_match"
+                    geometry_reliable = bool(gm and gm[0]["score"] >= 0.30)
+                else:
+                    lines = detect_opencv_lines(image_bgr)
+                    if expected == "grid":
+                        res = analyze_grid(image_bgr, None, lines)
+                    elif expected == "circle":
+                        res = analyze_circle_angle(image_bgr, lines)
+                    else:
+                        res = analyze_perspective(image_bgr, lines)
+                    metrics = res["metrics"]
+                    geometry_status = str(metrics.get("status", "unknown"))
+                    geometry_reliable = bool(metrics.get("reliable", geometry_status == "ok"))
+            finally:
+                if self.low_memory and vision_ref is not None:
+                    vision_ref.release()
+
+            if clip_used:
+                strict_passed = bool(clip_matched or geometry_reliable)
+            else:
+                strict_passed = bool(geometry_reliable)
+
+            return {
+                "expected_mode": expected,
+                "clip_used": clip_used,
+                "clip_predicted_mode": clip_predicted_mode,
+                "clip_scores": clip_scores,
+                "expected_clip_score": expected_clip_score,
+                "clip_threshold": clip_threshold,
+                "clip_matched": clip_matched,
+                "geometry_status": geometry_status,
+                "geometry_reliable": geometry_reliable,
+                "strict_passed": strict_passed,
+            }
+
+    def list_history(self, limit: int = 30) -> list[dict[str, Any]]:
+        if not self.puzzles_dir.is_dir():
+            return []
+        files = sorted(
+            self.puzzles_dir.glob("*_puzzle.json"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        items: list[dict[str, Any]] = []
+        for fp in files[: max(1, min(limit, 100))]:
+            try:
+                record = json.loads(fp.read_text(encoding="utf-8"))
+                items.append(_sanitize_public_puzzle(record))
+            except Exception:
+                continue
+        return items
+
+
+def create_app(
+    *,
+    device: str = "auto",
+    clip_lora: Path | None = None,
+    auto_detect_lora: bool = True,
+    low_memory: bool = False,
+    local_files_only: bool = False,
+    geometry_only: bool = False,
+    outputs_dir: Path = DEFAULT_OUTPUTS_DIR,
+    data_images_dir: Path = DATA_IMAGES_DIR,
+    kb_path: Path | None = None,
+    campaigns_dir: Path = DEFAULT_CAMPAIGNS_DIR,
+    on_campaign_complete_cb: Callable[[dict[str, Any]], None] | None = None,
+) -> FastAPI:
+    """Create and wire the FastAPI application."""
+    service = PuzzleWebService(
+        device=device,
+        clip_lora=clip_lora,
+        auto_detect_lora=auto_detect_lora,
+        low_memory=low_memory,
+        local_files_only=local_files_only,
+        geometry_only=geometry_only,
+        outputs_dir=outputs_dir,
+        data_images_dir=data_images_dir,
+        kb_path=kb_path,
+    )
+    campaigns = CampaignManager(
+        campaigns_dir=campaigns_dir,
+        outputs_dir=service.outputs_dir,
+        on_complete_callback=on_campaign_complete_cb,
+    )
+
+    app = FastAPI(
+        title="城隅几何眼 · 城市定向闯关与实景出题工坊",
+        description="城市/校园几何定向越野闯关系统与实景解谜本地 Web 工作台",
+        version="2.0.0",
+    )
+    app.state.service = service
+    app.state.campaigns = campaigns
+
+    @app.get("/", response_class=HTMLResponse)
+    def index_page() -> HTMLResponse:
+        if not WEB_INDEX_PATH.is_file():
+            raise HTTPException(status_code=500, detail="前端页面文件 src/web/index.html 缺失。")
+        return HTMLResponse(content=WEB_INDEX_PATH.read_text(encoding="utf-8"))
+
+    @app.get("/api/health")
+    def api_health() -> dict[str, Any]:
+        return service.health_info()
+
+    @app.get("/api/ciphers")
+    def api_ciphers() -> dict[str, Any]:
+        return service.list_ciphers_info()
+
+    @app.get("/api/samples")
+    def api_samples() -> dict[str, Any]:
+        items = service.list_samples()
+        return {"total": len(items), "samples": items}
+
+    @app.post("/api/generate")
+    def api_generate(
+        file: UploadFile | None = File(default=None),
+        sample_path: str | None = Form(default=None),
+        mode: str = Form(default="auto"),
+        cipher: str = Form(default="grand_synthesis"),
+        genre: str = Form(default="all"),
+        difficulty: str = Form(default="normal"),
+        secret: str | None = Form(default=None),
+        full_diagnostic: bool = Form(default=True),
+        exclude_cipher: str | None = Form(default=None),
+    ) -> dict[str, Any]:
+        if file is not None and file.filename:
+            raw = file.file.read(MAX_UPLOAD_BYTES + 1)
+            image_path, source_rel_path = service.save_uploaded_image(file.filename, raw)
+        elif sample_path and sample_path.strip():
+            image_path, source_rel_path = service.resolve_sample_or_upload_path(sample_path)
+        else:
+            raise HTTPException(status_code=400, detail="请先上传一张建筑实景照片，或选择一张样例图。")
+
+        try:
+            return service.generate_puzzle(
+                image_path=image_path,
+                source_rel_path=source_rel_path,
+                mode=mode,
+                cipher=cipher,
+                genre=genre,
+                difficulty=difficulty,
+                secret=secret,
+                full_diagnostic=full_diagnostic,
+                exclude_cipher=exclude_cipher,
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Puzzle generation failed")
+            raise HTTPException(status_code=500, detail=f"出题失败：{exc}") from exc
+
+    @app.post("/api/verify")
+    def api_verify(req: VerifyRequest) -> dict[str, Any]:
+        submitted = req.payload if req.payload is not None else req.answer
+        if submitted is None or (isinstance(submitted, str) and not submitted.strip()):
+            raise HTTPException(status_code=400, detail="请提供答案或交互式解谜数据。")
+        return service.verify_answer(req.puzzle_id, submitted)
+
+    @app.get("/api/history")
+    def api_history(limit: int = 30) -> dict[str, Any]:
+        items = service.list_history(limit=limit)
+        return {"total": len(items), "items": items}
+
+    # -------------------- City / Campus Orienteering Campaign APIs --------------------
+
+    @app.get("/api/campaigns")
+    def api_list_campaigns() -> dict[str, Any]:
+        items = campaigns.list_campaigns()
+        return {"total": len(items), "campaigns": items}
+
+    @app.post("/api/campaigns/{campaign_id}/start")
+    def api_start_campaign(campaign_id: str, req: CampaignStartRequest) -> dict[str, Any]:
+        return campaigns.start_session(campaign_id, req.team_name)
+
+    @app.get("/api/campaigns/session/{session_id}")
+    def api_get_campaign_session(session_id: str) -> dict[str, Any]:
+        return campaigns.get_session(session_id)
+
+    @app.post("/api/campaigns/session/{session_id}/checkin")
+    def api_campaign_checkin(
+        session_id: str,
+        file: UploadFile | None = File(default=None),
+        sample_path: str | None = Form(default=None),
+        lenient: bool = Form(default=False),
+        cipher: str | None = Form(default=None),
+    ) -> dict[str, Any]:
+        if file is not None and file.filename:
+            raw = file.file.read(MAX_UPLOAD_BYTES + 1)
+            image_path, source_rel_path = service.save_uploaded_image(file.filename, raw)
+        elif sample_path and sample_path.strip():
+            image_path, source_rel_path = service.resolve_sample_or_upload_path(sample_path)
+        else:
+            raise HTTPException(status_code=400, detail="请先现场拍摄/上传照片，或选择内置实景测试图进行打卡。")
+
+        try:
+            return campaigns.checkin_stage(
+                session_id,
+                puzzle_service=service,
+                image_path=image_path,
+                source_rel_path=source_rel_path,
+                lenient=lenient,
+                cipher_override=cipher,
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Campaign check-in failed")
+            raise HTTPException(status_code=500, detail=f"视觉打卡处理失败：{exc}") from exc
+
+    @app.post("/api/campaigns/session/{session_id}/solve")
+    def api_campaign_solve(session_id: str, req: CampaignSolveRequest) -> dict[str, Any]:
+        return campaigns.solve_stage(
+            session_id,
+            puzzle_service=service,
+            answer=req.answer,
+            hints_used=req.hints_used,
+            stage=req.stage,
+        )
+
+    @app.get("/api/campaigns/{campaign_id}/leaderboard")
+    def api_campaign_leaderboard(campaign_id: str) -> dict[str, Any]:
+        return campaigns.get_leaderboard(campaign_id)
+
+    # Mount read-only static directories for seamless card/image preview.
+    app.mount("/outputs", StaticFiles(directory=str(service.outputs_dir)), name="outputs")
+    if service.data_images_dir.is_dir():
+        app.mount("/data/images", StaticFiles(directory=str(service.data_images_dir)), name="data_images")
+
+    return app
+
+
+def cli_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="城隅几何眼 · 本地实景出题 Web 工作台")
+    parser.add_argument("--host", type=str, default="0.0.0.0", help="监听地址（默认 0.0.0.0，支持局域网访问）")
+    parser.add_argument("--port", type=int, default=8000, help="监听端口（默认 8000）")
+    parser.add_argument(
+        "--clip-lora",
+        type=str,
+        default=None,
+        help="Chinese-CLIP LoRA 权重目录；留空自动探测 checkpoints/cn_clip_geo_lora/run-*/adapter 最新权重；传 none 禁用",
+    )
+    parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto", help="推理设备")
+    parser.add_argument(
+        "--low-memory",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="每次推理后释放显存/内存（16GB Mac 默认关闭以秒级响应；8GB Orin 建议开启）",
+    )
+    parser.add_argument("--local-files-only", action="store_true", help="仅使用本地缓存权重，不联网下载")
+    parser.add_argument("--geometry-only", action="store_true", help="纯 OpenCV 离线几何模式（跳过深度/CLIP/DINO）")
+    return parser
+
+
+def main() -> int:
+    import uvicorn
+
+    args = cli_parser().parse_args()
+    clip_lora_path: Path | None = None
+    auto_detect_lora = True
+    if args.clip_lora is not None:
+        if args.clip_lora.strip().lower() in ("none", "off", "false", ""):
+            auto_detect_lora = False
+        else:
+            clip_lora_path = Path(args.clip_lora)
+            auto_detect_lora = False
+
+    application = create_app(
+        device=args.device,
+        clip_lora=clip_lora_path,
+        auto_detect_lora=auto_detect_lora,
+        low_memory=args.low_memory,
+        local_files_only=args.local_files_only,
+        geometry_only=args.geometry_only,
+    )
+    info = application.state.service.health_info()
+    print(
+        f"[城隅几何眼] 设备={info['device']} | LoRA={info['clip_lora_name']} | "
+        f"低显存卸载={'开启' if info['low_memory'] else '关闭(常驻加速)'} | "
+        f"典籍={info['kb_count']}条 | 玩法={info['cipher_count']}种"
+    )
+    uvicorn.run(application, host=args.host, port=args.port, log_level="info")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

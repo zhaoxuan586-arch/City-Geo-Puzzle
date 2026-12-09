@@ -3,5 +3,9 @@
 transformers==4.57.3
 peft==0.18.0
 safetensors>=0.5,<1
+# Lightweight local Web workbench (FastAPI + Uvicorn, zero frontend build chain).
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+python-multipart>=0.0.9,<1
 # Optional MLSD: pip install controlnet-aux==0.0.10
 # OpenCV LSD is used if MLSD is missing or fails.

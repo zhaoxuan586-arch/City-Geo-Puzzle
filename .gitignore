@@ -1,8 +1,21 @@
+# Python & Virtual Environments
 .venv/
 __pycache__/
 *.py[cod]
-outputs/
-checkpoints/
-data/train_pairs.jsonl
-data/images/
+.pytest_cache/
+
+# macOS & Editor Artifacts
 .DS_Store
+*.bak
+
+# Runtime Outputs & Caches
+outputs/
+data/.eastern_addon_state.json
+data/kb/.embeddings_cache/
+
+# Intermediate Training Checkpoints (keep best v2-cls & v3-multilabel LoRA adapters)
+checkpoints/*
+!checkpoints/cn_clip_geo_lora/
+checkpoints/cn_clip_geo_lora/*
+!checkpoints/cn_clip_geo_lora/run-v2-cls/
+!checkpoints/cn_clip_geo_lora/run-v3-multilabel/

@@ -1,3 +1,3 @@
-from tests.smoke_test import TestAnalyzers
+from tests.smoke_test import TestAnalyzers, TestTrainingDryRunAndLoss
 
-__all__ = ["TestAnalyzers"]
+__all__ = ["TestAnalyzers", "TestTrainingDryRunAndLoss"]

@@ -1,0 +1,814 @@
+{
+  "田": [
+    {
+      "across": "沧海桑田",
+      "across_idx": 3,
+      "down": "田园风光",
+      "down_idx": 0,
+      "across_clue": "大海变成农田，比喻世事变化巨大",
+      "down_clue": "乡村农家自然清新的景色"
+    },
+    {
+      "across": "瓜田李下",
+      "across_idx": 1,
+      "down": "心田如水",
+      "down_idx": 1,
+      "across_clue": "比喻容易引起嫌疑的场合",
+      "down_clue": "形容内心澄澈平静"
+    }
+  ],
+  "门": [
+    {
+      "across": "开门见山",
+      "across_idx": 1,
+      "down": "门庭若市",
+      "down_idx": 0,
+      "across_clue": "比喻说话写文章直截了当，不绕弯子",
+      "down_clue": "形容来客极多，十分热闹"
+    },
+    {
+      "across": "五花八门",
+      "across_idx": 3,
+      "down": "门当户对",
+      "down_idx": 0,
+      "across_clue": "比喻花样繁多、变化多端",
+      "down_clue": "指男女双方家庭条件相当"
+    }
+  ],
+  "山": [
+    {
+      "across": "愚公移山",
+      "across_idx": 3,
+      "down": "山清水秀",
+      "down_idx": 0,
+      "across_clue": "比喻坚持不懈、改造自然的毅力",
+      "down_clue": "形容山水风景优美"
+    },
+    {
+      "across": "人山人海",
+      "across_idx": 1,
+      "down": "高山流水",
+      "down_idx": 1,
+      "across_clue": "形容聚集的人极多",
+      "down_clue": "比喻知音难觅或乐曲高妙"
+    }
+  ],
+  "井": [
+    {
+      "across": "井底之蛙",
+      "across_idx": 0,
+      "down": "坐井观天",
+      "down_idx": 1,
+      "across_clue": "比喻见识狭小短浅的人",
+      "down_clue": "比喻眼界狭窄，所见有限"
+    },
+    {
+      "across": "井井有条",
+      "across_idx": 0,
+      "down": "背井离乡",
+      "down_idx": 1,
+      "across_clue": "形容条理分明、整齐不乱",
+      "down_clue": "离开家乡到外地谋生"
+    }
+  ],
+  "日": [
+    {
+      "across": "日新月异",
+      "across_idx": 0,
+      "down": "蒸蒸日上",
+      "down_idx": 2,
+      "across_clue": "每天都在更新变化，发展极快",
+      "down_clue": "形容事业一天天向上发展"
+    },
+    {
+      "across": "风和日丽",
+      "across_idx": 2,
+      "down": "度日如年",
+      "down_idx": 1,
+      "across_clue": "微风和煦，阳光明媚",
+      "down_clue": "形容日子难熬，过一天像过一年"
+    }
+  ],
+  "目": [
+    {
+      "across": "一目了然",
+      "across_idx": 1,
+      "down": "目不转睛",
+      "down_idx": 0,
+      "across_clue": "一眼就能看清楚明白",
+      "down_clue": "形容注意力高度集中"
+    },
+    {
+      "across": "耳目一新",
+      "across_idx": 1,
+      "down": "刮目相看",
+      "down_idx": 1,
+      "across_clue": "听到的看到的都焕然一新",
+      "down_clue": "指用新的眼光看待他人进步"
+    }
+  ],
+  "回": [
+    {
+      "across": "妙手回春",
+      "across_idx": 2,
+      "down": "回味无穷",
+      "down_idx": 0,
+      "across_clue": "称赞医术高明，能把重病治好",
+      "down_clue": "比喻事后越想越觉得有意思"
+    },
+    {
+      "across": "峰回路转",
+      "across_idx": 1,
+      "down": "百折不回",
+      "down_idx": 3,
+      "across_clue": "山势蜿蜒曲折，比喻事情出现转机",
+      "down_clue": "无论受多少挫折都不退缩"
+    }
+  ],
+  "中": [
+    {
+      "across": "雪中送炭",
+      "across_idx": 1,
+      "down": "中流砥柱",
+      "down_idx": 0,
+      "across_clue": "比喻在别人急需时给予帮助",
+      "down_clue": "比喻坚强而能起支柱作用的人或力量"
+    },
+    {
+      "across": "百发百中",
+      "across_idx": 3,
+      "down": "中庸之道",
+      "down_idx": 0,
+      "across_clue": "每次射击都命中目标",
+      "down_clue": "指不偏不倚、折中调和的处世态度"
+    }
+  ],
+  "王": [
+    {
+      "across": "成王败寇",
+      "across_idx": 1,
+      "down": "王侯将相",
+      "down_idx": 0,
+      "across_clue": "成功了称王，失败了被视作贼寇",
+      "down_clue": "泛指古代高官显贵"
+    },
+    {
+      "across": "占山为王",
+      "across_idx": 3,
+      "down": "王者之风",
+      "down_idx": 0,
+      "across_clue": "占据山头自立为首领，比喻称霸一方",
+      "down_clue": "形容气度恢宏、从容不迫的领袖风范"
+    }
+  ],
+  "人": [
+    {
+      "across": "引人入胜",
+      "across_idx": 1,
+      "down": "人杰地灵",
+      "down_idx": 0,
+      "across_clue": "指风景或文艺作品非常吸引人",
+      "down_clue": "山川秀丽之地孕育出杰出人才"
+    },
+    {
+      "across": "脍炙人口",
+      "across_idx": 2,
+      "down": "舍己为人",
+      "down_idx": 3,
+      "across_clue": "比喻好的诗文或事物受人称赞传诵",
+      "down_clue": "牺牲自己利益去帮助别人"
+    }
+  ],
+  "八": [
+    {
+      "across": "四通八达",
+      "across_idx": 2,
+      "down": "八面玲珑",
+      "down_idx": 0,
+      "across_clue": "形容交通极其便利，通往各方",
+      "down_clue": "原指窗户宽敞明亮，后喻处事圆滑"
+    },
+    {
+      "across": "才高八斗",
+      "across_idx": 2,
+      "down": "八仙过海",
+      "down_idx": 0,
+      "across_clue": "形容人的文才极高",
+      "down_clue": "比喻各自拿出本领，大显神通"
+    }
+  ],
+  "米": [
+    {
+      "across": "鱼米之乡",
+      "across_idx": 1,
+      "down": "米珠薪桂",
+      "down_idx": 0,
+      "across_clue": "指盛产鱼类和稻米的富饶地区",
+      "down_clue": "形容物价昂贵，生活艰难"
+    },
+    {
+      "across": "柴米油盐",
+      "across_idx": 1,
+      "down": "数米而炊",
+      "down_idx": 1,
+      "across_clue": "泛指日常生活必需品",
+      "down_clue": "形容过分计较细微末节"
+    }
+  ],
+  "交": [
+    {
+      "across": "水乳交融",
+      "across_idx": 2,
+      "down": "交口称赞",
+      "down_idx": 0,
+      "across_clue": "比喻感情融洽或结合十分紧密",
+      "down_clue": "异口同声地称赞"
+    },
+    {
+      "across": "风雨交加",
+      "across_idx": 2,
+      "down": "莫逆之交",
+      "down_idx": 3,
+      "across_clue": "大风大雨同时袭来",
+      "down_clue": "指心意相投、极其要好的朋友"
+    }
+  ],
+  "口": [
+    {
+      "across": "异口同声",
+      "across_idx": 1,
+      "down": "口若悬河",
+      "down_idx": 0,
+      "across_clue": "大家说的话完全一致",
+      "down_clue": "形容说话滔滔不绝，能言善辩"
+    },
+    {
+      "across": "赞不绝口",
+      "across_idx": 3,
+      "down": "守口如瓶",
+      "down_idx": 1,
+      "across_clue": "不住口地称赞",
+      "down_clue": "形容严守秘密，绝不泄露"
+    }
+  ],
+  "木": [
+    {
+      "across": "入木三分",
+      "across_idx": 1,
+      "down": "木已成舟",
+      "down_idx": 0,
+      "across_clue": "形容书法笔力遒劲或议论深刻",
+      "down_clue": "比喻事情已成定局，无法挽回"
+    },
+    {
+      "across": "草木皆兵",
+      "across_idx": 1,
+      "down": "缘木求鱼",
+      "down_idx": 1,
+      "across_clue": "形容人在惊慌时疑神疑鬼",
+      "down_clue": "比喻方向方法不对，不可能达到目的"
+    }
+  ],
+  "水": [
+    {
+      "across": "水落石出",
+      "across_idx": 0,
+      "down": "行云流水",
+      "down_idx": 3,
+      "across_clue": "比喻事情的真相完全显露出来",
+      "down_clue": "形容诗文书画自然流畅，不受拘束"
+    },
+    {
+      "across": "车水马龙",
+      "across_idx": 1,
+      "down": "山穷水尽",
+      "down_idx": 2,
+      "across_clue": "形容车马往来不绝、繁华热闹",
+      "down_clue": "比喻陷入绝境，无路可走"
+    }
+  ],
+  "大": [
+    {
+      "across": "大公无私",
+      "across_idx": 0,
+      "down": "博大精深",
+      "down_idx": 1,
+      "across_clue": "指办事公正，毫无私心",
+      "down_clue": "形容思想和学识广博高深"
+    },
+    {
+      "across": "光明正大",
+      "across_idx": 3,
+      "down": "大智若愚",
+      "down_idx": 0,
+      "across_clue": "心怀坦白，言行正派",
+      "down_clue": "有大智慧的人表面看似愚钝"
+    }
+  ],
+  "十": [
+    {
+      "across": "十全十美",
+      "across_idx": 0,
+      "down": "一目十行",
+      "down_idx": 2,
+      "across_clue": "形容各方面都非常完美，毫无缺陷",
+      "down_clue": "形容读书速度极快"
+    },
+    {
+      "across": "十面埋伏",
+      "across_idx": 0,
+      "down": "五光十色",
+      "down_idx": 2,
+      "across_clue": "比喻四周布满重重包围",
+      "down_clue": "形容色彩鲜艳、花样繁多"
+    }
+  ],
+  "工": [
+    {
+      "across": "鬼斧神工",
+      "across_idx": 3,
+      "down": "工力悉敌",
+      "down_idx": 0,
+      "across_clue": "形容建筑、雕塑技艺极其精巧",
+      "down_clue": "形容双方功力相当，不相上下"
+    },
+    {
+      "across": "异曲同工",
+      "across_idx": 3,
+      "down": "巧夺天工",
+      "down_idx": 3,
+      "across_clue": "做法不同而收到同样精妙的效果",
+      "down_clue": "形容人工技艺胜过天然"
+    }
+  ],
+  "上": [
+    {
+      "across": "锦上添花",
+      "across_idx": 1,
+      "down": "扶摇直上",
+      "down_idx": 3,
+      "across_clue": "比喻好上加好，美上添美",
+      "down_clue": "形容地位、声望等迅速上升"
+    },
+    {
+      "across": "后来居上",
+      "across_idx": 3,
+      "down": "雪上加霜",
+      "down_idx": 1,
+      "across_clue": "后来的超过先前的",
+      "down_clue": "比喻接连遭受灾难，苦上加苦"
+    }
+  ],
+  "下": [
+    {
+      "across": "居高临下",
+      "across_idx": 3,
+      "down": "下笔成章",
+      "down_idx": 0,
+      "across_clue": "占据高处，俯视下面，形势有利",
+      "down_clue": "一动笔就写成文章，形容文思敏捷"
+    },
+    {
+      "across": "不相上下",
+      "across_idx": 3,
+      "down": "急转直下",
+      "down_idx": 3,
+      "across_clue": "分不出高低，形容水平相当",
+      "down_clue": "形容形势或文笔突然转变并迅速发展"
+    }
+  ],
+  "正": [
+    {
+      "across": "光明正大",
+      "across_idx": 2,
+      "down": "正本清源",
+      "down_idx": 0,
+      "across_clue": "心怀坦白，言行正派",
+      "down_clue": "从根本上整顿，从源头上清理"
+    },
+    {
+      "across": "堂堂正正",
+      "across_idx": 2,
+      "down": "拨乱反正",
+      "down_idx": 3,
+      "across_clue": "形容光明磊落、正大光明",
+      "down_clue": "消除混乱局面，恢复正常秩序"
+    }
+  ],
+  "白": [
+    {
+      "across": "白驹过隙",
+      "across_idx": 0,
+      "down": "一穷二白",
+      "down_idx": 3,
+      "across_clue": "比喻时间过得极快",
+      "down_clue": "形容基础薄弱、底子空虚"
+    },
+    {
+      "across": "真相大白",
+      "across_idx": 3,
+      "down": "白手起家",
+      "down_idx": 0,
+      "across_clue": "真实情况完全弄清楚了",
+      "down_clue": "在毫无基础上靠自己创立事业"
+    }
+  ],
+  "百": [
+    {
+      "across": "百花齐放",
+      "across_idx": 0,
+      "down": "千方百计",
+      "down_idx": 2,
+      "across_clue": "比喻不同风格和流派自由发展",
+      "down_clue": "想尽或用尽种种办法"
+    },
+    {
+      "across": "百折不挠",
+      "across_idx": 0,
+      "down": "精神百倍",
+      "down_idx": 2,
+      "across_clue": "无论受到多少挫折都不屈服",
+      "down_clue": "形容精力充沛、干劲十足"
+    }
+  ],
+  "品": [
+    {
+      "across": "品头论足",
+      "across_idx": 0,
+      "down": "人品贵重",
+      "down_idx": 1,
+      "across_clue": "指无聊地对人或物挑剔评议",
+      "down_clue": "形容人的品德高尚珍贵"
+    },
+    {
+      "across": "品学兼优",
+      "across_idx": 0,
+      "down": "细品慢酌",
+      "down_idx": 1,
+      "across_clue": "思想品德与学业成绩都非常优秀",
+      "down_clue": "形容细心体味与欣赏"
+    }
+  ],
+  "曲": [
+    {
+      "across": "曲径通幽",
+      "across_idx": 0,
+      "down": "高歌一曲",
+      "down_idx": 3,
+      "across_clue": "弯曲的小路通向幽深静谧之处",
+      "down_clue": "放声高唱一首乐曲"
+    },
+    {
+      "across": "委曲求全",
+      "across_idx": 1,
+      "down": "曲高和寡",
+      "down_idx": 0,
+      "across_clue": "勉强迁就以求保全大局",
+      "down_clue": "比喻言论或作品不通俗，能理解的人很少"
+    }
+  ],
+  "用": [
+    {
+      "across": "学以致用",
+      "across_idx": 3,
+      "down": "用心良苦",
+      "down_idx": 0,
+      "across_clue": "为了实际应用而学习",
+      "down_clue": "形容费尽心思为他人着想"
+    }
+  ],
+  "干": [
+    {
+      "across": "大干快上",
+      "across_idx": 1,
+      "down": "干云蔽日",
+      "down_idx": 0,
+      "across_clue": "鼓足干劲，迅速推进",
+      "down_clue": "高耸入云，遮蔽太阳，形容极高大"
+    },
+    {
+      "across": "外强中干",
+      "across_idx": 3,
+      "down": "干戈玉帛",
+      "down_idx": 0,
+      "across_clue": "形容外表强壮而内部空虚",
+      "down_clue": "比喻战争与和平的转化"
+    }
+  ],
+  "非": [
+    {
+      "across": "非同凡响",
+      "across_idx": 0,
+      "down": "物是人非",
+      "down_idx": 3,
+      "across_clue": "形容事物不平常，十分出色",
+      "down_clue": "景物依旧，人事已变"
+    },
+    {
+      "across": "似是而非",
+      "across_idx": 3,
+      "down": "非池中物",
+      "down_idx": 0,
+      "across_clue": "好像是对的，实际上不对",
+      "down_clue": "比喻有远大抱负的人不甘久居卑微"
+    }
+  ],
+  "川": [
+    {
+      "across": "川流不息",
+      "across_idx": 0,
+      "down": "海纳百川",
+      "down_idx": 3,
+      "across_clue": "形容行人车马像水流一样连续不断",
+      "down_clue": "比喻胸怀宽广，包容万物"
+    },
+    {
+      "across": "一马平川",
+      "across_idx": 3,
+      "down": "百川归海",
+      "down_idx": 1,
+      "across_clue": "形容地势极其平坦开阔",
+      "down_clue": "比喻大势所趋或众望所归"
+    }
+  ],
+  "土": [
+    {
+      "across": "卷土重来",
+      "across_idx": 1,
+      "down": "安土重迁",
+      "down_idx": 1,
+      "across_clue": "比喻失败后重新恢复势力再来",
+      "down_clue": "留恋故土，不愿轻易迁居"
+    }
+  ],
+  "立": [
+    {
+      "across": "立竿见影",
+      "across_idx": 0,
+      "down": "顶天立地",
+      "down_idx": 2,
+      "across_clue": "比喻行事能立刻见到成效",
+      "down_clue": "形容形象高大，气概豪迈"
+    },
+    {
+      "across": "标新立异",
+      "across_idx": 2,
+      "down": "鹤立鸡群",
+      "down_idx": 1,
+      "across_clue": "提出新奇主张，表示与众不同",
+      "down_clue": "比喻才能或仪表超群出众"
+    }
+  ],
+  "止": [
+    {
+      "across": "适可而止",
+      "across_idx": 3,
+      "down": "止步不前",
+      "down_idx": 0,
+      "across_clue": "到适当的程度就停下来，不过分",
+      "down_clue": "停下脚步不再前进"
+    },
+    {
+      "across": "高山仰止",
+      "across_idx": 3,
+      "down": "叹为观止",
+      "down_idx": 3,
+      "across_clue": "比喻对高尚品德的敬仰",
+      "down_clue": "赞美所见事物好到了极点"
+    }
+  ],
+  "圆": [
+    {
+      "across": "花好月圆",
+      "across_idx": 3,
+      "down": "圆木警枕",
+      "down_idx": 0,
+      "across_clue": "形容美好圆满的生活与团聚",
+      "down_clue": "形容刻苦自励、不敢松懈"
+    }
+  ],
+  "古": [
+    {
+      "across": "古色古香",
+      "across_idx": 0,
+      "down": "千古绝唱",
+      "down_idx": 1,
+      "across_clue": "形容书画、器物、建筑富有古典雅韵",
+      "down_clue": "形容极其珍贵罕见的传世佳作"
+    }
+  ],
+  "入": [
+    {
+      "across": "深入浅出",
+      "across_idx": 1,
+      "down": "入情入理",
+      "down_idx": 0,
+      "across_clue": "内容深刻但表达浅显易懂",
+      "down_clue": "合乎情理，令人信服"
+    },
+    {
+      "across": "入木三分",
+      "across_idx": 0,
+      "down": "引人入胜",
+      "down_idx": 2,
+      "across_clue": "形容书法笔力遒劲或议论深刻",
+      "down_clue": "指风景或文艺作品非常吸引人"
+    }
+  ],
+  "合": [
+    {
+      "across": "珠联璧合",
+      "across_idx": 3,
+      "down": "合情合理",
+      "down_idx": 0,
+      "across_clue": "比喻杰出人才或美好事物结合在一起",
+      "down_clue": "符合情理，恰如其分"
+    },
+    {
+      "across": "天作之合",
+      "across_idx": 3,
+      "down": "合浦珠还",
+      "down_idx": 0,
+      "across_clue": "形容美满的缘分或恰到好处的配合",
+      "down_clue": "比喻失物复得或人才重回"
+    }
+  ],
+  "众": [
+    {
+      "across": "众志成城",
+      "across_idx": 0,
+      "down": "万众一心",
+      "down_idx": 1,
+      "across_clue": "大家团结一致就能构筑坚固城墙",
+      "down_clue": "千万人一条心，团结一致"
+    }
+  ],
+  "林": [
+    {
+      "across": "林林总总",
+      "across_idx": 0,
+      "down": "枪林弹雨",
+      "down_idx": 1,
+      "across_clue": "形容数目众多、纷繁复杂",
+      "down_clue": "形容战斗极其激烈"
+    }
+  ],
+  "天": [
+    {
+      "across": "海阔天空",
+      "across_idx": 2,
+      "down": "天衣无缝",
+      "down_idx": 0,
+      "across_clue": "形容大自然的广阔或心胸开阔",
+      "down_clue": "比喻事物周密完善，找不出破绽"
+    },
+    {
+      "across": "惊天动地",
+      "across_idx": 1,
+      "down": "天伦之乐",
+      "down_idx": 0,
+      "across_clue": "形容声势浩大或事业极其伟大",
+      "down_clue": "指家庭中亲人团聚的乐趣"
+    }
+  ],
+  "广": [
+    {
+      "across": "集思广益",
+      "across_idx": 2,
+      "down": "广开言路",
+      "down_idx": 0,
+      "across_clue": "集中大家的智慧，广泛吸收有益意见",
+      "down_clue": "尽量给下面创造发表意见的条件"
+    }
+  ],
+  "双": [
+    {
+      "across": "举世无双",
+      "across_idx": 3,
+      "down": "双管齐下",
+      "down_idx": 0,
+      "across_clue": "全世界找不到第二个，形容极其罕见",
+      "down_clue": "比喻两件事同时进行或两种方法并用"
+    }
+  ],
+  "网": [
+    {
+      "across": "网开一面",
+      "across_idx": 0,
+      "down": "天罗地网",
+      "down_idx": 3,
+      "across_clue": "比喻采取宽大态度，给人留一条出路",
+      "down_clue": "比喻严密包围，无处逃脱"
+    }
+  ],
+  "旦": [
+    {
+      "across": "通宵达旦",
+      "across_idx": 3,
+      "down": "旦夕之间",
+      "down_idx": 0,
+      "across_clue": "整整一夜直到天亮",
+      "down_clue": "形容时间非常短促"
+    },
+    {
+      "across": "枕戈待旦",
+      "across_idx": 3,
+      "down": "旦暮之间",
+      "down_idx": 0,
+      "across_clue": "形容时刻保持警惕、准备迎接挑战",
+      "down_clue": "形容时间极短、朝夕之间"
+    }
+  ],
+  "由": [
+    {
+      "across": "由浅入深",
+      "across_idx": 0,
+      "down": "身不由己",
+      "down_idx": 2,
+      "across_clue": "从浅显逐步过渡到深奥",
+      "down_clue": "身体不能由自己做主"
+    }
+  ],
+  "早": [
+    {
+      "across": "早出晚归",
+      "across_idx": 0,
+      "down": "为时过早",
+      "down_idx": 3,
+      "across_clue": "早晨出门，晚上回来，形容辛勤奔波",
+      "down_clue": "距离合适时机还太早"
+    }
+  ],
+  "亚": [
+    {
+      "across": "不亚于人",
+      "across_idx": 1,
+      "down": "亚肩叠背",
+      "down_idx": 0,
+      "across_clue": "形容水平或成就丝毫不比别人差",
+      "down_clue": "形容人多拥挤、肩背相接"
+    },
+    {
+      "across": "高下相亚",
+      "across_idx": 3,
+      "down": "亚肩叠背",
+      "down_idx": 0,
+      "across_clue": "形容高低错落、不相上下",
+      "down_clue": "形容人多拥挤、肩背相接"
+    }
+  ],
+  "凸": [
+    {
+      "across": "凹凸不平",
+      "across_idx": 1,
+      "down": "凸眼暴睛",
+      "down_idx": 0,
+      "across_clue": "形容表面高高低低、不平坦",
+      "down_clue": "形容怒目圆睁、神情威严"
+    },
+    {
+      "across": "凹凸有致",
+      "across_idx": 1,
+      "down": "凸凹不平",
+      "down_idx": 0,
+      "across_clue": "形容起伏错落、富有层次感",
+      "down_clue": "形容表面高低起伏不平坦"
+    }
+  ],
+  "凹": [
+    {
+      "across": "山凹水曲",
+      "across_idx": 1,
+      "down": "凹凸不平",
+      "down_idx": 0,
+      "across_clue": "形容山谷低洼、水流蜿蜒",
+      "down_clue": "形容表面高高低低、不平坦"
+    },
+    {
+      "across": "眼凹颧高",
+      "across_idx": 1,
+      "down": "凹凸有致",
+      "down_idx": 0,
+      "across_clue": "形容面容消瘦而轮廓深邃",
+      "down_clue": "形容起伏错落、富有层次感"
+    }
+  ],
+  "个": [
+    {
+      "across": "逐个击破",
+      "across_idx": 1,
+      "down": "个中三昧",
+      "down_idx": 0,
+      "across_clue": "指一个一个地彻底攻克",
+      "down_clue": "指其中的奥妙与真谛"
+    },
+    {
+      "across": "各个击破",
+      "across_idx": 1,
+      "down": "个中滋味",
+      "down_idx": 0,
+      "across_clue": "分别击破各路对手或难题",
+      "down_clue": "指亲身经历其中的甘苦体会"
+    }
+  ]
+}

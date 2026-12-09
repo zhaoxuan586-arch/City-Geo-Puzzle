@@ -1,0 +1,172 @@
+# 城隅几何眼（City Geo Puzzle）全项目资料总览手册
+
+> 一套融合**多模态视觉感知、微调大模型路由、传统计算机视觉几何解析、跨学科密码学与城市定向越野**的端到端实景建筑解谜系统。
+
+---
+
+## 1. 系统定位与总体架构
+
+**核心理念**：拍下任意一张城市或校园建筑照片，系统自动识别建筑的几何秩序（网格、对称、圆环/拱券、纵深透视、线框象形字），匹配契合意境的中外文学典籍，并**将真实照片中的物理几何参数直接锁入密码学机关**，生成零外链（Zero-CDN）可交互的单文件 HTML 解谜卡片，或驱动「4 站实景打卡 + 1 终极汇合关」的城市定向越野赛事。
+
+### 端到端数据流
+
+```text
+实景建筑照片
+   │
+   ├─► [1. 多模态视觉感知层] src/vision_models.py + src/mode_arbitrator.py
+   │     • Chinese-CLIP (ViT-B/16) + 自训练 LoRA 适配器：场景分类、多标签检测、文学语义检索
+   │     • Depth-Anything-V2-Small：3D 单目景深估计（用于天空屏蔽、景深分层、空间频偏）
+   │     • M-LSD (lllyasviel/Annotators) / OpenCV LSD：建筑主体直线骨架提取
+   │     • DINOv2-Small：细粒度视觉结构表征
+   │
+   ├─► [2. 几何解析与五维特征融合层]
+   │     • src/geometry_analyzers.py：网格行列/异常窗格、中轴对称度/破缺翼、圆环辐条/指针角、透视消失点/九宫
+   │     • src/glyph_matcher.py：建筑线框轮廓 ↔ 汉字象形字库匹配（Top-K 候选）
+   │     • src/multifeature_extractor.py：单图同步提取 5 维实景特征（供全维综合档案互锁）
+   │
+   ├─► [3. 文学检索与 33 种密码出题引擎] src/puzzle_engine.py + src/ciphers/
+   │     • 5 大出题体系（共 33 种注册密码）：全维综合(4) / 实景画布(3) / 经典几何(14) / 侦探烧脑(11) / 一图双关(1)
+   │     • 支持 normal / hard（双层套娃）/ mastermind 难度，内置 3 阶渐进提示与 SHA-256 零剧透校验
+   │
+   └─► [4. 交互呈现与应用层]
+         • src/puzzle_card.py & grand_synthesis_render.py：零外链（Zero-CDN）单文件交互 HTML 卡片
+         • web_app.py + src/web/index.html：FastAPI Web 双模式平台（城市定向闯关 + 单图出题工坊）
+         • src/campaign_manager.py：定向赛事会话、防作弊验真、碎片收集、积分榜与电子通关证书
+```
+
+---
+
+## 2. 数据集与知识库资产
+
+### 2.1 建筑几何视觉数据集（用于 Chinese-CLIP LoRA 微调）
+
+- **总规模**：**490 张**真实建筑摄影照片（RGB JPEG，长边 ≤ 1024px，宽/高 ≥ 320px，平均分辨率 `927 × 815 px`）。
+  - 初始通用子集：270 张（训练 216 / 验证 54）
+  - 新增东方传统建筑与日常校园/街景子集（`add_eastern_dataset.py`）：220 张（训练 176 / 验证 44），来自 Wikimedia Commons 与 Openverse 开放许可图库（CC BY-SA 4.0/2.0/3.0、CC0、Public Domain 等）。
+- **防泄漏校验**：全局 MD5 与 SHA-256 严格去重，训练集与验证集跨集合重复图为 **0 张**。
+- **数据集切分与多标签文件**：
+  - 单标签图文对：`data/train_pairs.jsonl`（392 条，80%）/ `data/val_pairs.jsonl`（98 条，20%）
+  - 多标签图文对（`src/build_multilabel_dataset.py --clip-lora run-v2-cls`）：`data/train_multilabel.jsonl`（392 条，其中双标签 6 条 / 1.5%）/ `data/val_multilabel.jsonl`（98 条，其中双标签 14 条 / 14.3%）
+
+| 几何类别 | 总图片数 | 训练集 | 验证集 | 东方传统 + 校园街景新增 | 平均分辨率 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `grid`（网格立面） | 125 | 100 | 25 | 28 + 27 = 55 | 895 × 859 |
+| `circle`（圆环/穹顶/拱券） | 125 | 100 | 25 | 28 + 27 = 55 | 925 × 829 |
+| `symmetry`（中轴对称） | 120 | 96 | 24 | 28 + 27 = 55 | 945 × 776 |
+| `perspective`（纵深透视） | 120 | 96 | 24 | 28 + 27 = 55 | 943 × 793 |
+| **合计** | **490** | **392** | **98** | **220** | **927 × 815** |
+
+### 2.2 文学典籍与汉字谜题知识库
+
+- **分场景文学知识库**（`data/kb/`，合计 **220 条**，支持 Chinese-CLIP 向量缓存 `.embeddings_cache` 与流派过滤）：
+  - `lit_grid.json`（46 条）、`lit_circle.json`（46 条）、`lit_symmetry.json`（46 条）、`lit_perspective.json`（46 条）、`lit_cross_scene.json`（36 条）
+  - 兼容总库：`data/literature_kb.json`（36 条）
+- **建筑象形字谜库**：`data/glyph_riddles.json`（67 个核心建筑象形汉字的偏旁组字与加减笔画谜面）
+- **建筑象形十字成语库**：`data/glyph_idioms.json`（50 组可精确交叉的四字成语对）
+- **定向越野路线配置**：`data/campaigns/sjtu_geometry_hunt.json`（《寻迹交大 · 几何诗境》4 站 + 1 终极汇合关）
+
+---
+
+## 3. 视觉模型栈与 LoRA 微调训练
+
+### 3.1 四大预训练视觉基座（`src/vision_models.py`）
+
+| 模型组件 | HuggingFace 模型 ID | 核心职责 | 工程特性 |
+| :--- | :--- | :--- | :--- |
+| **Chinese-CLIP** | `OFA-Sys/chinese-clip-vit-base-patch16` | 建筑几何四分类路由、多标签检测、图文文学检索 | 支持挂载自训练 PEFT LoRA 适配器；文本上下文上限 52 tokens |
+| **Depth Anything V2** | `depth-anything/Depth-Anything-V2-Small-hf` | 单目相对深度估计 | 用于对称检测时屏蔽顶部天空/云层、景深分层密码、空间频偏计算 |
+| **M-LSD** | `lllyasviel/Annotators` | 建筑结构直线骨架检测 | 支撑象形字轮廓匹配、描图纸局部线框提取；无权重时自动回退 OpenCV LSD |
+| **DINOv2** | `facebook/dinov2-small` | 细粒度建筑纹理与结构特征 | 辅助视觉结构分析与特征扩展 |
+
+> 所有模型均支持 `--low-memory` 按需加载与推理后显存/内存释放（`release_model`），以及 `--geometry-only` 纯 OpenCV 离线极速运行（兼容 `cuda` / Apple Silicon `mps` / `cpu`）。
+
+### 3.2 Chinese-CLIP LoRA 训练体系（`src/train_chinese_clip_lora.py` & `train.sh`）
+
+- **一键启动脚本**：`./train.sh [--check|--smoke] [--epochs N] [--batch-size N] [--device auto|mps|cuda|cpu]`，训练前自动校验图文完整性与防数据泄漏。
+- **三代核心训练实验对比**（均在 392 训练 / 98 验证全量 490 图上训练 10 轮，`seed=42`，`max_text_length=52`）：
+
+| 训练版本（`checkpoints/cn_clip_geo_lora/`） | 训练目标与核心配置 | LoRA 规格 | `val_loss` | 类别检索 `val_cat_top1` | 分类 / 多标签核心指标 |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **`run-20261209-183329-BpfQ0N`** | 纯图文对比学习（InfoNCE），`bs=4, grad_acc=2, lr=5e-5` | `r=8, alpha=16` | **0.4427** | **91.84%** | `val_i2t_top1 = 26.53%` |
+| **`run-v2-cls`** | 对比学习 + 分类联合损失（`cls_loss_weight=0.65`），`bs=16, grad_acc=2, lr=1.5e-4` | `r=16, alpha=32` | 1.8105 | 88.78% | **验证集分类准确率 `90.82%`** |
+| **`run-v3-multilabel`** | 基于 `run-v2-cls` 生成的多标签集联合训练（`multilabel=true, margin=0.24`），支撑「一图双关」 | `r=16, alpha=32` | 1.1875 | **90.82%**（峰值 93.88%） | **`val_cls_acc = 81.63%`**，`val_ml_f1 = 74.19%`，`val_i2t_top1 = 29.59%` |
+
+### 3.3 零样本 vs LoRA 评估提升（`src/eval_lora.py` → `outputs/eval_lora_report.json`）
+
+在 98 张验证集图片上对比原始 `OFA-Sys/chinese-clip-vit-base-patch16` 与 `run-v2-cls` 适配器：
+
+| 评估维度 | 零样本 Zero-Shot | 微调后 LoRA (`run-v2-cls`) | 提升幅度 |
+| :--- | :---: | :---: | :---: |
+| **总体四分类准确率 (`cls_accuracy`)** | 61.22% | **86.73%** | **+25.51%** |
+| `grid`（网格立面，25 张） | 52.00% | **96.00%** | +44.00% |
+| `circle`（圆环/穹顶，25 张） | 40.00% | **72.00%** | +32.00% |
+| `perspective`（纵深透视，24 张） | 62.50% | **87.50%** | +25.00% |
+| `symmetry`（中轴对称，24 张） | 91.67% | **91.67%** | 持平 |
+| **图文类别 Top-1 (`i2t_category_top1`)** | 73.47% | **88.78%** | **+15.31%** |
+
+---
+
+## 4. 全部 33 种出题方式全景（5 大体系）
+
+所有密码插件均继承 `CipherPlugin`（`src/ciphers/base.py`）并统一注册于 `src/ciphers/registry.py`（总计 **33 种**）。
+
+### 体系一：全维实景综合档案（Grand Synthesis · 4 种 · **当前 Web Studio 与定向闯关默认首推**）
+> 同步调用 `src/multifeature_extractor.py` 从同一张照片提取 5 维实景特征，与跨学科符号体系**三重互锁**。无滑块试错、无选择题，任一几何维度读错均无法还原真密语，附可折叠纯参考图鉴与侦探草稿纸。
+
+1. **`greek_polybius_manuscript`（亚历山大失落手稿）**：`窗格行+列`（波利比奥斯 5×5 方阵左移）+ `对称破缺翼`（左翼阴 ☽ 触发古希腊牛耕式 Β/Δ 行倒读）+ `透视九宫`（25 字母表逆退 $K$），密文为古希腊数字对（`Α–Ε`）。
+2. **`alchemy_pigpen_astrolabe`（中世纪炼金星盘暗码）**：`主倾角四元素相位`（🜂火0°/🜁风90°/🜄水180°/🜃土270° 烘焙进猪圈 SVG 路径）+ `对称阴阳`（Atbash `A↔Z` 镜像）+ `象形字笔画数`（最终退位）。
+3. **`periodic_morse_telegraph`（元素周期表与光频密电）**：`SVG 摩斯点划灯组` + `对称阴阳顺逆` + `空间频偏 Δ = 消失点九宫 + 景深层数 + 窗格行数`，减 Δ 还原真实 IUPAC 原子序数并拼合化学元素符号成词。
+4. **`oriental_bagua_architecture`（东方营造星宿罗盘）**：`象形笔画 + 窗格行数`（天干行移 `dr`）+ `主轴钟点 + 消失点八方罗盘`（地支列移 `dc`）+ `对称阴阳顺逆`，由 4 枚朱砂干支 SVG 印章在 6×6 星宿矩阵中破译四字建筑/人文成语。
+
+### 体系二：实景画布互动玩法（Photo-Native · 3 种）
+> 直接把高清建筑照片本身作为交互式解谜画布。
+
+5. **`tracing_overlay`（建筑描图纸叠印）**：提取实景局部 28%–38% M-LSD 建筑线框，随机施加平移 + 旋转 + 缩放 + 50% 概率水平镜像翻转；无距离提示，需在原图严丝合缝对齐（位置 < 3%、角度 < 6°、缩放 < 8%、镜像一致）。
+6. **`witness_trace`（《见证者》建筑轮廓寻路）**：在真实建筑窗棂/立柱 4×5 或 5×5 交点网格上叠加必经星标、**金/青双色区域分隔**与障碍断口，回溯求解器严格保证可解。
+7. **`gorogoa_slices`（《画中世界》实景切片拼字）**：从照片裁切构成隐藏汉字的 3–4 块实景笔画切片并混入 1 块同楼干扰片，随机旋转后需在叠影画框中剔除干扰、叠出本字并结合诗句合字。
+
+### 体系三：经典几何密码（Classic · 14 种，按 5 种单几何模式归类）
+
+| 模式 | 密码插件（`name`） | 核心机制 |
+| :--- | :--- | :--- |
+| **`grid`** (3) | `book_cipher`、`grid_walk`、`binary_grid` | 异常亮窗坐标查文学方阵 / 亮窗起点棋盘走步 / 窗格明暗二进制转十进制或 A1Z26 |
+| **`circle`** (3) | `caesar_wheel`、`clock_dial`、`rail_fence` | 指针角或辐条数驱动凯撒转盘 / 12 刻度表盘跳格解码 / 圆环栅栏密码 |
+| **`symmetry`** (3) | `mirror_zone`、`mirror_text`、`atbash` | 破缺象限 2×3 六宫格口令 / 镜轴两侧水平镜像反转 / Atbash 首尾镜像 |
+| **`perspective`** (2) | `vp_crosshair`、`converging_ray` | 消失点 3×3 九宫格瞄准 / 纵深梯形射线自外向内读字 |
+| **`glyph`** (3) | `radical_combine`、`idiom_crossword`、`stroke_transform` | 建筑象形字偏旁组字 / 十字成语交叉填字 / 加减笔画变字谜 |
+
+### 体系四：高阶侦探与视觉光学密码（Mastermind & Cryptic Visual · 11 种）
+> 依托纯数学矢量笔画字体 `src/ciphers/vector_glyphs.py`（杜绝 HTML 明文 `<text>` 穿帮）与光学/密码学机关：
+
+- **零选项视觉显影主力**：`mirror_xor_reveal`（60 条对称干扰线中轴消影）、`anamorphic_vp`（消失点 5.5 倍透视拉伸还原）、`polar_semaphore`（双环 13 等分极坐标星盘符文）、`cardan_grille`（建筑光栅唯一旋转角镂空）、`depth_strata`（3D 景深三层光学对焦环）、`vigenere_deduction`（建筑象形字拼音密钥维吉尼亚推理）。
+- **硬核视觉密码学**：`visual_crypto`（Naor-Shamir 2-out-of-2 雪花视觉密码）、`rgb_filter`（三原色正交光谱滤镜）、`scytale_wrap`（斯巴达多棱柱滚木密码棒）、`hidden_arch_code`（国际盲文/猪圈/旗语隐匿编码）、`mirror_logic_chain`（实景锚定真假话逻辑悖论）。
+
+### 体系五：复合双几何连环（Dual-Geo · 1 种）
+- **`dual_geo_chain`（一图双关）**：当多标签分类器检测到同一张建筑同时具备两种几何结构时触发，先由第一重几何提取密钥 $K_1$，再代入第二重几何机关完成二级解密。
+
+### 难度与安全防剧透机制
+- **`normal` / `hard` / `mastermind`**：`hard` 模式通过 `src/ciphers/hard_mode.py` 为经典密码追加双层套娃加密；全系列卡片采用纯 JS SHA-256（`verify_hash`）本地验真，网页 DOM 与 API 返回体均不泄露明文答案，且严格满足 **Zero-CDN（0 外部 `http://`/`https://` 依赖）**。
+
+---
+
+## 5. 双模式产品形态与运行入口
+
+### 5.1 城市/校园定向越野模式（Campaign Mode）
+- **核心模块**：`src/campaign_manager.py` + `data/campaigns/sjtu_geometry_hunt.json`
+- **完整闭环**：组队建档 → 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图）→ 解破 4 卷全维综合档案（依次收集 `思 · 源 · 致 · 远` 4 枚校史残片）→ 解锁终极汇合关 → 计分扣时（提示扣分/加时）→ 自动写入排行榜与颁发含 4 张打卡实景照的电子通关证书。
+
+### 5.2 单图自由出题工坊（Web Studio & CLI）
+- **Web 服务**：`./run_web.sh`（启动 `web_app.py` FastAPI 服务 + `src/web/index.html` 单页交互界面，默认 `cipher=grand_synthesis`，支持自定义上传、样例图快选、换一题智能轮换与历史记录）。
+- **命令行工具**：
+  - `python puzzle.py generate <image> --cipher grand_synthesis`（生成单题 JSON + 零外链 HTML 卡片 + 2×2 几何诊断图）
+  - `python puzzle.py list-ciphers`（查看全部 33 种密码清单）
+  - `python main.py <image>`（纯几何视觉分析与诊断图生成）
+  - `./train.sh`（本地一键微调 Chinese-CLIP LoRA）
+
+---
+
+## 6. 自动化测试与质量保障
+
+`tests/` 目录下共有 **15 个测试模块**，覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 33 种密码、零外链 HTML 渲染、Web API 与定向越野 4+1 全流程：
+- 核心密码与引擎测试（`test_grand_synthesis.py`、`test_photo_native_ciphers.py`、`test_ciphers.py`、`test_mastermind.py`、`test_cryptic_visual_ciphers.py`、`test_puzzle.py`）：**50/50 全部通过**。
+- 端到端集成测试：`test_web_app.py`、`test_campaign.py`、`test_dual_geo.py`、`test_geometry.py`、`test_glyph.py`、`test_lora.py`、`test_mode_arbitrator.py`、`test_models.py`、`smoke_test.py`。

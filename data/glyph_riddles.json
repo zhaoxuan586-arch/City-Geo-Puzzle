@@ -1,0 +1,1544 @@
+{
+  "田": [
+    {
+      "riddle_type": "compose",
+      "radical": "心",
+      "answer": "思",
+      "formula_hint": "【建筑象形字】 + 【一颗心】 = ？",
+      "clue_prose": "观眼前建筑之形，得其四方窗格所化之象形字；再于其下托起一颗「心」，合为一字，便生无穷遐想与通关之钥。",
+      "shuowen_note": "《说文解字》：思，容也，从心、囱（今楷作田）声。上方方格如田，下承寸心，合而为思。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "力",
+      "answer": "男",
+      "formula_hint": "【建筑象形字】 + 【一股力】 = ？",
+      "clue_prose": "凝视立面规整的方格骨架，辨出其象形之字；再于下方施以「力」量承托，合为一字即为密钥。",
+      "shuowen_note": "《说文解字》：男，丈夫也，从田、从力，言男用力于田也。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "艹（草字头）",
+      "answer": "苗",
+      "formula_hint": "【草字头 艹】 + 【建筑象形字】 = ？",
+      "clue_prose": "先从四方窗阵中读出那枚象形之字，再于其顶端覆上一顶青翠的「草字头（艹）」，合为春日破土而出的一字。",
+      "shuowen_note": "《说文解字》：苗，草生于田者，从草、从田。"
+    }
+  ],
+  "井": [
+    {
+      "riddle_type": "compose",
+      "radical": "辶（走之底）",
+      "answer": "进",
+      "formula_hint": "【建筑象形字】 + 【走之底 辶】 = ？",
+      "clue_prose": "细看眼前横竖交错的建筑格栅，认出其象形之字；再为其配上一枚向前行进的「走之底（辶）」，合为一字，便可破门而入。",
+      "shuowen_note": "井字格栅规整有序，得「走之底」而化静为动，合为「进」字。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "讠（言字旁）",
+      "answer": "讲",
+      "formula_hint": "【言字旁 讠】 + 【建筑象形字】 = ？",
+      "clue_prose": "先从纵横格栅中读出那枚象形汉字，再于其左侧添上一枚「言字旁（讠）」，合为条理分明的言说之字。",
+      "shuowen_note": "左言右井，言辞井然有序，合而为「讲」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "耒（三横一竖加撇捺）",
+      "answer": "耕",
+      "formula_hint": "【耒（三横一竖加撇捺）】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出横竖交错的格栅象形字置于右侧，再于其左添上古农具「耒」字旁，合为春日翻土劳作之一字。",
+      "shuowen_note": "《说文解字》：耕，犁也，从耒、井声。古者井田，故从井。"
+    }
+  ],
+  "日": [
+    {
+      "riddle_type": "compose",
+      "radical": "月",
+      "answer": "明",
+      "formula_hint": "【建筑象形字】 + 【一轮弯月】 = ？",
+      "clue_prose": "观眼前建筑轮廓所化之象形字，再于其右邀来一轮「月」色并肩而立，日月同辉，合为一字即为密钥。",
+      "shuowen_note": "《说文解字》：明，照也，从月、从日。日月相合，光明自生。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "下添一横",
+      "answer": "旦",
+      "formula_hint": "【建筑象形字】 + 【底部地平线 一】 = ？",
+      "clue_prose": "从规整窗洞中认出那枚象形之字，再于其脚下添画一道平直的「一」横地平线，如旭日初升，合为一字。",
+      "shuowen_note": "《说文解字》：旦，明也，从日见一上，一，地也。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《登鹳雀楼》含字",
+      "answer": "星",
+      "formula_hint": "【建筑象形字】 + 【生】 = ？",
+      "clue_prose": "认出窗框所象之字置于上方，下方再承一个「生」字，恰如唐诗「危楼高百尺，手可摘（ ）辰」中所缺之字。",
+      "shuowen_note": "日下生辉，万物之精上为列星，合而为「星」。"
+    }
+  ],
+  "目": [
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "相",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "从多层叠立的窗阵中辨出其象形之字，再于其左侧植一株「木」，以眼观木，合为一字即为答案。",
+      "shuowen_note": "《说文解字》：相，省视也，从目、从木。倚木远眺，合而为「相」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "青",
+      "answer": "睛",
+      "formula_hint": "【建筑象形字】 + 【青】 = ？",
+      "clue_prose": "认出多层窗格所化的象形之字，再于右侧添上一抹「青」色，画龙点此一字，即可通关。",
+      "shuowen_note": "左目右青，画龙点睛之「睛」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "手",
+      "answer": "看",
+      "formula_hint": "【手】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出叠层窗阵的象形之字置于下方，再举起一只「手」遮在它的额前远眺，合为日常凝望之一字。",
+      "shuowen_note": "《说文解字》：看，睎也，从手下目。以手加目而远望，合而为「看」。"
+    }
+  ],
+  "品": [
+    {
+      "riddle_type": "compose",
+      "radical": "氵 + 木",
+      "answer": "澡",
+      "formula_hint": "【三点水 氵】 + 【建筑象形字】 + 【木】 = ？",
+      "clue_prose": "观此建筑体块如三方叠聚之象形字；于其左引「三点水（氵）」，于其下承一「木」字，合为涤尘净心之一字。",
+      "shuowen_note": "三点水润泽，品木相合为喿，合而为「澡」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "火 + 木",
+      "answer": "燥",
+      "formula_hint": "【火】 + 【建筑象形字】 + 【木】 = ？",
+      "clue_prose": "识得三方叠立之象形字，左侧添一簇「火」，下方垫一块「木」，烈火烘木，合为干爽失水之一字。",
+      "shuowen_note": "左火右喿（品下加木），火盛水干，合而为「燥」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "口 + 木",
+      "answer": "噪",
+      "formula_hint": "【口】 + 【建筑象形字】 + 【木】 = ？",
+      "clue_prose": "认出三方错落之象形字，左旁再添一「口」、下方承一「木」，百鸟齐鸣于枝头，合为喧响之一字。",
+      "shuowen_note": "《说文解字》：喿，鸟群鸣也，从品在木上；再加口旁为「噪」。"
+    }
+  ],
+  "亚": [
+    {
+      "riddle_type": "compose",
+      "radical": "心",
+      "answer": "恶",
+      "formula_hint": "【建筑象形字】 + 【心】 = ？",
+      "clue_prose": "观建筑对称阶梯轮廓，得其象形之字；再于下方安放一颗「心」，善念之反面，合为一字即为密钥。",
+      "shuowen_note": "上亚下心，善恶之辨皆系于心，合而为「恶」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "口",
+      "answer": "哑",
+      "formula_hint": "【口】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出阶梯对称之象形字置于右侧，左侧添一「口」字旁，却默然无声，合为静默不语之一字。",
+      "shuowen_note": "左口右亚，无言缄默，合而为「哑」。"
+    }
+  ],
+  "回": [
+    {
+      "riddle_type": "compose",
+      "radical": "彳（双人旁）",
+      "answer": "徊",
+      "formula_hint": "【双人旁 彳】 + 【建筑象形字】 = ？",
+      "clue_prose": "仰观同心嵌套的建筑轮廓，辨出那枚方圆相套的象形字；再于其左侧添上「双人旁（彳）」，合为流连踱步之一字。",
+      "shuowen_note": "左彳右回，来回踱步、流连忘返，合而为「徊」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《观书有感》含字",
+      "answer": "徘",
+      "formula_hint": "【彳】 + 【非】 = ？ （与建筑象形字加彳同组一词）",
+      "clue_prose": "建筑轮廓化作「回」环嵌套之形，朱熹诗云「天光云影共（ ）徊」，填入该词中位于「徊」前的那一字。",
+      "shuowen_note": "出自朱熹《观书有感》「半亩方塘一鉴开，天光云影共徘徊」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "拆去外框",
+      "answer": "口",
+      "formula_hint": "【建筑象形字】 - 【外层方框 囗】 = ？",
+      "clue_prose": "观同心嵌套之象形字，若将它最外层的围框层层剥去，只保留正中央那个小方框，便得最简象形一字。",
+      "shuowen_note": "「回」本象水流回旋之形，去其外廓，独留核心一「口」。"
+    }
+  ],
+  "网": [
+    {
+      "riddle_type": "compose",
+      "radical": "非（化作四字头 罒）",
+      "answer": "罪",
+      "formula_hint": "【建筑象形字（作偏旁 罒）】 + 【非】 = ？",
+      "clue_prose": "观建筑立面如纵横交织之象形字，古文字中化作「罒（四字头）」覆于上方，下方再承一「非」字，合为一字。",
+      "shuowen_note": "《说文解字》：罒即网也，以网捕非，合而为「罪」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "维（化作四字头 罒）",
+      "answer": "罗",
+      "formula_hint": "【建筑象形字（作偏旁 罒）】 + 【夕】 = ？",
+      "clue_prose": "将眼前纵横格网的象形字化作偏旁「罒」置于顶端，下方承一「夕」字，恰如张网捕鸟、包揽万象之一字。",
+      "shuowen_note": "《说文解字》：罗，以丝罟鸟也。今简化作上罒下夕，合而为「罗」。"
+    }
+  ],
+  "曲": [
+    {
+      "riddle_type": "compose",
+      "radical": "八",
+      "answer": "典",
+      "formula_hint": "【建筑象形字】 + 【八】 = ？",
+      "clue_prose": "从眼前格栅骨架辨出其象形之字，置于上方，再于其下承托一个「八」字底座，合为传世经籍之一字。",
+      "shuowen_note": "上方规整如曲，下承八字如案几，合而为「典」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《题破山寺后禅院》",
+      "answer": "幽",
+      "formula_hint": "【建筑象形字】 径通【 ？ 】处",
+      "clue_prose": "识得建筑格栅所化之象形字，回想常建名句「（ ）径通（ ）处，禅房花木深」，填入句中形容深邃宁静的第四字。",
+      "shuowen_note": "出自唐代常建《题破山寺后禅院》「曲径通幽处，禅房花木深」。"
+    }
+  ],
+  "用": [
+    {
+      "riddle_type": "compose",
+      "radical": "扌（提手旁）",
+      "answer": "拥",
+      "formula_hint": "【提手旁 扌】 + 【建筑象形字】 = ？",
+      "clue_prose": "观外框围合、内部横竖均分之象形字，再于其左侧伸出一枚「提手旁（扌）」，合为怀抱环绕之一字。",
+      "shuowen_note": "左扌右用，环抱拥有，合而为「拥」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "辶（走之底）",
+      "answer": "通",
+      "formula_hint": "【建筑象形字】 + 【勇之头 龴 + 走之底 辶】 = ？",
+      "clue_prose": "辨出规整多格之象形字，头顶加「龴」、脚踏「走之底（辶）」，道路畅达无阻，合为一字即为密钥。",
+      "shuowen_note": "《说文解字》：通，达也，从辵、甬声。甬由龴与用合成。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "力",
+      "answer": "勇",
+      "formula_hint": "【龴】 + 【建筑象形字】 + 【力】 = ？",
+      "clue_prose": "以规整方格象形字为腹，上戴「龴」帽，下添一股「力」量，无畏前行，合为一字。",
+      "shuowen_note": "《说文解字》：勇，气也，从力、甬声。"
+    }
+  ],
+  "申": [
+    {
+      "riddle_type": "compose",
+      "radical": "礻（示字旁）",
+      "answer": "神",
+      "formula_hint": "【示字旁 礻】 + 【建筑象形字】 = ？",
+      "clue_prose": "观方窗被中轴纵线上下贯通之象形字，再于其左侧添上「示字旁（礻）」，合为妙不可言之一字。",
+      "shuowen_note": "《说文解字》：神，天神引出万物者也，从示、申声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "亻（单人旁）",
+      "answer": "伸",
+      "formula_hint": "【单人旁 亻】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出上下贯通之象形字置于右侧，左旁添一位「单人旁（亻）」，舒展双臂，合为一字。",
+      "shuowen_note": "左亻右申，舒展延伸，合而为「伸」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "宀（宝盖头）",
+      "answer": "审",
+      "formula_hint": "【宝盖头 宀】 + 【建筑象形字】 = ？",
+      "clue_prose": "为那枚上下贯通的方窗象形字盖上一顶「宝盖头（宀）」，端坐堂中细细察看，合为一字。",
+      "shuowen_note": "上宀下申，细察详辨，合而为「审」。"
+    }
+  ],
+  "电": [
+    {
+      "riddle_type": "compose",
+      "radical": "雨（雨字头）",
+      "answer": "雷",
+      "formula_hint": "【雨字头】 + 【田（建筑象形字收尾变方）】 = ？",
+      "clue_prose": "观规整窗阵配折线尾翼所化之象形字，古时常与云雨相伴；若将其收尾化方作「田」，顶上再覆「雨」字头，合为轰鸣震天之一字。",
+      "shuowen_note": "雷电相生，雨下有田，合而为「雷」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "去竖弯钩改为竖出头",
+      "answer": "申",
+      "formula_hint": "【建筑象形字】 竖弯钩拉直向上出头 = ？",
+      "clue_prose": "识得带折线尾翼的建筑象形字，若将下方弯曲的尾巴拉直并向上穿出方框顶端，便化作另一枚上下贯通的对称汉字。",
+      "shuowen_note": "古文字中「申」本即闪电之象形，「电」与「申」同源相通。"
+    }
+  ],
+  "白": [
+    {
+      "riddle_type": "compose",
+      "radical": "水",
+      "answer": "泉",
+      "formula_hint": "【建筑象形字】 + 【水】 = ？",
+      "clue_prose": "观顶角挑出、下方规整窗框之象形字，置于上方，下方再承一泓清「水」，合为山间涌流之一字。",
+      "shuowen_note": "上白下水，清澈甘冽涌出石隙，合而为「泉」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "王",
+      "answer": "皇",
+      "formula_hint": "【建筑象形字】 + 【王】 = ？",
+      "clue_prose": "识得建筑象形字置于其上，下方再承一个「王」字，合为巍峨堂皇之一字。",
+      "shuowen_note": "《说文解字》：皇，大也，从自（今作白）、从王。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "上添一横",
+      "answer": "百",
+      "formula_hint": "【一】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出那枚洁净窗框所化之象形字，再于其头顶平添一「一」横，便化作一个整数大数之字。",
+      "shuowen_note": "《说文解字》：百，十十也，从一、白声。"
+    }
+  ],
+  "百": [
+    {
+      "riddle_type": "compose",
+      "radical": "阝（双耳旁）",
+      "answer": "陌",
+      "formula_hint": "【左耳旁 阝】 + 【建筑象形字】 = ？",
+      "clue_prose": "观顶部平檐覆于方框之上的象形字，再于其左侧添一枚「左耳旁（阝）」，合为田间纵横小路之一字。",
+      "shuowen_note": "左阝右百，阡陌交通之「陌」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "去顶上一横",
+      "answer": "白",
+      "formula_hint": "【建筑象形字】 - 【顶部一横】 = ？",
+      "clue_prose": "识得顶覆平檐的建筑象形字，若轻轻抹去它最上方的那一横檐线，便露出洁净素雅的本色一字。",
+      "shuowen_note": "「百」去顶横即为「白」，素净明了。"
+    }
+  ],
+  "门": [
+    {
+      "riddle_type": "compose",
+      "radical": "日",
+      "answer": "间",
+      "formula_hint": "【建筑象形字】 + 【一轮红日】 = ？",
+      "clue_prose": "观眼前对称立面之形，得其象形之字；再纳一轮红「日」入其中，合为一字，便是通关密钥。",
+      "shuowen_note": "《说文解字》：间，隙也，从门、从月（今简化从日）。日光穿门而入，合而为「间」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "人",
+      "answer": "闪",
+      "formula_hint": "【建筑象形字】 + 【一人】 = ？",
+      "clue_prose": "观建筑双柱对峙之形，辨出其象形之字；若令一「人」疾步穿行其内，合为一字即为密钥。",
+      "shuowen_note": "《说文解字》：闪，窥头门中也，从人在门中。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "闲",
+      "formula_hint": "【建筑象形字】 + 【一木】 = ？",
+      "clue_prose": "从对称廊柱间识得其象形之字，再植一「木」于其框内，阻隔尘嚣，合为清静之一字。",
+      "shuowen_note": "《说文解字》：闲，阑也，从门中有木。门内植木，清幽自得。"
+    }
+  ],
+  "山": [
+    {
+      "riddle_type": "compose",
+      "radical": "石",
+      "answer": "岩",
+      "formula_hint": "【建筑象形字】 + 【石】 = ？",
+      "clue_prose": "观建筑三峰并峙的对称天际线，得其象形之字；再于其下压以一块坚「石」，合为一字。",
+      "shuowen_note": "上山下石，巍峨峭壁之象，合而为「岩」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "夕",
+      "answer": "岁",
+      "formula_hint": "【建筑象形字】 + 【夕】 = ？",
+      "clue_prose": "辨出建筑三段轮廓所化之象形字，再于其下添一抹「夕」阳余晖，合为光阴流转之一字。",
+      "shuowen_note": "上山下夕，暮色笼罩山峦，流年似水，合而为「岁」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "亻（单人旁）",
+      "answer": "仙",
+      "formula_hint": "【单人旁 亻】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得三峰挺立的建筑象形字，再于左侧添上一位「单人旁（亻）」，隐居云岭之中，合为超凡脱俗之一字。",
+      "shuowen_note": "《说文解字》：人在山上，飘然出尘，合而为「仙」。"
+    }
+  ],
+  "中": [
+    {
+      "riddle_type": "compose",
+      "radical": "心",
+      "answer": "忠",
+      "formula_hint": "【建筑象形字】 + 【心】 = ？",
+      "clue_prose": "观眼前中轴贯通的对称构图，识得其象形之字；再于下方安放一颗赤「心」，不偏不倚，合为一字。",
+      "shuowen_note": "《说文解字》：忠，敬也，从心、中声。心居中正，合而为「忠」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "钅（金字旁）",
+      "answer": "钟",
+      "formula_hint": "【金字旁 钅】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出中轴贯通之象形字，再于其左侧铸以「金字旁（钅）」，合为报时鸣响之一字。",
+      "shuowen_note": "左钅右中，金声中正宏亮，合而为「钟」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "冫（两点水）",
+      "answer": "冲",
+      "formula_hint": "【两点水 冫】 + 【建筑象形字】 = ？",
+      "clue_prose": "认出中轴对称之象形字，再于左侧添上清冽的「两点水（冫）」，直贯向前，合为一字。",
+      "shuowen_note": "左冫右中，水势直涌向前，合而为「冲」。"
+    }
+  ],
+  "王": [
+    {
+      "riddle_type": "compose",
+      "radical": "白",
+      "answer": "皇",
+      "formula_hint": "【白】 + 【建筑象形字】 = ？",
+      "clue_prose": "从三层横梁与中轴主柱间辨出其象形之字，再于其顶端冠以一「白」字，合为巍峨宫阙之字。",
+      "shuowen_note": "上白下王，光明盛大之象，合而为「皇」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "添一点",
+      "answer": "玉",
+      "formula_hint": "【建筑象形字】 + 【一点 、】 = ？",
+      "clue_prose": "识得三横一竖的庄重象形字，只需在它右下方的格间轻点一「点」，便化作温润无瑕的珍宝一字。",
+      "shuowen_note": "《说文解字》：玉，石之美者，三横连贯，加点以别于王。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "人（置于顶）",
+      "answer": "全",
+      "formula_hint": "【人】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出三层横檐的建筑象形字，再于其头顶覆以「人」字坡顶，十美无缺，合为一字。",
+      "shuowen_note": "上人下王，完备周详，合而为「全」。"
+    }
+  ],
+  "工": [
+    {
+      "riddle_type": "compose",
+      "radical": "力",
+      "answer": "功",
+      "formula_hint": "【建筑象形字】 + 【力】 = ？",
+      "clue_prose": "观上下横梁与中柱构成的稳固象形字，再于其右添上一股「力」量，合为一字即为密钥。",
+      "shuowen_note": "《说文解字》：功，以劳定国也，从力、工声。工力相成，合而为「功」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "氵（三点水）",
+      "answer": "江",
+      "formula_hint": "【三点水 氵】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出稳固梁柱所化的象形之字，再于其左引来「三点水（氵）」，合为奔流大川之一字。",
+      "shuowen_note": "左水右工，大水奔涌，合而为「江」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "穴（穴宝盖）",
+      "answer": "空",
+      "formula_hint": "【穴宝盖 穴】 + 【建筑象形字】 = ？",
+      "clue_prose": "认出上下平衡的梁柱象形字置于下方，头顶覆上一座深邃的「穴宝盖（穴）」，合为澄澈苍穹之一字。",
+      "shuowen_note": "《说文解字》：空，窍也，从穴、工声。"
+    }
+  ],
+  "干": [
+    {
+      "riddle_type": "compose",
+      "radical": "氵（三点水）",
+      "answer": "汗",
+      "formula_hint": "【三点水 氵】 + 【建筑象形字】 = ？",
+      "clue_prose": "观双层挑檐与中柱构成之象形字，再于左侧添上「三点水（氵）」，辛勤劳作后晶莹滴落，合为一字。",
+      "shuowen_note": "左水右干，辛劳所出，合而为「汗」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "杆",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得双横一竖的对称象形字置于右侧，左侧添一「木」字旁，合为挺拔直立的柱竿一字。",
+      "shuowen_note": "左木右干，直木挺立，合而为「杆」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "中添两撇点",
+      "answer": "平",
+      "formula_hint": "【建筑象形字】 两翼添点撇 = ？",
+      "clue_prose": "辨出双层横梁与中轴之象形字，若在两条横梁之间的左右两翼各添一笔对称点撇，便化作安稳端正之一字。",
+      "shuowen_note": "「干」字两翼加对称点撇即为「平」，象征平衡安宁。"
+    }
+  ],
+  "十": [
+    {
+      "riddle_type": "compose",
+      "radical": "口",
+      "answer": "古",
+      "formula_hint": "【建筑象形字】 + 【口】 = ？",
+      "clue_prose": "观横竖正交的极简十字象形字，置于上方，下方再承一「口」，十代口口相传，合为历经沧桑之一字。",
+      "shuowen_note": "《说文解字》：古，故也，从十、口，识前言者也。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "日",
+      "answer": "早",
+      "formula_hint": "【日】 + 【建筑象形字】 = ？",
+      "clue_prose": "认出正交十字之象形字托底，上方升起一轮红「日」，晨光初现，合为一字。",
+      "shuowen_note": "上日下十，朝阳初照，合而为「早」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "顶添一撇",
+      "answer": "千",
+      "formula_hint": "【一撇 丿】 + 【建筑象形字】 = ？",
+      "clue_prose": "在眼前这枚横竖正交的极简象形字顶端，轻轻斜添一「撇」，数字瞬间暴涨百倍，便得通关一字。",
+      "shuowen_note": "《说文解字》：千，十百也，从十、从人（顶撇）。"
+    }
+  ],
+  "丰": [
+    {
+      "riddle_type": "compose",
+      "radical": "色",
+      "answer": "艳",
+      "formula_hint": "【建筑象形字】 + 【色】 = ？",
+      "clue_prose": "观多层挑檐与中轴贯穿所化之象形字，再于其右添上一抹「色」彩，合为绚丽芳华之一字。",
+      "shuowen_note": "左丰右色，丰盈绚丽，合而为「艳」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "阝（右耳旁）",
+      "answer": "邦",
+      "formula_hint": "【建筑象形字】 + 【右耳旁 阝】 = ？",
+      "clue_prose": "识得多横贯竖之象形字居左，右侧添一枚象征城邑的「右耳旁（阝）」，合为家国疆土之一字。",
+      "shuowen_note": "《说文解字》：邦，国也，从邑（右阝）、丰声。"
+    }
+  ],
+  "非": [
+    {
+      "riddle_type": "compose",
+      "radical": "心",
+      "answer": "悲",
+      "formula_hint": "【建筑象形字】 + 【心】 = ？",
+      "clue_prose": "观左右双排对称伸展的肋梁，辨出其象形之字；再于下方托起一颗「心」，合为一字。",
+      "shuowen_note": "《说文解字》：悲，痛也，从心、非声。上非下心，合而为「悲」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "羽",
+      "answer": "翡",
+      "formula_hint": "【建筑象形字】 + 【羽】 = ？",
+      "clue_prose": "辨出双排对称的建筑象形字置于上方，下方缀以轻盈的「羽」字，合为碧玉珍禽之一字。",
+      "shuowen_note": "《说文解字》：翡，赤羽雀也，从羽、非声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "扌（提手旁）",
+      "answer": "排",
+      "formula_hint": "【提手旁 扌】 + 【建筑象形字】 = ？",
+      "clue_prose": "认出双翼并列的象形字居右，左侧添一枚「提手旁（扌）」，将众物齐整列队，合为一字。",
+      "shuowen_note": "左扌右非，整齐列次，合而为「排」。"
+    }
+  ],
+  "川": [
+    {
+      "riddle_type": "compose",
+      "radical": "页",
+      "answer": "顺",
+      "formula_hint": "【建筑象形字】 + 【页】 = ？",
+      "clue_prose": "观三道挺拔立柱并列之象形字居左，右侧添一「页」字，水流畅达无阻，合为遂心如意之一字。",
+      "shuowen_note": "《说文解字》：顺，理也，从页、从川。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "讠（言字旁）",
+      "answer": "训",
+      "formula_hint": "【言字旁 讠】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得三柱并立之象形字居右，左侧配以「言字旁（讠）」，循循善诱如流水润物，合为一字。",
+      "shuowen_note": "《说文解字》：训，说教也，从言、川声。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "添三点",
+      "answer": "州",
+      "formula_hint": "【建筑象形字】 + 【三点沙洲】 = ？",
+      "clue_prose": "在眼前三道竖流并列之象形字间，点缀三颗如水中沙洲般的「点」，便化作九州大地之一字。",
+      "shuowen_note": "《说文解字》：水中可居曰州，周绕其旁，从重川。"
+    }
+  ],
+  "吕": [
+    {
+      "riddle_type": "compose",
+      "radical": "宀（宝盖头）",
+      "answer": "宫",
+      "formula_hint": "【宝盖头 宀】 + 【建筑象形字】 = ？",
+      "clue_prose": "观上下双框沿中轴叠立之象形字，再为其覆上一顶华美的「宝盖头（宀）」，合为殿堂楼宇之一字。",
+      "shuowen_note": "《说文解字》：宫，室也，从宀、吕。屋宇之下双室相连，合而为「宫」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "亻（单人旁）",
+      "answer": "侣",
+      "formula_hint": "【单人旁 亻】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出上下双框相随的象形字，再于左侧添一位「单人旁（亻）」，结伴同行，合为一字。",
+      "shuowen_note": "《说文解字》：侣，徒伴也，从人、吕声。"
+    }
+  ],
+  "串": [
+    {
+      "riddle_type": "compose",
+      "radical": "心",
+      "answer": "患",
+      "formula_hint": "【建筑象形字】 + 【心】 = ？",
+      "clue_prose": "观多层方框被中轴纵线贯穿之象形字，再于其下悬一颗「心」，合为忧虑牵挂之一字。",
+      "shuowen_note": "《说文解字》：患，忧也，从心、串声。心事重重相串，合而为「患」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "去其一框",
+      "answer": "中",
+      "formula_hint": "【建筑象形字】 - 【一个方框】 = ？",
+      "clue_prose": "识得双框贯穿中轴的建筑象形字，若减省去其中一个方框，仅留一框一轴，便化作端正居中的那一字。",
+      "shuowen_note": "双口相贯为「串」，减其一框即为「中」。"
+    }
+  ],
+  "凸": [
+    {
+      "riddle_type": "stroke",
+      "radical": "镜像反义变换",
+      "answer": "凹",
+      "formula_hint": "【建筑象形字】 的几何反义字 = ？",
+      "clue_prose": "观建筑中轴高耸、两翼平展所化之象形字；若将其高低起伏上下翻转，化作两翼高起、中央内陷的反义一字，便是密钥。",
+      "shuowen_note": "凸出与凹陷互为几何镜像，凹凸相生。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "成语配对",
+      "answer": "显",
+      "formula_hint": "【建筑象形字】 + 【 ？ 】 = 清晰突出之词",
+      "clue_prose": "辨出中轴高耸的象形之字，它常与「明显」的「（ ）」组成一个表示鲜明突出的双字词，填入后者即可通关。",
+      "shuowen_note": "「凸显」意为清楚地显露出来，形象呼应高耸中轴轮廓。"
+    }
+  ],
+  "凹": [
+    {
+      "riddle_type": "stroke",
+      "radical": "镜像反义变换",
+      "answer": "凸",
+      "formula_hint": "【建筑象形字】 的几何反义字 = ？",
+      "clue_prose": "观建筑两翼高起、中央内凹所化之象形字；若将其轮廓反转为中央突起、两翼平展的对称反义字，即为通关密钥。",
+      "shuowen_note": "凹陷与凸出互为空间阴阳，翻转即得「凸」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "地形词汇配对",
+      "answer": "陷",
+      "formula_hint": "【建筑象形字】 + 【 ？ 】 = 向下低洼之词",
+      "clue_prose": "识得两翼高起、中央低洼的建筑象形字，与「沦陷」的后一字连读，即形容地面或立面向内低陷，填入那一字。",
+      "shuowen_note": "「凹陷」精准刻画建筑中庭内收的空间形态。"
+    }
+  ],
+  "土": [
+    {
+      "riddle_type": "compose",
+      "radical": "也",
+      "answer": "地",
+      "formula_hint": "【建筑象形字】 + 【也】 = ？",
+      "clue_prose": "观稳固基座托起立柱之象形字居左，右侧添一「也」字，万物所载，合为脚下厚重之一字。",
+      "shuowen_note": "《说文解字》：地，元气初分，轻清阳为天，重浊阴为地，从土、也声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "双影叠立",
+      "answer": "圭",
+      "formula_hint": "【建筑象形字】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出稳固基座所化之象形字，将两枚同样的字上下叠立，便化作古代瑞玉与测日影之器一字。",
+      "shuowen_note": "《说文解字》：圭，瑞玉也，从重土。古以圭表测日影。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "里（田覆其上）",
+      "answer": "里",
+      "formula_hint": "【田】 + 【建筑象形字】 = ？",
+      "clue_prose": "以稳固基座象形字为底，上方覆以一块方正的「田」，有田有土而成村落，合为一字。",
+      "shuowen_note": "《说文解字》：里，居也，从田、从土。"
+    }
+  ],
+  "圭": [
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "桂",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "观双层阶梯叠立之象形字居右，左侧植一株「木」，秋风起时满城飘香，合为芳木之一字。",
+      "shuowen_note": "左木右圭，金秋丹桂飘香，合而为「桂」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "亻（单人旁）",
+      "answer": "佳",
+      "formula_hint": "【单人旁 亻】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得双土叠立之象形字居右，左侧添一位「单人旁（亻）」，合为美好雅致之一字。",
+      "shuowen_note": "《说文解字》：佳，善也，从人、圭声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "扌（提手旁）",
+      "answer": "挂",
+      "formula_hint": "【提手旁 扌】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出双层对称之象形字，左侧添一枚「提手旁（扌）」，将灯笼或画轴高悬壁上，合为一字。",
+      "shuowen_note": "左扌右圭，悬系于壁，合而为「挂」。"
+    }
+  ],
+  "立": [
+    {
+      "riddle_type": "compose",
+      "radical": "日",
+      "answer": "音",
+      "formula_hint": "【建筑象形字】 + 【日】 = ？",
+      "clue_prose": "观顶盖平展、双柱斜撑之象形字置于上方，下方承一轮暖「日」，合为余韵绕梁之乐声一字。",
+      "shuowen_note": "上立下日，清音绕梁，合而为「音」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "亻（单人旁）",
+      "answer": "位",
+      "formula_hint": "【单人旁 亻】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得端庄挺立的建筑象形字居右，左侧添一位「单人旁（亻）」，人各安其所，合为坐标方位之一字。",
+      "shuowen_note": "《说文解字》：位，列中庭之左右谓之位，从人、立。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "氵（三点水）",
+      "answer": "泣",
+      "formula_hint": "【三点水 氵】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出挺立对称之象形字，再于左侧添上「三点水（氵）」，合为无声落泪之一字。",
+      "shuowen_note": "《说文解字》：泣，无声出涕曰泣，从水、立声。"
+    }
+  ],
+  "正": [
+    {
+      "riddle_type": "compose",
+      "radical": "讠（言字旁）",
+      "answer": "证",
+      "formula_hint": "【言字旁 讠】 + 【建筑象形字】 = ？",
+      "clue_prose": "观平直横梁与直角阶梯所化之端庄象形字，再于左侧添上「言字旁（讠）」，合为铁板钉钉的凭据一字。",
+      "shuowen_note": "左言右正，言之凿凿以为凭据，合而为「证」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "攵（反文旁）",
+      "answer": "政",
+      "formula_hint": "【建筑象形字】 + 【反文旁 攵】 = ？",
+      "clue_prose": "识得端方规整的建筑象形字居左，右侧配以「反文旁（攵）」，治国理城，合为一字。",
+      "shuowen_note": "《说文解字》：政，正也，从攴、从正。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "去顶上一横",
+      "answer": "止",
+      "formula_hint": "【建筑象形字】 - 【顶部一横】 = ？",
+      "clue_prose": "辨出顶梁平直的端正象形字，若拂去它最上方那一横顶梁，便化作驻足停步之一字。",
+      "shuowen_note": "《说文解字》：正，是也，从止、一以止。去顶横即为「止」。"
+    }
+  ],
+  "止": [
+    {
+      "riddle_type": "stroke",
+      "radical": "顶添一横",
+      "answer": "正",
+      "formula_hint": "【一】 + 【建筑象形字】 = ？",
+      "clue_prose": "观基线之上高低立柱错落之象形字，再于其顶端平添一道「一」横，守一而止，合为端方不偏之一字。",
+      "shuowen_note": "《说文解字》：正，从止、一以止。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "少（去一点）",
+      "answer": "步",
+      "formula_hint": "【建筑象形字】 + 【少（去一点）】 = ？",
+      "clue_prose": "识得象征足趾停驻的象形字置于上方，下方接一迈开的足步（少去一点），左右交替前行，合为一字。",
+      "shuowen_note": "《说文解字》：步，行也，从止、少相背。"
+    }
+  ],
+  "丁": [
+    {
+      "riddle_type": "compose",
+      "radical": "火",
+      "answer": "灯",
+      "formula_hint": "【火】 + 【建筑象形字】 = ？",
+      "clue_prose": "观平直挑檐配居中独柱的极简 T 形象形字，再于左侧点亮一簇「火」，照破长夜，合为一字。",
+      "shuowen_note": "左火右丁，夜色明光，合而为「灯」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "扌（提手旁）",
+      "answer": "打",
+      "formula_hint": "【提手旁 扌】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得极简 T 形结构之象形字居右，左侧添一枚「提手旁（扌）」，轻叩门扉，合为一字。",
+      "shuowen_note": "左扌右丁，叩击作响，合而为「打」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "厂（厂字头）",
+      "answer": "厅",
+      "formula_hint": "【厂字头 厂】 + 【建筑象形字】 = ？",
+      "clue_prose": "将 T 形独柱象形字收入一座宽敞的「厂字头（厂）」屋檐之下，便化作会客议事的宽阔空间一字。",
+      "shuowen_note": "厂下容丁，宽敞明堂，合而为「厅」。"
+    }
+  ],
+  "口": [
+    {
+      "riddle_type": "compose",
+      "radical": "鸟",
+      "answer": "鸣",
+      "formula_hint": "【建筑象形字】 + 【鸟】 = ？",
+      "clue_prose": "观四周闭合围合的天井框廓，识得其象形之字；再于其右飞来一只「鸟」，合为清脆啼声之一字。",
+      "shuowen_note": "《说文解字》：鸣，鸟声也，从鸟、从口。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "天",
+      "answer": "吴",
+      "formula_hint": "【建筑象形字】 + 【天】 = ？",
+      "clue_prose": "辨出闭合方框所化的象形之字置于上方，下方承托一片「天」，合为杜甫诗「门泊东（ ）万里船」中江南古国之一字。",
+      "shuowen_note": "上口下天，合而为「吴」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "内添一横",
+      "answer": "日",
+      "formula_hint": "【建筑象形字】 + 【中间一横】 = ？",
+      "clue_prose": "在眼前四周闭合的方框象形字正中央，轻轻添上一道水平横线，便化作普照大地的光明一字。",
+      "shuowen_note": "「口」中添一横即为「日」，象征太阳光实。"
+    }
+  ],
+  "旦": [
+    {
+      "riddle_type": "compose",
+      "radical": "土",
+      "answer": "坦",
+      "formula_hint": "【提土旁 土】 + 【建筑象形字】 = ？",
+      "clue_prose": "观上方闭合窗体与地平线构成之象形字，再于其左添一捧「土」，合为平阔坦荡之一字。",
+      "shuowen_note": "左土右旦，朝阳映照平地，合而为「坦」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "亻（单人旁）",
+      "answer": "但",
+      "formula_hint": "【单人旁 亻】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得日出地平之象形字居右，左侧添一位「单人旁（亻）」，恰如苏轼名句「（ ）愿人长久」首字。",
+      "shuowen_note": "左亻右旦，合而为「但」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "查",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "以日出地平之象形字承底，上方立一株「木」，晨光下细细寻检核验，合为一字。",
+      "shuowen_note": "上木下旦，检核寻觅，合而为「查」。"
+    }
+  ],
+  "圆": [
+    {
+      "riddle_type": "stroke",
+      "radical": "去外框 囗",
+      "answer": "员",
+      "formula_hint": "【建筑象形字】 - 【外围方框 囗】 = ？",
+      "clue_prose": "观大圆穹顶所化之饱满象形字，若拂去其最外层围合的「大口框（囗）」，仅留其中核心一字，便是密钥。",
+      "shuowen_note": "圆去外框，核心存「员」，化繁为简。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《使至塞上》含字",
+      "answer": "直",
+      "formula_hint": "大漠孤烟【 ？ 】，长河落日【建筑象形字】",
+      "clue_prose": "仰望浑圆穹顶识得其象形之字，正是王维名句「大漠孤烟（ ），长河落日圆」之末字；请填入上句与之对仗的末字。",
+      "shuowen_note": "出自唐代王维《使至塞上》「大漠孤烟直，长河落日圆」，直与圆成绝妙几何对仗。"
+    }
+  ],
+  "团": [
+    {
+      "riddle_type": "stroke",
+      "radical": "去外框 囗",
+      "answer": "才",
+      "formula_hint": "【建筑象形字】 - 【外围方框 囗】 = ？",
+      "clue_prose": "观闭合环框内含十字骨架之象形字，若卸下外周的「大口框（囗）」，框内所藏正是一枚俊杰之字。",
+      "shuowen_note": "「团」由外框「囗」与内「才」合成，去框得「才」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "月圆词汇",
+      "answer": "圆",
+      "formula_hint": "【建筑象形字】 + 【 ？ 】 = 花好月满之词",
+      "clue_prose": "识得闭合饱满的穹顶象形字，它与象征满月的另一枚同框汉字连读，便寄托了中秋佳节相聚的美好祝愿，填入后一字。",
+      "shuowen_note": "「团圆」二字皆从「囗」，双环相映，圆满无缺。"
+    }
+  ],
+  "围": [
+    {
+      "riddle_type": "stroke",
+      "radical": "去外框 囗",
+      "answer": "韦",
+      "formula_hint": "【建筑象形字】 - 【外围方框 囗】 = ？",
+      "clue_prose": "观外周环形围合之象形字，若拆去最外层「大口框（囗）」，内部留下的恰是「韦编三绝」的首字。",
+      "shuowen_note": "《说文解字》：围，守也，从囗、韦声。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "现代文学名著",
+      "answer": "城",
+      "formula_hint": "《【建筑象形字】【 ？ 】》",
+      "clue_prose": "识得外环围合的建筑象形字，钱锺书先生曾以此字为首写下名著《（ ）（ ）》：「外面的人想进去，里面的人想出来」，填入书名第二字。",
+      "shuowen_note": "出自钱锺书长篇小说《围城》。"
+    }
+  ],
+  "由": [
+    {
+      "riddle_type": "compose",
+      "radical": "氵（三点水）",
+      "answer": "油",
+      "formula_hint": "【三点水 氵】 + 【建筑象形字】 = ？",
+      "clue_prose": "观闭合主体上生中轴尖顶之象形字，再于其左添上「三点水（氵）」，润泽生光，合为一字。",
+      "shuowen_note": "左水右由，润泽生光，合而为「油」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "柚",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出上生尖顶的方圆象形字居右，左侧植一株「木」，秋日硕果清香，合为一字。",
+      "shuowen_note": "左木右由，果木清香，合而为「柚」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "阝（右耳旁）",
+      "answer": "邮",
+      "formula_hint": "【建筑象形字】 + 【右耳旁 阝】 = ？",
+      "clue_prose": "识得那枚上生尖顶之象形字居左，右侧添上「右耳旁（阝）」，驿站传书千里，合为一字。",
+      "shuowen_note": "左由右阝，古之驿递传书，合而为「邮」。"
+    }
+  ],
+  "甲": [
+    {
+      "riddle_type": "compose",
+      "radical": "鸟",
+      "answer": "鸭",
+      "formula_hint": "【建筑象形字】 + 【鸟】 = ？",
+      "clue_prose": "观上方闭合框架向下延出主柱的象形字，再于其右添一只水「鸟」，春江水暖最先知，合为一字。",
+      "shuowen_note": "左甲右鸟，合而为「鸭」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "扌（提手旁）",
+      "answer": "押",
+      "formula_hint": "【提手旁 扌】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得下垂中柱之象形字居右，左侧添一枚「提手旁（扌）」，诗词尾字和谐呼应，合为一字。",
+      "shuowen_note": "左扌右甲，押韵签押之「押」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "匚（三框栏）",
+      "answer": "匣",
+      "formula_hint": "【三框栏 匚】 + 【建筑象形字】 = ？",
+      "clue_prose": "将那枚下垂中柱的象形字藏入三面围合的「匚（藏物框）」中，化作精巧的藏宝小盒一字。",
+      "shuowen_note": "《说文解字》：匣，匮也，从匚、甲声。"
+    }
+  ],
+  "古": [
+    {
+      "riddle_type": "compose",
+      "radical": "月",
+      "answer": "胡",
+      "formula_hint": "【建筑象形字】 + 【月】 = ？",
+      "clue_prose": "观上方十字尖顶、下方闭合框洞之象形字居左，右侧添一轮「月」，合为「二胡」与「胡同」首字。",
+      "shuowen_note": "左古右月，合而为「胡」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "攵（反文旁）",
+      "answer": "故",
+      "formula_hint": "【建筑象形字】 + 【反文旁 攵】 = ？",
+      "clue_prose": "辨出十字承框之象形字居左，右侧添一「反文旁（攵）」，恰如杜甫名句「月是（ ）乡明」中所缺一字。",
+      "shuowen_note": "《说文解字》：故，使为之也，从攴、古声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "艹（草字头）",
+      "answer": "苦",
+      "formula_hint": "【草字头 艹】 + 【建筑象形字】 = ？",
+      "clue_prose": "为这枚沧桑象形字戴上一顶「草字头（艹）」，尝尽百草滋味，合为甘之反义一字。",
+      "shuowen_note": "《说文解字》：苦，大苦苓也，从草、古声。"
+    }
+  ],
+  "早": [
+    {
+      "riddle_type": "compose",
+      "radical": "艹（草字头）",
+      "answer": "草",
+      "formula_hint": "【草字头 艹】 + 【建筑象形字】 = ？",
+      "clue_prose": "观上方方窗配下方十字支架之象形字，再于其顶覆上「草字头（艹）」，恰如白居易诗「离离原上（ ）」末字。",
+      "shuowen_note": "上艹下早，原野青青，合而为「草」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "日（置于左）",
+      "answer": "旱",
+      "formula_hint": "【日】 + 【干（下十变干）】 = ？",
+      "clue_prose": "辨出日悬十字之上的象形字，若将下方的「十」再多添一横化作「干」，烈日炙烤大地久不降雨，合为一字。",
+      "shuowen_note": "《说文解字》：旱，不雨也，从日、干声。"
+    }
+  ],
+  "人": [
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "休",
+      "formula_hint": "【建筑象形字】 + 【木】 = ？",
+      "clue_prose": "沿斜线交汇的透视轮廓读出其象形之字，再令其倚靠于一株「木」旁小憩，合为一字便是密钥。",
+      "shuowen_note": "《说文解字》：休，息止也，从人依木。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "言",
+      "answer": "信",
+      "formula_hint": "【建筑象形字】 + 【言】 = ？",
+      "clue_prose": "从汇聚的斜向线条中辨出其象形之字，再于右侧附以一「言」，言出必行，合为一字。",
+      "shuowen_note": "《说文解字》：信，诚也，从人、从言。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "中添一横",
+      "answer": "大",
+      "formula_hint": "【建筑象形字】 + 【一横】 = ？",
+      "clue_prose": "在眼前双斜线汇聚之象形字腰间，展开双臂画上一道平直的「一」横，便化作宏阔轩昂之一字。",
+      "shuowen_note": "《说文解字》：天大、地大、人亦大，象人形张臂而立。"
+    }
+  ],
+  "入": [
+    {
+      "riddle_type": "compose",
+      "radical": "冂（同字框）",
+      "answer": "内",
+      "formula_hint": "【同字框 冂】 + 【建筑象形字】 = ？",
+      "clue_prose": "观深邃入口透视所化之象形字，再以一座「同字框（冂）」将其收入殿堂之中，合为一字。",
+      "shuowen_note": "《说文解字》：内，入也，从冂、自外而入也。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《登鹳雀楼》含字",
+      "answer": "海",
+      "formula_hint": "黄河【建筑象形字】【 ？ 】流",
+      "clue_prose": "识得深邃入口所象之字，王之涣诗云「白日依山尽，黄河（ ）（ ）流」，填入该字之后紧邻的阔大水域一字。",
+      "shuowen_note": "出自唐代王之涣《登鹳雀楼》「黄河入海流」。"
+    }
+  ],
+  "八": [
+    {
+      "riddle_type": "compose",
+      "radical": "刀",
+      "answer": "分",
+      "formula_hint": "【建筑象形字】 + 【刀】 = ？",
+      "clue_prose": "观长廊两侧对称斜线所化之象形字，再于下方置一把利「刀」，一剖为二，合为一字。",
+      "shuowen_note": "《说文解字》：分，别也，从八、从刀，刀以分别物也。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "厶",
+      "answer": "公",
+      "formula_hint": "【建筑象形字】 + 【厶】 = ？",
+      "clue_prose": "辨出左右斜展的透视象形字置于上方，下方再承一枚「厶」，背私向公，合为一字。",
+      "shuowen_note": "《说文解字》：公，平分也，从八、从厶。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "口",
+      "answer": "只",
+      "formula_hint": "【口】 + 【建筑象形字】 = ？",
+      "clue_prose": "以左右斜展的建筑象形字作底座，上方承一「口」，恰如苏轼诗「（ ）缘身在此山中」首字。",
+      "shuowen_note": "上口下八，合而为「只」。"
+    }
+  ],
+  "米": [
+    {
+      "riddle_type": "compose",
+      "radical": "青",
+      "answer": "精",
+      "formula_hint": "【建筑象形字】 + 【青】 = ？",
+      "clue_prose": "观建筑多向放射汇聚的中心骨架，得其象形之字；再于右侧缀上一抹「青」色，去粗取之，合为一字。",
+      "shuowen_note": "《说文解字》：精，择也，从米、青声。放射汇聚如米，添青而为「精」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "辶（走之底）",
+      "answer": "迷",
+      "formula_hint": "【建筑象形字】 + 【走之底 辶】 = ？",
+      "clue_prose": "辨出四面放射汇聚之象形字，再配上一枚「走之底（辶）」，仿佛步入错综复杂的宫殿，合为一字。",
+      "shuowen_note": "《说文解字》：迷，惑也，从辵、米声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "大",
+      "answer": "类",
+      "formula_hint": "【建筑象形字】 + 【大】 = ？",
+      "clue_prose": "识得中心放射之象形字置于上方，下方承一个「大」字，分门别属，合为一字。",
+      "shuowen_note": "上米下大，分门别类之「类」。"
+    }
+  ],
+  "交": [
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "校",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "观交叉桁架汇聚的建筑骨架，识得其象形之字；再于左侧植一「木」，合为弦歌育人之地一字。",
+      "shuowen_note": "左木右交，古代以木栏校阅讲学，合而为「校」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "车",
+      "answer": "较",
+      "formula_hint": "【车】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出交叉汇聚之象形字居右，左侧添一辆「车」，彼此衡量高下，合为一字。",
+      "shuowen_note": "左车右交，权衡对比，合而为「较」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "阝（右耳旁）",
+      "answer": "郊",
+      "formula_hint": "【建筑象形字】 + 【右耳旁 阝】 = ？",
+      "clue_prose": "识得交叉桁架之象形字居左，右侧配以「右耳旁（阝）」，走出城郭之外，合为旷野之地一字。",
+      "shuowen_note": "《说文解字》：距国百里为郊，从邑、交声。"
+    }
+  ],
+  "合": [
+    {
+      "riddle_type": "compose",
+      "radical": "手",
+      "answer": "拿",
+      "formula_hint": "【建筑象形字】 + 【手】 = ？",
+      "clue_prose": "观人字坡顶与下方门洞围合之象形字，再于下方伸出一只「手」将其稳稳托住，合为一字。",
+      "shuowen_note": "上合下手，合掌抓取，合而为「拿」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "竹（竹字头）",
+      "answer": "答",
+      "formula_hint": "【竹字头 ⺮】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出人字坡顶覆于方口之上的象形字，再为其戴上一顶「竹字头（⺮）」，解开谜面给出回应，合为一字。",
+      "shuowen_note": "上竹下合，回应解谜，合而为「答」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "皿",
+      "answer": "盒",
+      "formula_hint": "【建筑象形字】 + 【皿】 = ？",
+      "clue_prose": "识得严密围合之象形字作盖，下方承一只器皿「皿」，上下契合，合为盛放珍宝之器一字。",
+      "shuowen_note": "上合下皿，盖器相合，合而为「盒」。"
+    }
+  ],
+  "大": [
+    {
+      "riddle_type": "compose",
+      "radical": "可",
+      "answer": "奇",
+      "formula_hint": "【建筑象形字】 + 【可】 = ？",
+      "clue_prose": "观横梁与双斜线展开的宏阔象形字，置于上方，下方再承一个「可」字，合为出人意表之一字。",
+      "shuowen_note": "《说文解字》：奇，异也，从大、从可。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "下添一点",
+      "answer": "太",
+      "formula_hint": "【建筑象形字】 + 【下方一点 、】 = ？",
+      "clue_prose": "辨出双斜线展开的宏阔象形字，只需在它两腿之间轻点一「点」，便化作至极之词「太阳」的首字。",
+      "shuowen_note": "「大」下加点即为「太」，意为至大至极。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "顶添一横",
+      "answer": "天",
+      "formula_hint": "【一】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得宏阔展开的象形之字，再于其头顶加画苍穹之「一」，合为至高无上之一字。",
+      "shuowen_note": "《说文解字》：天，颠也，至高无上，从一、大。"
+    }
+  ],
+  "个": [
+    {
+      "riddle_type": "compose",
+      "radical": "双影并立",
+      "answer": "竹",
+      "formula_hint": "【建筑象形字】 + 【建筑象形字】 = ？",
+      "clue_prose": "观顶如斜檐、中立一柱之象形字；若将此字一分为二、双影并肩而立，合为虚心有节的清雅植物一字。",
+      "shuowen_note": "两个「个」字并肩而立，形似翠「竹」双叶垂枝。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "下添双竖",
+      "answer": "介",
+      "formula_hint": "【建筑象形字】 中柱化作一撇一竖 = ？",
+      "clue_prose": "辨出顶如人字坡、中立独柱的象形字，若将中间独柱化作左右相分的一撇一竖，便化作居于两界之间的那一字。",
+      "shuowen_note": "《说文解字》：介，画也，从八、从人，界分彼此。"
+    }
+  ],
+  "矢": [
+    {
+      "riddle_type": "compose",
+      "radical": "口",
+      "answer": "知",
+      "formula_hint": "【建筑象形字】 + 【口】 = ？",
+      "clue_prose": "观如箭矢直指消失点的纵深象形字，再于其右侧添上一「口」，语如矢发，合为洞明真理之一字。",
+      "shuowen_note": "《说文解字》：知，词也，从口、从矢。语速如矢，明智达理。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "豆",
+      "answer": "短",
+      "formula_hint": "【建筑象形字】 + 【豆】 = ？",
+      "clue_prose": "识得如箭直指的象形字居左，右侧添一「豆」字，恰与「长」字相对，合为一字。",
+      "shuowen_note": "《说文解字》：短，有所长短，以矢为正，从矢、豆声。"
+    }
+  ],
+  "众": [
+    {
+      "riddle_type": "stroke",
+      "radical": "减省一人",
+      "answer": "从",
+      "formula_hint": "【建筑象形字】 - 【一人】 = ？",
+      "clue_prose": "观多重人字坡层叠所化之三人象形字；若于其中减省一人，化作双人相随而行，便得通关之字。",
+      "shuowen_note": "《说文解字》：三人成众，二人相听为「从」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《青玉案·元夕》含字",
+      "answer": "寻",
+      "formula_hint": "【建筑象形字】里【 ？ 】他千百度",
+      "clue_prose": "辨出三人叠聚之象形字，回想辛弃疾名句「（ ）里（ ）他千百度，蓦然回首，那人却在灯火阑珊处」，填入句中第三字。",
+      "shuowen_note": "出自宋代辛弃疾《青玉案·元夕》。"
+    }
+  ],
+  "木": [
+    {
+      "riddle_type": "stroke",
+      "radical": "根部添一横",
+      "answer": "本",
+      "formula_hint": "【建筑象形字】 + 【下部一横】 = ？",
+      "clue_prose": "观中轴立柱与斜撑展开之象形字，在其下部靠近根基处画上一道短「一」横，意指根源所在，合为一字。",
+      "shuowen_note": "《说文解字》：木下曰本，从木，一在其下。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "双木并立",
+      "answer": "林",
+      "formula_hint": "【建筑象形字】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得立柱斜撑之象形字，令两枚同样的字并肩而立，郁郁葱葱，合为一字。",
+      "shuowen_note": "《说文解字》：平土有丛木曰林，从二木。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "口（围于外）",
+      "answer": "困",
+      "formula_hint": "【大口框 囗】 + 【建筑象形字】 = ？",
+      "clue_prose": "将眼前这枚挺拔的象形字四面筑墙、收进「大口框（囗）」之内，动弹不得，合为一字。",
+      "shuowen_note": "木在口中，受限于方寸之间，合而为「困」。"
+    }
+  ],
+  "林": [
+    {
+      "riddle_type": "compose",
+      "radical": "夕",
+      "answer": "梦",
+      "formula_hint": "【建筑象形字】 + 【夕】 = ？",
+      "clue_prose": "观双列柱干纵深排布之象形字置于上方，下方缀一抹「夕」阳夜色，合为枕畔奇幻境遇之一字。",
+      "shuowen_note": "上林下夕，夜色入林成幻，合而为「梦」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "木（置于顶）",
+      "answer": "森",
+      "formula_hint": "【木】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出双木并列之象形字托底，再于其上叠立一株「木」，层峦叠翠，合为幽深繁茂之一字。",
+      "shuowen_note": "《说文解字》：森，木多貌，从林、从木。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "示",
+      "answer": "禁",
+      "formula_hint": "【建筑象形字】 + 【示】 = ？",
+      "clue_prose": "识得双木并立之象形字置于上方，下方承一「示」字，恰如古代皇城「紫（ ）城」中的关键一字。",
+      "shuowen_note": "上林下示，庄严禁地，合而为「禁」。"
+    }
+  ],
+  "森": [
+    {
+      "riddle_type": "stroke",
+      "radical": "减省一木",
+      "answer": "林",
+      "formula_hint": "【建筑象形字】 - 【一木】 = ？",
+      "clue_prose": "观三重层叠柱列所化之三木象形字，若减省去顶端一木，留双木并肩，便化作清雅绿荫一字。",
+      "shuowen_note": "三木为「森」，减其一木即为「林」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《郡斋雨中》含字",
+      "answer": "严",
+      "formula_hint": "【建筑象形字】 + 【 ？ 】 = 整齐威肃之词",
+      "clue_prose": "识得三重叠立的建筑象形字，它与「严肃」的首字连读，常形容列柱与殿堂整齐肃穆的气势，填入后一字。",
+      "shuowen_note": "「森严」既状林木茂密，亦摹建筑列柱的庄严秩序。"
+    }
+  ],
+  "禾": [
+    {
+      "riddle_type": "compose",
+      "radical": "火",
+      "answer": "秋",
+      "formula_hint": "【建筑象形字】 + 【火】 = ？",
+      "clue_prose": "观顶部斜檐配下方辐射斜撑之象形字居左，右侧添一簇红「火」，稻熟枫红，合为四季之一字。",
+      "shuowen_note": "《说文解字》：秋，禾谷熟也，从禾、从火。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "口",
+      "answer": "和",
+      "formula_hint": "【建筑象形字】 + 【口】 = ？",
+      "clue_prose": "辨出轻盈斜撑之象形字居左，右侧添一「口」，音律相谐、人人安乐，合为一字。",
+      "shuowen_note": "《说文解字》：和，相应也，从口、禾声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "刂（立刀旁）",
+      "answer": "利",
+      "formula_hint": "【建筑象形字】 + 【立刀旁 刂】 = ？",
+      "clue_prose": "识得那枚斜檐象形字居左，右侧配一把锋锐的「立刀旁（刂）」，丰收割谷，合为一字。",
+      "shuowen_note": "《说文解字》：利，铦也，从刀、和然后利，从和省（禾）。"
+    }
+  ],
+  "水": [
+    {
+      "riddle_type": "stroke",
+      "radical": "左添一点",
+      "answer": "冰",
+      "formula_hint": "【一点 、】 + 【建筑象形字】 = ？",
+      "clue_prose": "观中轴与左右斜线舒展之象形字，寒冬来临，在其左侧凝结出一枚冷冽的「点」，便化作晶莹坚固之一字。",
+      "shuowen_note": "寒凝成冰，左点右水，合而为「冰」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "顶添一点",
+      "answer": "永",
+      "formula_hint": "【顶上一点 、】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得流线舒展之象形字，若于其顶端添一滴源头之「点」，便化作书法八法之首、寓意长久不息之一字。",
+      "shuowen_note": "《说文解字》：永，水长也，象水巠理之长。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "白（置于顶）",
+      "answer": "泉",
+      "formula_hint": "【白】 + 【建筑象形字】 = ？",
+      "clue_prose": "以流线象形字托底，上方冠以澄净的「白」字，清流自石间涌出，合为一字。",
+      "shuowen_note": "上白下水，山间清泉，合而为「泉」。"
+    }
+  ],
+  "从": [
+    {
+      "riddle_type": "compose",
+      "radical": "一（垫于底）",
+      "answer": "丛",
+      "formula_hint": "【建筑象形字】 + 【底部一横 一】 = ？",
+      "clue_prose": "观双组斜线并排递进之象形字，在其脚下平铺一道大地「一」横，万物聚生其上，合为一字。",
+      "shuowen_note": "上从下一，聚集繁茂，合而为「丛」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "人（置于顶）",
+      "answer": "众",
+      "formula_hint": "【人】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得双人相随的象形字托底，再于其头顶添上一「人」，三人成群，合为一字。",
+      "shuowen_note": "《说文解字》：众，多也，从乑、目（今简体从三人）。"
+    }
+  ],
+  "又": [
+    {
+      "riddle_type": "compose",
+      "radical": "双影并立",
+      "answer": "双",
+      "formula_hint": "【建筑象形字】 + 【建筑象形字】 = ？",
+      "clue_prose": "观两条锐利斜线交叉之象形字，令两枚同样的字左右成对并立，合为成对成偶之一字。",
+      "shuowen_note": "二又并立，成双成对，合而为「双」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "寸",
+      "answer": "对",
+      "formula_hint": "【建筑象形字】 + 【寸】 = ？",
+      "clue_prose": "辨出锐利交叉之象形字居左，右侧添一「寸」字，恰如镜像相对、严丝合缝之一字。",
+      "shuowen_note": "左又右寸，两相对照，合而为「对」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "土",
+      "answer": "圣",
+      "formula_hint": "【建筑象形字】 + 【土】 = ？",
+      "clue_prose": "识得交叉斜线之象形字置于上方，下方承以厚重之「土」，合为至高智慧与殿堂之一字。",
+      "shuowen_note": "上又下土，合而为「圣」。"
+    }
+  ],
+  "双": [
+    {
+      "riddle_type": "stroke",
+      "radical": "减半留一",
+      "answer": "又",
+      "formula_hint": "【建筑象形字】 ÷ 2 = ？",
+      "clue_prose": "观左右成对交叉斜撑之象形字，若取其一半、仅留单侧交叉节点，便化作极简的一字。",
+      "shuowen_note": "「双」由二「又」并列而成，减半即得「又」。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《无题》含字",
+      "answer": "翼",
+      "formula_hint": "身无彩凤【建筑象形字】飞【 ？ 】",
+      "clue_prose": "识得成对并立之象形字，李商隐名句「身无彩凤（ ）飞（ ），心有灵犀一点通」，填入上句末尾一字。",
+      "shuowen_note": "出自唐代李商隐《无题》「身无彩凤双飞翼，心有灵犀一点通」。"
+    }
+  ],
+  "天": [
+    {
+      "riddle_type": "compose",
+      "radical": "口（置于顶）",
+      "answer": "吴",
+      "formula_hint": "【口】 + 【建筑象形字】 = ？",
+      "clue_prose": "观双横梁与八字斜线展开之象形字托底，头顶承一「口」，合为江南古韵一字。",
+      "shuowen_note": "上口下天，合而为「吴」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "虫",
+      "answer": "蚕",
+      "formula_hint": "【建筑象形字】 + 【虫】 = ？",
+      "clue_prose": "识得开阔双横八字之象形字置于上方，下方承一「虫」，吐丝结茧成锦绣，合为一字。",
+      "shuowen_note": "上天下虫，春蚕吐丝，合而为「蚕」。"
+    },
+    {
+      "riddle_type": "stroke",
+      "radical": "撇画上穿出头",
+      "answer": "夫",
+      "formula_hint": "【建筑象形字】 中轴向上出头 = ？",
+      "clue_prose": "辨出顶横平展的建筑象形字，若令中轴的撇画向上穿透顶横出头，便化作另一枚顶天立地之字。",
+      "shuowen_note": "「天」字中撇上穿顶横即为「夫」，古有「天出头为夫」之字谜。"
+    }
+  ],
+  "夫": [
+    {
+      "riddle_type": "compose",
+      "radical": "见",
+      "answer": "规",
+      "formula_hint": "【建筑象形字】 + 【见】 = ？",
+      "clue_prose": "观双横贯穿中轴、两翼斜展之象形字居左，右侧添一「见」字，画圆成方皆依此度，合为一字。",
+      "shuowen_note": "《说文解字》：规，有法度也，从夫、从见。建筑几何之「规矩」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "扌（提手旁）",
+      "answer": "扶",
+      "formula_hint": "【提手旁 扌】 + 【建筑象形字】 = ？",
+      "clue_prose": "识得双横斜展之象形字居右，左侧伸出一枚「提手旁（扌）」，携手相助，合为一字。",
+      "shuowen_note": "《说文解字》：扶，佐也，从手、夫声。"
+    }
+  ],
+  "广": [
+    {
+      "riddle_type": "compose",
+      "radical": "木",
+      "answer": "床",
+      "formula_hint": "【建筑象形字】 + 【木】 = ？",
+      "clue_prose": "观半开放斜檐长廊之象形字作顶，檐下安放一「木」，恰如李白名句「（ ）前明月光」首字。",
+      "shuowen_note": "屋檐（广）下置木为「床」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "付",
+      "answer": "府",
+      "formula_hint": "【建筑象形字】 + 【付】 = ？",
+      "clue_prose": "辨出屋檐广厦之象形字，檐下纳一「付」字，合为古代官署与大宅之一字。",
+      "shuowen_note": "《说文解字》：府，文书藏也，从广、付声。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "坐",
+      "answer": "座",
+      "formula_hint": "【建筑象形字】 + 【坐】 = ？",
+      "clue_prose": "识得宽敞屋檐之象形字，令二人安然「坐」于檐下，合为席位与基座之一字。",
+      "shuowen_note": "广下有坐，安席落座，合而为「座」。"
+    }
+  ],
+  "厂": [
+    {
+      "riddle_type": "compose",
+      "radical": "力",
+      "answer": "历",
+      "formula_hint": "【建筑象形字】 + 【力】 = ？",
+      "clue_prose": "观平直长檐配单侧斜撑之象形字，檐下施以一股「力」，经年累月记下时光，合为一字。",
+      "shuowen_note": "厂下添力，经历与历法之「历」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "丁",
+      "answer": "厅",
+      "formula_hint": "【建筑象形字】 + 【丁】 = ？",
+      "clue_prose": "识得简洁悬挑屋檐之象形字，在檐下立起一根「丁」字柱，合为宽敞明堂之一字。",
+      "shuowen_note": "厂下容丁，开阔大厅，合而为「厅」。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "土",
+      "answer": "压",
+      "formula_hint": "【建筑象形字】 + 【土 + 一点】 = ？",
+      "clue_prose": "辨出悬挑石崖般的象形字，下方聚起一抔「土」再点一粒石「点」，沉稳镇守，合为一字。",
+      "shuowen_note": "厂下有土与点，沉重镇压，合而为「压」。"
+    }
+  ],
+  "上": [
+    {
+      "riddle_type": "compose",
+      "radical": "下（反义配对）",
+      "answer": "卡",
+      "formula_hint": "【建筑象形字】 + 【反义字 下】 = ？",
+      "clue_prose": "观基线托起向上立柱之象形字，若将它与它的反义字「下」上下拼合在一处，不升不降，便化作关卡与谜题之「（ ）」。",
+      "shuowen_note": "上与下相合为「卡」，既指关卡，亦呼应手中谜题卡。"
+    },
+    {
+      "riddle_type": "poetry_shuowen",
+      "radical": "《登鹳雀楼》含字",
+      "answer": "层",
+      "formula_hint": "更【建筑象形字】一【 ？ 】楼",
+      "clue_prose": "识得昂扬向上的象形字，回想王之涣千古名句「欲穷千里目，更（ ）一（ ）楼」，填入句中第四字。",
+      "shuowen_note": "出自唐代王之涣《登鹳雀楼》「欲穷千里目，更上一层楼」。"
+    }
+  ],
+  "下": [
+    {
+      "riddle_type": "compose",
+      "radical": "上（反义配对）",
+      "answer": "卡",
+      "formula_hint": "【反义字 上】 + 【建筑象形字】 = ？",
+      "clue_prose": "观顶梁向下悬垂之象形字，若在其头顶拼合它的反义字「上」，首尾相连，便化作通关打卡之「（ ）」。",
+      "shuowen_note": "上与下相合为「卡」，上下咬合，严丝合缝。"
+    },
+    {
+      "riddle_type": "compose",
+      "radical": "口",
+      "answer": "吓",
+      "formula_hint": "【口】 + 【建筑象形字】 = ？",
+      "clue_prose": "辨出悬垂结构之象形字居右，左侧添一「口」字旁，出其不意惊呼一声，合为一字。",
+      "shuowen_note": "左口右下，惊骇之「吓」。"
+    }
+  ]
+}

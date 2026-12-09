@@ -1,0 +1,100 @@
+{
+  "campaign_id": "sjtu_geometry_hunt",
+  "title": "寻迹交大 · 几何诗境",
+  "subtitle": "校园建筑几何定向越野 · 全维综合实景解密赛",
+  "campus": "上海交通大学（支持自定义替换任意校园/城市点位）",
+  "story_intro": "百卅学府的砖石、拱廊与穹顶之间，封存着四卷跨越古希腊、中世纪炼金术、东方营造星宿与现代光频化学的「全维几何档案」。请以几何之眼穿梭校园四处地标：抵达现场拍下建筑实景，同时读出立面窗格、对称破缺、透视消失点、主轴倾角与象形笔画等多重线索，亲手推演破译四卷密档，集齐四枚校史残片，封印最终的百年口令。",
+  "scoring": {
+    "checkpoint_base_score": 200,
+    "meta_base_score": 200,
+    "hint_penalty": 25,
+    "wrong_attempt_penalty": 10,
+    "hint_time_penalty_sec": 30
+  },
+  "checkpoints": [
+    {
+      "id": "cp_01",
+      "code": "ST-01",
+      "name": "第一站 · 亚历山大手稿",
+      "location_name": "包玉刚图书馆 / 校园网格立面建筑",
+      "expected_mode": "grid",
+      "recommended_cipher": "greek_polybius_manuscript",
+      "difficulty": "normal",
+      "genre": "architecture_math",
+      "clip_threshold": 0.28,
+      "story_text": "书海立面的窗格阵列间，藏着一页失落的古希腊波利比奥斯手稿。拍下实景后，须同时观测窗格行列数、左右对称破缺翼（牛耕式倒读判定）与透视消失点九宫编号，三重互锁还原古希腊密语。",
+      "navigation_clue": "寻访一座拥有清晰横纵窗格阵列或规整方格幕墙的校园地标（如包玉刚图书馆东立面或教学楼窗阵），平视拍下至少 3×3 以上清晰可见的网格立面。",
+      "sample_image": "data/images/grid/grid_001.jpg",
+      "fragment_char": "思",
+      "fragment_label": "残片壹 · 思",
+      "next_direction_clue": "第一枚印记「思」已归位！离开方格书海，沿着中轴大道向正门或对称殿堂行进，去寻找一处左右如镜、庄严均衡的建筑立面，解锁中世纪炼金星盘石碑。"
+    },
+    {
+      "id": "cp_02",
+      "code": "ST-02",
+      "name": "第二站 · 圣殿炼金星盘",
+      "location_name": "思源门 / 庙门 / 中轴对称建筑",
+      "expected_mode": "symmetry",
+      "recommended_cipher": "alchemy_pigpen_astrolabe",
+      "difficulty": "normal",
+      "genre": "mystery",
+      "clip_threshold": 0.28,
+      "story_text": "百年校门的中轴线上刻着一排被炼金星盘扭转的圣殿猪圈符文。唯有结合建筑主干倾角的四元素相位（火/风/水/土）、左右对称破缺的阴阳镜像（Atbash）以及骨架象形字笔画数，方能逐一扶正符文、读出圣殿暗码。",
+      "navigation_clue": "站立于对称建筑的正中轴线上（如东大门/思源门/老图书馆正面），让建筑中轴居中构图，拍下一张左右高度对称的实景照片。",
+      "sample_image": "data/images/symmetry/symmetry_001.jpg",
+      "fragment_char": "源",
+      "fragment_label": "残片贰 · 源",
+      "next_direction_clue": "第二枚印记「源」已点亮！告别中轴双翼，抬头寻找校园中的圆弧、拱券、钟楼表盘或圆形穹顶，下一卷《营造法式》朱砂干支星宿罗盘正在等候。"
+    },
+    {
+      "id": "cp_03",
+      "code": "ST-03",
+      "name": "第三站 · 营造星宿罗盘",
+      "location_name": "菁菁堂穹顶 / 校园拱门 / 钟楼表盘",
+      "expected_mode": "circle",
+      "recommended_cipher": "oriental_bagua_architecture",
+      "difficulty": "normal",
+      "genre": "classical_poetry",
+      "clip_threshold": 0.28,
+      "story_text": "天圆地方，星移斗转。《营造法式》残页上钤有四枚朱砂干支印章，须合参建筑象形字笔画、窗格行数、主轴钟点、消失点八方罗盘方位与对称阴阳顺逆，在六宫星宿矩阵中推步归位，读出四字吉语。",
+      "navigation_clue": "寻找校园中带有明显圆形轮廓、圆拱门、玫瑰窗、钟盘或穹顶结构的地标，将圆形主体置于画面中央拍摄打卡。",
+      "sample_image": "data/images/circle/circle_001.jpg",
+      "fragment_char": "致",
+      "fragment_label": "残片叁 · 致",
+      "next_direction_clue": "第三枚印记「致」已收入囊中！最后一站，请步入一条笔直深邃的长廊或林荫大道，截获来自消失点尽头的光频摩斯元素密电。"
+    },
+    {
+      "id": "cp_04",
+      "code": "ST-04",
+      "name": "第四站 · 光频元素密电",
+      "location_name": "宣怀大道 / 校园纵深长廊 / 林荫透视道",
+      "expected_mode": "perspective",
+      "recommended_cipher": "periodic_morse_telegraph",
+      "difficulty": "normal",
+      "genre": "scifi_modern",
+      "clip_threshold": 0.28,
+      "story_text": "长廊尽头的信号灯塔发来一组明暗点划的国际摩斯数字密电。依实景消失点九宫编号、空间景深层数与窗格行数算出频偏 Δ，结合对称阴阳顺逆还原真实化学元素原子序数，拼合元素符号即得终极秘钥！",
+      "navigation_clue": "站在长廊、连廊、拱廊或笔直林荫大道的中央，朝向远处消失点拍摄一张具有强烈纵深透视感的照片。",
+      "sample_image": "data/images/perspective/perspective_001.jpg",
+      "fragment_char": "远",
+      "fragment_label": "残片肆 · 远",
+      "next_direction_clue": "四枚几何印记「思 · 源 · 致 · 远」已全部集齐！终极汇合谜题已激活，请融合四枚残片破译百年通关口令。"
+    }
+  ],
+  "meta_puzzle": {
+    "title": "终极汇合关 · 百年几何密印",
+    "story_text": "四站实景尽收眼底，四枚鎏金残片已在星盘上逐一点亮。公元一八九六年，盛宣怀奏请设立南洋公学，百余年来「饮水思源」的校训与「格物致远」的求索精神融为一体，铭刻在每一代学子的精神坐标中。",
+    "riddle_prompt": "请将你在四处几何地标依次集齐的四枚残片按闯关顺序汇合为一则四字校训精神箴言，输入这四个汉字（或对应大写无空格拼音），即可封印几何诗卷并颁授电子通关证书！",
+    "hints": [
+      "看看顶部「碎片收集槽」中已经点亮的四个鎏金汉字，它们并非散落无序，而是正好组成一句流传校园的四字箴言。",
+      "前两字取自「饮水____」，后两字取自「宁静____ / 格物____」。",
+      "将 4 枚碎片按 1→2→3→4 顺序直接拼合即可：思源致远（亦支持输入拼音 SIYUANZHIYUAN）。"
+    ],
+    "accepted_answers": [
+      "思源致远",
+      "SIYUANZHIYUAN"
+    ],
+    "certificate_title": "《寻迹交大 · 几何定向电子通关证书》",
+    "certificate_quote": "饮水思源，爱国荣校；以几何之眼，丈量百年学府的诗意秩序。"
+  }
+}
