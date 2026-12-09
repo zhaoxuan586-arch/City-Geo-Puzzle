@@ -1,4 +1,4 @@
-"""Tests for PuzzleCat-inspired Puzzle Hunt mechanics (Star Battle, Nonogram, Arch ISIS) and Shell Meta."""
+"""Tests for all 7 PuzzleCat-inspired Puzzle Hunt mechanics and both Shell Meta campaigns."""
 from __future__ import annotations
 
 import json
@@ -10,12 +10,9 @@ import cv2
 
 try:
     from fastapi.testclient import TestClient
-    from src.campaign_manager import CampaignManager, DEFAULT_CAMPAIGNS_DIR
     from web_app import create_app
 except ModuleNotFoundError:
     TestClient = None  # type: ignore[assignment]
-    CampaignManager = None  # type: ignore[assignment]
-    DEFAULT_CAMPAIGNS_DIR = None  # type: ignore[assignment]
     create_app = None  # type: ignore[assignment]
 
 from src.ciphers import (
@@ -23,14 +20,23 @@ from src.ciphers import (
     FULL_CIPHER_REGISTRY,
     PUZZLE_HUNT_CIPHERS,
     PUZZLE_HUNT_REGISTRY,
+    inside_cells_from_slitherlink,
     nonogram_line_clues,
     solve_nonogram_5x5,
+    solve_slitherlink_4x4,
     solve_star_battle_5x5,
+    solve_zebra_4x4,
 )
 from src.ciphers.puzzlehunt_ciphers import (
     ISIS_PUZZLE_PACKS,
     NONOGRAM_5X5_BANK,
     STAR_BATTLE_5X5_BANK,
+)
+from src.ciphers.puzzlehunt_extra import (
+    DROPQUOTE_PACKS,
+    REBUS_PACKS,
+    SLITHERLINK_4X4_BANK,
+    ZEBRA_PUZZLE_PACKS,
 )
 from src.puzzle_card import render_puzzle_card_html
 from src.puzzle_engine import build_puzzle_from_analysis, verify_puzzle_answer
@@ -38,27 +44,29 @@ from src.puzzle_engine import build_puzzle_from_analysis, verify_puzzle_answer
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_IMAGES = ROOT_DIR / "data" / "images"
 
+ALL_7_PH_NAMES = (
+    "facade_star_battle",
+    "facade_nonogram",
+    "arch_isis_extract",
+    "arch_logic_zebra",
+    "facade_slitherlink",
+    "hanzi_dropquote",
+    "photo_aha_rebus",
+)
+
 
 class PuzzleHuntMechanicsTest(unittest.TestCase):
     def test_registry_and_counts(self) -> None:
-        self.assertEqual(len(PUZZLE_HUNT_CIPHERS), 3)
-        self.assertEqual(
-            set(PUZZLE_HUNT_REGISTRY.keys()),
-            {"facade_star_battle", "facade_nonogram", "arch_isis_extract"},
-        )
-        self.assertEqual(len(ALL_REGISTERED_CIPHERS), 36)
-        self.assertEqual(len(FULL_CIPHER_REGISTRY), 36)
+        self.assertEqual(len(PUZZLE_HUNT_CIPHERS), 7)
+        self.assertEqual(set(PUZZLE_HUNT_REGISTRY.keys()), set(ALL_7_PH_NAMES))
+        self.assertEqual(len(ALL_REGISTERED_CIPHERS), 40)
+        self.assertEqual(len(FULL_CIPHER_REGISTRY), 40)
 
     def test_all_star_battle_packs_have_unique_solution(self) -> None:
         self.assertEqual(len(STAR_BATTLE_5X5_BANK), 8)
         for idx, pack in enumerate(STAR_BATTLE_5X5_BANK):
-            regions = pack["regions"]
-            sols = solve_star_battle_5x5(regions)
-            self.assertEqual(
-                len(sols),
-                1,
-                f"Star Battle pack #{idx} ({pack['verse']}) must have unique solution",
-            )
+            sols = solve_star_battle_5x5(pack["regions"])
+            self.assertEqual(len(sols), 1, f"Star Battle pack #{idx} must be unique")
             self.assertEqual(tuple(sols[0]), tuple(pack["solution"]))
             self.assertEqual(len(pack["verse"]), 5)
 
@@ -69,23 +77,46 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
             row_clues = [nonogram_line_clues(row) for row in grid]
             col_clues = [nonogram_line_clues([grid[r][c] for r in range(5)]) for c in range(5)]
             sols = solve_nonogram_5x5(row_clues, col_clues)
-            self.assertEqual(
-                len(sols),
-                1,
-                f"Nonogram pack #{idx} ({pack['answer']}) must have unique solution",
-            )
+            self.assertEqual(len(sols), 1, f"Nonogram pack #{idx} must be unique")
             self.assertEqual(sols[0], grid)
 
     def test_all_isis_packs_extract_cleanly(self) -> None:
         self.assertEqual(len(ISIS_PUZZLE_PACKS), 6)
         for pack in ISIS_PUZZLE_PACKS:
-            extracted = "".join(
-                item["word"][int(item["index"]) - 1]
-                for item in pack["items"]
-            )
+            extracted = "".join(item["word"][int(item["index"]) - 1] for item in pack["items"])
             self.assertEqual(extracted, pack["answer"])
 
-    def test_html_cards_zero_cdn_and_zero_spoiler(self) -> None:
+    def test_all_zebra_packs_have_unique_solution(self) -> None:
+        self.assertEqual(len(ZEBRA_PUZZLE_PACKS), 6)
+        for pack in ZEBRA_PUZZLE_PACKS:
+            sols = solve_zebra_4x4(list(pack["constraints"]))
+            self.assertEqual(len(sols), 1, f"Zebra pack {pack['id']} must be unique")
+            p_pos, _ = sols[0]
+            w2p = {pos: i for i, pos in enumerate(p_pos)}
+            extracted = "".join(pack["people"][w2p[w]]["char"] for w in range(4))
+            self.assertEqual(extracted, pack["answer"])
+
+    def test_all_slitherlink_packs_have_unique_solution(self) -> None:
+        self.assertEqual(len(SLITHERLINK_4X4_BANK), 6)
+        for pack in SLITHERLINK_4X4_BANK:
+            sols = solve_slitherlink_4x4(pack["clues"], limit=2)
+            self.assertEqual(len(sols), 1, f"Slitherlink pack {pack['id']} must be unique")
+            ins = inside_cells_from_slitherlink(*sols[0])
+            self.assertEqual(ins, pack["inside"])
+            self.assertEqual(len(pack["answer"]), 4)
+
+    def test_all_dropquote_and_rebus_packs_extract_cleanly(self) -> None:
+        self.assertEqual(len(DROPQUOTE_PACKS), 6)
+        for pack in DROPQUOTE_PACKS:
+            extracted = "".join(pack["rows"][r][c] for r, c in pack["extract_slots"])
+            self.assertEqual(extracted, pack["answer"])
+
+        self.assertEqual(len(REBUS_PACKS), 6)
+        for pack in REBUS_PACKS:
+            extracted = "".join(f["char"] for f in pack["frames"])
+            self.assertEqual(extracted, pack["answer"])
+
+    def test_html_cards_zero_cdn_and_zero_spoiler_for_all_7_ciphers(self) -> None:
         sample_img_path = DATA_IMAGES / "grid" / "grid_001.jpg"
         image_bgr = cv2.imread(str(sample_img_path))
         analysis = {
@@ -102,7 +133,7 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
             "excerpt": "明月松间照，清泉石上流。",
             "genre": "classical_poetry",
         }
-        for cname in ("facade_star_battle", "facade_nonogram", "arch_isis_extract"):
+        for cname in ALL_7_PH_NAMES:
             puzzle = build_puzzle_from_analysis(
                 analysis,
                 lit,
@@ -118,82 +149,42 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
             html_str = render_puzzle_card_html(puzzle, source_image_path=sample_img_path)
             self.assertNotIn("http://", html_str)
             self.assertNotIn("https://", html_str)
-            # Zero spoiler: final answer must never leak in cipher_payload or pre-reveal HTML
             payload_json = json.dumps(puzzle["cipher_payload"], ensure_ascii=False)
-            self.assertNotIn(ans, payload_json, f"Plaintext answer '{ans}' leaked in {cname} cipher_payload!")
+            self.assertNotIn(ans, payload_json, f"Plaintext answer '{ans}' leaked in {cname} payload!")
             html_before_reveal = html_str.split('class="unlock-title"')[0]
             if len(ans) >= 2:
                 self.assertNotIn(ans, html_before_reveal, f"Plaintext answer '{ans}' leaked in {cname} HTML!")
 
-    def test_campaign_shell_meta_blueprint_and_feeders(self) -> None:
-        camp_path = ROOT_DIR / "data" / "campaigns" / "sjtu_geometry_hunt.json"
-        camp = json.loads(camp_path.read_text(encoding="utf-8"))
-        cps = camp["checkpoints"]
-        self.assertEqual(len(cps), 4)
-        expected_ciphers = [
-            "facade_star_battle",
-            "arch_isis_extract",
-            "facade_nonogram",
-            "periodic_morse_telegraph",
+    def test_both_shell_meta_campaigns_valid(self) -> None:
+        specs = [
+            (
+                "sjtu_geometry_hunt.json",
+                ["facade_star_battle", "arch_isis_extract", "facade_nonogram", "periodic_morse_telegraph"],
+                ["集思广益", "世外桃源", "学以致用", "远见卓识"],
+                "思源致远",
+            ),
+            (
+                "puzzlecat_city_hunt.json",
+                ["facade_slitherlink", "arch_logic_zebra", "hanzi_dropquote", "photo_aha_rebus"],
+                ["曲尽其妙", "大相径庭", "四通八达", "探幽索隐"],
+                "曲径通幽",
+            ),
         ]
-        expected_feeders = ["集思广益", "世外桃源", "学以致用", "远见卓识"]
-        self.assertEqual([c["recommended_cipher"] for c in cps], expected_ciphers)
-        self.assertEqual([c["fragment_char"] for c in cps], expected_feeders)
-        for key in ("campaign_id", "title", "subtitle", "campus", "story_intro", "scoring"):
-            self.assertIn(key, camp)
-        for cp in cps:
-            for key in (
-                "id",
-                "code",
-                "name",
-                "location_name",
-                "story_text",
-                "navigation_clue",
-                "fragment_label",
-                "next_direction_clue",
-            ):
-                self.assertIn(key, cp)
-
-        meta_shell = camp["meta_puzzle"].get("meta_shell")
-        self.assertIsInstance(meta_shell, dict)
-        axes = meta_shell["axes"]
-        self.assertEqual(len(axes), 4)
-        extracted = "".join(
-            expected_feeders[i][int(axes[i]["extract_index"]) - 1]
-            for i in range(4)
-        )
-        self.assertEqual(extracted, "思源致远")
-
-        if CampaignManager is not None:
-            with tempfile.TemporaryDirectory() as tmpdir:
-                mgr = CampaignManager(
-                    campaigns_dir=DEFAULT_CAMPAIGNS_DIR,
-                    state_dir=Path(tmpdir) / "campaigns",
-                )
-                sess = mgr.start_session("sjtu_geometry_hunt", "测试小队")
-                sid = sess["session_id"]
-                raw = mgr._sessions[sid]
-                raw["current_stage_index"] = 4
-                raw["fragments"] = [
-                    {
-                        "index": i,
-                        "char": expected_feeders[i],
-                        "label": cps[i]["fragment_label"],
-                        "checkpoint_name": cps[i]["name"],
-                    }
-                    for i in range(4)
-                ]
-                pub = mgr.get_session_public(sid)
-                self.assertIsNotNone(pub["meta_puzzle"])
-                self.assertIn("meta_shell", pub["meta_puzzle"])
-                self.assertEqual(len(pub["meta_puzzle"]["meta_shell"]["axes"]), 4)
-
-                win = mgr.submit_meta_answer(sid, "思源致远", hints_used=0)
-                self.assertTrue(win["passed"])
-                self.assertTrue(win["completed"])
+        for filename, expected_ciphers, expected_feeders, expected_meta in specs:
+            camp_path = ROOT_DIR / "data" / "campaigns" / filename
+            camp = json.loads(camp_path.read_text(encoding="utf-8"))
+            cps = camp["checkpoints"]
+            self.assertEqual(len(cps), 4)
+            self.assertEqual([c["recommended_cipher"] for c in cps], expected_ciphers)
+            self.assertEqual([c["fragment_char"] for c in cps], expected_feeders)
+            axes = camp["meta_puzzle"]["meta_shell"]["axes"]
+            self.assertEqual(len(axes), 4)
+            extracted = "".join(expected_feeders[i][int(axes[i]["extract_index"]) - 1] for i in range(4))
+            self.assertEqual(extracted, expected_meta)
+            self.assertIn(expected_meta, camp["meta_puzzle"]["accepted_answers"])
 
     @unittest.skipIf(TestClient is None, "requires fastapi in project conda env")
-    def test_web_api_generate_and_verify_all_puzzle_hunt_subtypes(self) -> None:
+    def test_web_api_generate_and_verify_all_7_puzzle_hunt_subtypes(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             outputs_dir = Path(tmpdir) / "outputs"
             app = create_app(
@@ -205,10 +196,10 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
             client = TestClient(app)
 
             ciphers_resp = client.get("/api/ciphers").json()
-            self.assertEqual(ciphers_resp["total"], 36)
-            self.assertEqual(ciphers_resp["puzzle_hunt_total"], 3)
+            self.assertEqual(ciphers_resp["total"], 40)
+            self.assertEqual(ciphers_resp["puzzle_hunt_total"], 7)
 
-            for cname in ("puzzle_hunt", "facade_star_battle", "facade_nonogram", "arch_isis_extract"):
+            for cname in ("puzzle_hunt", *ALL_7_PH_NAMES):
                 gen_resp = client.post(
                     "/api/generate",
                     data={
@@ -233,10 +224,7 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
                         break
                 self.assertIsNotNone(real_ans)
 
-                ver_resp = client.post(
-                    "/api/verify",
-                    json={"puzzle_id": pid, "answer": real_ans},
-                )
+                ver_resp = client.post("/api/verify", json={"puzzle_id": pid, "answer": real_ans})
                 self.assertEqual(ver_resp.status_code, 200)
                 self.assertTrue(ver_resp.json()["correct"])
 

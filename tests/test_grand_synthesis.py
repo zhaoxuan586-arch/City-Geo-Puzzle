@@ -45,8 +45,8 @@ class GrandSynthesisCipherTests(unittest.TestCase):
     def test_registry_and_routing(self):
         self.assertEqual(len(GRAND_SYNTHESIS_CIPHERS), 4)
         self.assertEqual(len(GRAND_SYNTHESIS_REGISTRY), 4)
-        self.assertEqual(len(ALL_REGISTERED_CIPHERS), 36)
-        self.assertEqual(len(FULL_CIPHER_REGISTRY), 36)
+        self.assertEqual(len(ALL_REGISTERED_CIPHERS), 40)
+        self.assertEqual(len(FULL_CIPHER_REGISTRY), 40)
         self.assertEqual(len(list_ciphers(mode="grand_synthesis")), 4)
 
         picked = select_cipher({"mode": "grid"}, cipher_name="grand_synthesis", seed_key="demo-seed")

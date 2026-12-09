@@ -101,7 +101,7 @@ class CrypticVisualCiphersTests(unittest.TestCase):
         self.assertEqual(len(ALL_CIPHERS), 14)
         self.assertEqual(len(MASTERMIND_CIPHERS), 7)
         self.assertEqual(len(ALL_MASTERMIND_CIPHERS), 11)
-        self.assertEqual(len(ALL_REGISTERED_CIPHERS), 36)
+        self.assertEqual(len(ALL_REGISTERED_CIPHERS), 40)
         for name in ("visual_crypto", "rgb_filter", "scytale_wrap", "hidden_arch_code"):
             self.assertEqual(get_cipher(name).name, name)
 

@@ -1,0 +1,142 @@
+{
+  "campaign_id": "puzzlecat_city_hunt",
+  "title": "城隅解谜猫 · 纯逻辑建筑巡礼",
+  "subtitle": "PuzzleCat 风格城市定向 · 数回 × 逻辑阵 × 飞檐落字 × 视觉离合 → Shell Meta",
+  "campus": "任意城市街区 / 校园历史建筑群（支持自由替换实景打卡点）",
+  "story_intro": "一只名为「解谜猫」的建筑测绘精灵在城市的四处几何地标留下了四道零识别误差的纯逻辑实景谜案：4×4 实景数回、爱因斯坦四窗逻辑阵、建筑立柱飞檐落字诗与四框视觉离合会意。每破一关可收获一枚四字成语 Feeder 密匙，最后将四枚密匙嵌入《四象解谜猫子午蓝图》Shell Meta 壳中，沿黄金子午线垂直提取终极秘语。",
+  "scoring": {
+    "checkpoint_base_score": 200,
+    "meta_base_score": 200,
+    "hint_penalty": 25,
+    "wrong_attempt_penalty": 10,
+    "hint_time_penalty_sec": 30
+  },
+  "checkpoints": [
+    {
+      "id": "pc_01",
+      "code": "CAT-01",
+      "name": "第一站 · 网格立面数回",
+      "location_name": "规整方格窗阵 / 幕墙立面",
+      "expected_mode": "grid",
+      "recommended_cipher": "facade_slitherlink",
+      "difficulty": "normal",
+      "genre": "architecture_math",
+      "clip_threshold": 0.28,
+      "story_text": "规整的建筑窗格化作一座 100% 唯一解的 4×4 Nikoli 数回（Slitherlink）点阵。沿格内数字围出唯一一条不分叉、不交叉的闭合回路，读出被圈在回路内部的四字秘语。",
+      "navigation_clue": "寻访一座拥有清晰横纵窗格阵列或规整方格幕墙的建筑立面，平视拍摄打卡。",
+      "sample_image": "data/images/grid/grid_001.jpg",
+      "fragment_char": "曲尽其妙",
+      "fragment_label": "Feeder 密匙壹 · 曲尽其妙",
+      "next_direction_clue": "第一枚 Feeder 密匙「曲尽其妙」已入库！下一站请寻找一座中轴对称的庄严建筑，破译钟楼四窗微推理逻辑阵。"
+    },
+    {
+      "id": "pc_02",
+      "code": "CAT-02",
+      "name": "第二站 · 对称四窗逻辑阵",
+      "location_name": "中轴对称门楼 / 殿堂立面",
+      "expected_mode": "symmetry",
+      "recommended_cipher": "arch_logic_zebra",
+      "difficulty": "normal",
+      "genre": "mystery",
+      "clip_threshold": 0.28,
+      "story_text": "中轴立面的四扇拱窗各藏一位人物与一件器物。依据精炼的爱因斯坦逻辑线索，在 4×4 交互推理矩阵中唯一锁定四窗归属，按 ①→④ 窗序读出四字暗语。",
+      "navigation_clue": "站立于左右对称建筑的正中轴线上，将对称立面居中拍摄打卡。",
+      "sample_image": "data/images/symmetry/symmetry_001.jpg",
+      "fragment_char": "大相径庭",
+      "fragment_label": "Feeder 密匙贰 · 大相径庭",
+      "next_direction_clue": "第二枚 Feeder 密匙「大相径庭」已点亮！抬头寻找带有圆拱、钟盘或穹顶结构的地标，体验「建筑立柱飞檐落字诗」。"
+    },
+    {
+      "id": "pc_03",
+      "code": "CAT-03",
+      "name": "第三站 · 穹顶飞檐落字诗",
+      "location_name": "圆形穹顶 / 拱门 / 钟楼表盘",
+      "expected_mode": "circle",
+      "recommended_cipher": "hanzi_dropquote",
+      "difficulty": "normal",
+      "genre": "classical_poetry",
+      "clip_threshold": 0.28,
+      "story_text": "建筑立柱上方垂挂着被打乱顺序的汉字瓦当。将每列汉字准确落入正下方两行诗格，还原五言名联，再按鎏金编号 ①→④ 提取四字暗语。",
+      "navigation_clue": "寻找带有明显圆形轮廓、圆拱门或穹顶结构的建筑，将圆形主体置于画面中央拍摄打卡。",
+      "sample_image": "data/images/circle/circle_001.jpg",
+      "fragment_char": "四通八达",
+      "fragment_label": "Feeder 密匙叁 · 四通八达",
+      "next_direction_clue": "第三枚 Feeder 密匙「四通八达」已收入囊中！最后一站请步入深邃的长廊或林荫大道，解开四帧「实景视觉离合会意谜」。"
+    },
+    {
+      "id": "pc_04",
+      "code": "CAT-04",
+      "name": "第四站 · 长廊视觉离合谜",
+      "location_name": "纵深长廊 / 拱廊 / 林荫大道",
+      "expected_mode": "perspective",
+      "recommended_cipher": "photo_aha_rebus",
+      "difficulty": "normal",
+      "genre": "world_literature",
+      "clip_threshold": 0.28,
+      "story_text": "纵深长廊上定格了 A、B、C、D 四处取景框，每框封存一张中文视觉离合会意卡。洞察笔画与部首的空间关系，按 A→D 连读四字即获最终 Feeder 密匙。",
+      "navigation_clue": "站在长廊、连廊或笔直林荫大道中央，朝向远处消失点拍摄纵深透视照片。",
+      "sample_image": "data/images/perspective/perspective_001.jpg",
+      "fragment_char": "探幽索隐",
+      "fragment_label": "Feeder 密匙肆 · 探幽索隐",
+      "next_direction_clue": "四枚 Feeder 密匙「曲尽其妙 · 大相径庭 · 四通八达 · 探幽索隐」已全部集齐！《四象解谜猫子午蓝图》Shell Meta 终极关已激活。"
+    }
+  ],
+  "meta_puzzle": {
+    "title": "终极 Shell Meta · 四象解谜猫子午蓝图",
+    "story_text": "四站纯逻辑谜案均已完美破译，四枚四字成语 Feeder 密匙在星盘上熠熠生辉。将它们依次嵌入解谜猫留下的《四象子午蓝图》四条建筑轴线，沿中央发光的「✦ 黄金子午线」自上而下垂直读出交点四字，即可揭晓整场巡礼的终极诗意秘语。",
+    "riddle_prompt": "请将四站赢取的四枚 Feeder 密匙对齐嵌入下方蓝图的四条几何轴线，读取垂直穿过「✦ 黄金子午线」的四枚汉字（或输入大写无空格拼音），颁授电子通关证书！",
+    "meta_shell": {
+      "blueprint_title": "《四象解谜猫子午蓝图》 · SHELL META",
+      "mechanic_note": "将四枚 4 字 Feeder 密匙依次嵌入四条建筑轴线，沿中央「✦ 黄金子午线」自上而下垂直提取交点四字。",
+      "axes": [
+        {
+          "axis_id": "cat_grid",
+          "station_code": "CAT-01",
+          "icon": "⊞",
+          "label": "数回回路轴（网格）",
+          "clue": "第一站密匙 · 首字落于子午线起点",
+          "length": 4,
+          "extract_index": 1
+        },
+        {
+          "axis_id": "cat_sym",
+          "station_code": "CAT-02",
+          "icon": "❖",
+          "label": "四窗推理轴（对称）",
+          "clue": "第二站密匙 · 第三字交于子午线",
+          "length": 4,
+          "extract_index": 3
+        },
+        {
+          "axis_id": "cat_circle",
+          "station_code": "CAT-03",
+          "icon": "◎",
+          "label": "飞檐落字轴（圆环）",
+          "clue": "第三站密匙 · 第二字切过子午线",
+          "length": 4,
+          "extract_index": 2
+        },
+        {
+          "axis_id": "cat_persp",
+          "station_code": "CAT-04",
+          "icon": "△",
+          "label": "离合取景轴（透视）",
+          "clue": "第四站密匙 · 第二字锚定子午线终点",
+          "length": 4,
+          "extract_index": 2
+        }
+      ]
+    },
+    "hints": [
+      "将四站奖励的四个成语「曲尽其妙、大相径庭、四通八达、探幽索隐」依次嵌入上方蓝图的 4 条轴线。",
+      "沿中央「✦ 黄金子午线」自上而下依次取第 1、3、2、2 字。",
+      "提取结果：[曲]尽其妙 → 曲，大相[径]庭 → 径，四[通]八达 → 通，探[幽]索隐 → 幽，合为「曲径通幽」（或拼音 QUJINGTONGYOU）。"
+    ],
+    "accepted_answers": [
+      "曲径通幽",
+      "QUJINGTONGYOU"
+    ],
+    "certificate_title": "《城隅解谜猫 · 纯逻辑建筑巡礼通关证书》",
+    "certificate_quote": "曲径通幽处，几何皆诗意；以纯粹逻辑之眼，丈量城市建筑的隐秘秩序。"
+  }
+}

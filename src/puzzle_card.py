@@ -1793,8 +1793,8 @@ def render_puzzle_card_html(
             ans_placeholder = "输入你推演出的单个汉字..."
         elif is_puzzle_hunt and payload_obj.get("subtype") == "facade_star_battle":
             ans_placeholder = "输入顶层到底层连读出的五言诗句..."
-        elif is_puzzle_hunt and payload_obj.get("subtype") == "arch_isis":
-            ans_placeholder = "输入按徽记圆点提取出的四字暗语..."
+        elif is_puzzle_hunt and payload_obj.get("subtype") in ("arch_isis", "arch_logic_zebra", "facade_slitherlink", "hanzi_dropquote", "photo_aha_rebus"):
+            ans_placeholder = "输入你推演提取出的四字密语..."
         elif is_grand_synthesis and payload_obj.get("subtype") == "oriental_bagua":
             ans_placeholder = "输入你破译出的四字成语..."
         elif is_grand_synthesis:
@@ -4342,7 +4342,125 @@ def render_puzzle_card_html(
     background: rgba(214, 178, 110, 0.1); border: 1px solid rgba(214, 178, 110, 0.34);
     font-size: 13.5px; color: #f8efd8;
   }}
+  /* --- Zebra Logic Grid --- */
+  .ph-zebra-clues {{
+    margin: 0 0 14px; padding-left: 20px; font-size: 13.5px; color: #ece6d8; line-height: 1.75;
+  }}
+  .ph-zebra-grids {{ display: grid; grid-template-columns: 1fr; gap: 12px; }}
+  .ph-zebra-subcap {{ font-size: 12px; color: var(--gold); font-weight: 700; margin-bottom: 6px; }}
+  .ph-zebra-ch {{ color: var(--gold); font-weight: 700; }}
+  .ph-zebra-cell {{
+    width: 100%; min-width: 44px; height: 36px; border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(16,20,28,0.85);
+    color: #fff6dc; font-size: 16px; font-weight: 800; cursor: pointer;
+  }}
+  .ph-zebra-cell[data-z-state="1"] {{
+    background: rgba(52, 211, 153, 0.22); border-color: #34d399; color: #6ee7b7;
+  }}
+  .ph-zebra-cell[data-z-state="1"]::after {{ content: "✓"; }}
+  .ph-zebra-cell[data-z-state="2"] {{
+    background: rgba(148, 163, 184, 0.08); color: rgba(148, 163, 184, 0.72);
+  }}
+  .ph-zebra-cell[data-z-state="2"]::after {{ content: "✕"; }}
+  /* --- Slitherlink 4x4 --- */
+  .ph-sl-stage {{ display: flex; justify-content: center; margin: 12px 0; }}
+  .ph-sl-grid {{
+    display: grid;
+    grid-template-columns: 14px 58px 14px 58px 14px 58px 14px 58px 14px;
+    grid-template-rows: 14px 58px 14px 58px 14px 58px 14px 58px 14px;
+    padding: 14px; border-radius: 12px;
+    background: rgba(12, 14, 20, 0.92); border: 1px solid rgba(214, 178, 110, 0.36);
+  }}
+  .ph-sl-dot {{
+    width: 10px; height: 10px; border-radius: 50%; margin: auto;
+    background: #ffd773; box-shadow: 0 0 6px rgba(255, 215, 115, 0.5);
+  }}
+  .ph-sl-edge {{
+    position: relative; border: 0; padding: 0; background: transparent; cursor: pointer;
+  }}
+  .ph-sl-h::before {{
+    content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 4px; transform: translateY(-50%);
+    border-radius: 3px; background: rgba(255, 255, 255, 0.14); transition: background 0.12s;
+  }}
+  .ph-sl-v::before {{
+    content: ""; position: absolute; top: 2px; bottom: 2px; left: 50%; width: 4px; transform: translateX(-50%);
+    border-radius: 3px; background: rgba(255, 255, 255, 0.14); transition: background 0.12s;
+  }}
+  .ph-sl-edge[data-sl-state="1"]::before {{
+    background: #ffd773; box-shadow: 0 0 10px rgba(255, 215, 115, 0.72);
+  }}
+  .ph-sl-edge[data-sl-state="2"]::after {{
+    content: "✕"; position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: 11px; color: rgba(248, 113, 113, 0.85); font-weight: 800;
+  }}
+  .ph-sl-cell {{
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 8px; background: rgba(255, 255, 255, 0.03); transition: background 0.15s;
+  }}
+  .ph-sl-cell.sl-inside {{
+    background: rgba(214, 178, 110, 0.24); box-shadow: inset 0 0 0 1.5px rgba(255, 215, 115, 0.65);
+  }}
+  .ph-sl-num {{ font-size: 15px; font-weight: 800; color: var(--cyan); line-height: 1; }}
+  .ph-sl-cell.sl-clue-ok .ph-sl-num {{ color: #6ee7b7; }}
+  .ph-sl-cell.sl-clue-err .ph-sl-num {{ color: #fca5a5; }}
+  .ph-sl-ch {{ font-size: 16px; font-weight: 700; color: #f6efe0; margin-top: 2px; }}
+  /* --- Hanzi Dropquote --- */
+  .ph-dq-board {{
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 10px 0;
+  }}
+  .ph-dq-col {{
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px 6px; border-radius: 10px;
+    background: rgba(14, 16, 22, 0.76); border: 1px solid var(--border);
+  }}
+  .ph-dq-lanterns {{ display: flex; gap: 4px; }}
+  .ph-dq-tile {{
+    width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center;
+    background: rgba(214, 178, 110, 0.14); border: 1px solid rgba(214, 178, 110, 0.35);
+    color: #ffd773; font-size: 13px; font-weight: 700;
+  }}
+  .ph-dq-pillar-line {{ width: 2px; height: 14px; background: rgba(214, 178, 110, 0.4); }}
+  .ph-dq-slot {{
+    position: relative; width: 52px; height: 52px; border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(22, 26, 36, 0.9);
+    color: #fff6dc; font-size: 22px; font-weight: 700; cursor: pointer;
+  }}
+  .ph-dq-slot.is-extract {{
+    border: 2px solid #ffd773; background: linear-gradient(145deg, rgba(214,178,110,0.28), rgba(120,84,26,0.16));
+    box-shadow: 0 0 12px rgba(255, 215, 115, 0.28);
+  }}
+  .ph-dq-rank {{
+    position: absolute; top: 2px; left: 4px; font-size: 11px; color: #ffd773; font-weight: 800;
+  }}
+  .ph-dq-swap-btn {{ margin-top: 2px; font-size: 11px; padding: 4px 8px; }}
+  /* --- Visual Rebus --- */
+  .ph-rebus-grid {{
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0;
+  }}
+  .ph-rebus-card {{
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px; border-radius: 10px;
+    background: rgba(14, 16, 22, 0.8); border: 1px solid rgba(214, 178, 110, 0.28);
+  }}
+  .ph-rebus-head {{ font-size: 12px; font-weight: 700; color: var(--gold); }}
+  .ph-rebus-svg {{
+    width: 100%; height: 92px; border-radius: 8px; background: rgba(8, 10, 15, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }}
+  .ph-rebus-cap {{ font-size: 12px; color: var(--muted); text-align: center; min-height: 34px; }}
+  .ph-rebus-input {{
+    width: 68px; text-align: center; padding: 6px; border-radius: 8px;
+    background: rgba(8, 10, 14, 0.9); border: 1px solid var(--border-strong);
+    color: #ffd773; font-size: 18px; font-weight: 800;
+  }}
   @media (max-width: 600px) {{
+    .ph-sl-grid {{
+      grid-template-columns: 12px 46px 12px 46px 12px 46px 12px 46px 12px;
+      grid-template-rows: 12px 46px 12px 46px 12px 46px 12px 46px 12px;
+    }}
+    .ph-dq-board {{ grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }}
+    .ph-dq-slot {{ width: 42px; height: 42px; font-size: 18px; }}
+    .ph-rebus-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
     .ph-isis-slot-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
     .ph-sb-grid {{ grid-template-columns: repeat(5, 48px); grid-template-rows: repeat(5, 48px); }}
     .ph-nono-grid {{ grid-template-columns: 58px repeat(5, 42px); grid-template-rows: 52px repeat(5, 42px); }}
@@ -6723,6 +6841,228 @@ def render_puzzle_card_html(
       }});
     }}
     refreshNono();
+  }});
+
+  // --- Zebra 4x4 Logic Grid ---
+  document.querySelectorAll('[data-ph-zebra-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-zebra-widget');
+    var cells = Array.prototype.slice.call(root.querySelectorAll('.ph-zebra-cell'));
+    var readoutEl = root.querySelector('[data-zebra-readout="' + wid + '"]');
+    var clearBtn = root.querySelector('[data-zebra-clear="' + wid + '"]');
+    function refreshZebra() {{
+      var cols = ['_', '_', '_', '_'];
+      cells.forEach(function (c) {{
+        if (c.getAttribute('data-z-tbl') === 'p' && c.getAttribute('data-z-state') === '1') {{
+          var colIdx = Number(c.getAttribute('data-z-c'));
+          cols[colIdx] = c.getAttribute('data-z-ch') || '_';
+        }}
+      }});
+      if (readoutEl) readoutEl.textContent = cols.join(' ');
+    }}
+    cells.forEach(function (cell) {{
+      cell.addEventListener('click', function () {{
+        var st = (Number(cell.getAttribute('data-z-state') || '0') + 1) % 3;
+        cell.setAttribute('data-z-state', String(st));
+        refreshZebra();
+      }});
+    }});
+    if (clearBtn) {{
+      clearBtn.addEventListener('click', function () {{
+        cells.forEach(function (c) {{ c.setAttribute('data-z-state', '0'); }});
+        refreshZebra();
+      }});
+    }}
+    refreshZebra();
+  }});
+
+  // --- Slitherlink 4x4 Interactive Loop ---
+  document.querySelectorAll('[data-ph-slither-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-slither-widget');
+    var cfg = {{ clues: [] }};
+    try {{ cfg = JSON.parse(root.getAttribute('data-sl-cfg') || '{{}}'); }} catch (e) {{}}
+    var edges = Array.prototype.slice.call(root.querySelectorAll('.ph-sl-edge'));
+    var statusEl = root.querySelector('[data-sl-status="' + wid + '"]');
+    var readoutEl = root.querySelector('[data-sl-readout="' + wid + '"]');
+    var clearBtn = root.querySelector('[data-sl-clear="' + wid + '"]');
+
+    function refreshSlither() {{
+      var hs = [0, 0, 0, 0, 0], vs = [0, 0, 0, 0];
+      edges.forEach(function (e) {{
+        if (e.getAttribute('data-sl-state') !== '1') return;
+        var hAttr = e.getAttribute('data-sl-h');
+        if (hAttr) {{
+          var p = hAttr.split(',');
+          hs[Number(p[0])] |= (1 << Number(p[1]));
+        }}
+        var vAttr = e.getAttribute('data-sl-v');
+        if (vAttr) {{
+          var q = vAttr.split(',');
+          vs[Number(q[0])] |= (1 << Number(q[1]));
+        }}
+      }});
+      var allCluesOk = true;
+      for (var r = 0; r < 4; r++) {{
+        for (var c = 0; c < 4; c++) {{
+          var cellEl = root.querySelector('[data-sl-cell="' + r + ',' + c + '"]');
+          if (!cellEl) continue;
+          cellEl.classList.remove('sl-clue-ok', 'sl-clue-err', 'sl-inside');
+          var cl = cfg.clues[r] ? cfg.clues[r][c] : null;
+          var cnt = ((hs[r] >> c) & 1) + ((hs[r + 1] >> c) & 1) + ((vs[r] >> c) & 1) + ((vs[r] >> (c + 1)) & 1);
+          if (cl !== null && cl !== undefined) {{
+            if (cnt === cl) cellEl.classList.add('sl-clue-ok');
+            else {{ allCluesOk = false; if (cnt > cl) cellEl.classList.add('sl-clue-err'); }}
+          }}
+        }}
+      }}
+      // Check vertex degrees & single connected loop
+      var adj = {{}};
+      var activeNodes = [];
+      var degOk = true;
+      for (var vr = 0; vr < 5; vr++) {{
+        for (var vc = 0; vc < 5; vc++) {{
+          var nbs = [];
+          if (vc > 0 && ((hs[vr] >> (vc - 1)) & 1)) nbs.push(vr + ',' + (vc - 1));
+          if (vc < 4 && ((hs[vr] >> vc) & 1)) nbs.push(vr + ',' + (vc + 1));
+          if (vr > 0 && ((vs[vr - 1] >> vc) & 1)) nbs.push((vr - 1) + ',' + vc);
+          if (vr < 4 && ((vs[vr] >> vc) & 1)) nbs.push((vr + 1) + ',' + vc);
+          if (nbs.length !== 0 && nbs.length !== 2) degOk = false;
+          if (nbs.length > 0) {{
+            var key = vr + ',' + vc;
+            adj[key] = nbs;
+            activeNodes.push(key);
+          }}
+        }}
+      }}
+      var singleLoop = false;
+      if (degOk && activeNodes.length >= 4) {{
+        var seen = {{}}, stack = [activeNodes[0]];
+        seen[activeNodes[0]] = true;
+        var seenCnt = 1;
+        while (stack.length) {{
+          var u = stack.pop();
+          (adj[u] || []).forEach(function (nb) {{
+            if (!seen[nb]) {{ seen[nb] = true; seenCnt++; stack.push(nb); }}
+          }});
+        }}
+        singleLoop = (seenCnt === activeNodes.length);
+      }}
+      if (singleLoop) {{
+        var insideChars = [];
+        for (var rr = 0; rr < 4; rr++) {{
+          var inside = false;
+          for (var cc = 0; cc < 4; cc++) {{
+            if ((vs[rr] >> cc) & 1) inside = !inside;
+            if (inside) {{
+              var ce = root.querySelector('[data-sl-cell="' + rr + ',' + cc + '"]');
+              if (ce) {{
+                ce.classList.add('sl-inside');
+                insideChars.push(ce.getAttribute('data-sl-ch') || '');
+              }}
+            }}
+          }}
+        }}
+        if (readoutEl) readoutEl.textContent = insideChars.join('');
+        if (statusEl) {{
+          statusEl.classList.remove('sb-ok', 'sb-err');
+          if (allCluesOk) {{
+            statusEl.classList.add('sb-ok');
+            statusEl.textContent = '✓ 单一闭合回路完美满足全部数字线索！请提交下方高亮圈内四字。';
+          }} else {{
+            statusEl.classList.add('sb-err');
+            statusEl.textContent = '已形成闭合回路，但仍有数字格未满足，请继续微调。';
+          }}
+        }}
+      }} else {{
+        if (readoutEl) readoutEl.textContent = '（等待回路闭合）';
+        if (statusEl) {{
+          statusEl.classList.remove('sb-ok', 'sb-err');
+          statusEl.textContent = activeNodes.length ? '连线中… 请确保首尾相连且无分叉/无多环' : '尚未形成单一闭合回路 · 点击任意虚线边开始连线';
+        }}
+      }}
+    }}
+
+    edges.forEach(function (edge) {{
+      edge.addEventListener('click', function () {{
+        var st = (Number(edge.getAttribute('data-sl-state') || '0') + 1) % 3;
+        edge.setAttribute('data-sl-state', String(st));
+        refreshSlither();
+      }});
+    }});
+    if (clearBtn) {{
+      clearBtn.addEventListener('click', function () {{
+        edges.forEach(function (e) {{ e.setAttribute('data-sl-state', '0'); }});
+        refreshSlither();
+      }});
+    }}
+    refreshSlither();
+  }});
+
+  // --- Hanzi Dropquote ---
+  document.querySelectorAll('[data-ph-drop-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-drop-widget');
+    var slots = [];
+    try {{ slots = JSON.parse(root.getAttribute('data-dq-slots') || '[]'); }} catch (e) {{}}
+    var cols = Array.prototype.slice.call(root.querySelectorAll('[data-dq-col]'));
+    var readoutEl = root.querySelector('[data-dq-readout="' + wid + '"]');
+    var resetBtn = root.querySelector('[data-dq-reset="' + wid + '"]');
+    function refreshDrop() {{
+      var grid = [[], []];
+      cols.forEach(function (colEl, cIdx) {{
+        var flipped = colEl.getAttribute('data-dq-flipped') === '1';
+        var a = colEl.getAttribute('data-dq-a') || '';
+        var b = colEl.getAttribute('data-dq-b') || '';
+        var topVal = flipped ? b : a;
+        var botVal = flipped ? a : b;
+        grid[0][cIdx] = topVal;
+        grid[1][cIdx] = botVal;
+        var s0 = colEl.querySelector('[data-dq-row="0"] .ph-dq-val');
+        var s1 = colEl.querySelector('[data-dq-row="1"] .ph-dq-val');
+        if (s0) s0.textContent = topVal;
+        if (s1) s1.textContent = botVal;
+      }});
+      var out = slots.map(function (rc) {{ return (grid[rc[0]] && grid[rc[0]][rc[1]]) || '_'; }}).join('');
+      if (readoutEl) readoutEl.textContent = out;
+    }}
+    cols.forEach(function (colEl) {{
+      function toggleCol() {{
+        var f = colEl.getAttribute('data-dq-flipped') === '1' ? '0' : '1';
+        colEl.setAttribute('data-dq-flipped', f);
+        refreshDrop();
+      }}
+      colEl.querySelectorAll('[data-dq-swap], .ph-dq-slot').forEach(function (btn) {{
+        btn.addEventListener('click', toggleCol);
+      }});
+    }});
+    if (resetBtn) {{
+      resetBtn.addEventListener('click', function () {{
+        cols.forEach(function (c) {{ c.setAttribute('data-dq-flipped', '0'); }});
+        refreshDrop();
+      }});
+    }}
+    refreshDrop();
+  }});
+
+  // --- Photo Aha Rebus ---
+  document.querySelectorAll('[data-ph-rebus-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-rebus-widget');
+    var inputs = Array.prototype.slice.call(root.querySelectorAll('[data-rebus-in]'));
+    var readoutEl = root.querySelector('[data-rebus-readout="' + wid + '"]');
+    var clearBtn = root.querySelector('[data-rebus-clear="' + wid + '"]');
+    function refreshRebus() {{
+      var chars = inputs.map(function (inp) {{
+        var v = (inp.value || '').trim();
+        return v ? v.charAt(0) : '_';
+      }});
+      if (readoutEl) readoutEl.textContent = chars.indexOf('_') === -1 ? chars.join('') : chars.join(' ');
+    }}
+    inputs.forEach(function (inp) {{ inp.addEventListener('input', refreshRebus); }});
+    if (clearBtn) {{
+      clearBtn.addEventListener('click', function () {{
+        inputs.forEach(function (inp) {{ inp.value = ''; }});
+        refreshRebus();
+      }});
+    }}
+    refreshRebus();
   }});
 
 }})();

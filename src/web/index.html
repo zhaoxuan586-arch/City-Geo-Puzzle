@@ -1933,7 +1933,7 @@
             <div class="pn-pill-row" id="phPillRow">
               <button type="button" class="pn-pill" data-pn-cipher="puzzle_hunt">
                 <strong>解谜工坊 · 智能轮换</strong>
-                <span>在星战、灯火数织与建筑 ISIS 间自动轮换</span>
+                <span>在全部 7 种零误差纯逻辑与文字解谜间轮换</span>
               </button>
               <button type="button" class="pn-pill" data-pn-cipher="facade_star_battle">
                 <strong>实景立面星战</strong>
@@ -1946,6 +1946,22 @@
               <button type="button" class="pn-pill" data-pn-cipher="arch_isis_extract">
                 <strong>建筑 ISIS 四步提取</strong>
                 <span>成语微谜 → 徽记左到右排序 → 圆点抠字</span>
+              </button>
+              <button type="button" class="pn-pill" data-pn-cipher="arch_logic_zebra">
+                <strong>建筑微推理 · 逻辑阵</strong>
+                <span>4×4 唯一解爱因斯坦推理 → 四窗读字</span>
+              </button>
+              <button type="button" class="pn-pill" data-pn-cipher="facade_slitherlink">
+                <strong>实景建筑回路 · 数回</strong>
+                <span>4×4 唯一解数回 → 圈内四字提取</span>
+              </button>
+              <button type="button" class="pn-pill" data-pn-cipher="hanzi_dropquote">
+                <strong>建筑立柱落字诗</strong>
+                <span>五立柱飞檐落字 → 还原名联提暗语</span>
+              </button>
+              <button type="button" class="pn-pill" data-pn-cipher="photo_aha_rebus">
+                <strong>实景双关视觉字谜</strong>
+                <span>四取景框中文视觉离合会意谜</span>
               </button>
             </div>
           </div>
@@ -1981,7 +1997,7 @@
 
           <details class="advanced-box" id="advancedBox">
             <summary>
-              <span>高级参数与 36 种密码库（可选）</span>
+              <span>高级参数与 40 种密码库（可选）</span>
               <span class="adv-summary-tag" id="advSummaryTag">全维综合默认 · cipher=grand_synthesis</span>
             </summary>
             <div class="adv-grid">
@@ -2113,6 +2129,47 @@
     toastBox.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastBox.classList.remove("show"), 3600);
+  }
+
+  async function compressImageFile(file, { maxSide = 1600, maxBytes = 1500000, quality = 0.88 } = {}) {
+    if (!file || !file.type || !file.type.startsWith("image/")) return file;
+    // Skip small non-HEIC images only after checking dimensions; fast-path tiny files (< 350 KB)
+    if (file.size > 0 && file.size <= 350 * 1024 && /image\/(jpeg|png|webp)/i.test(file.type)) {
+      return file;
+    }
+    const objUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objUrl;
+      });
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      if (!srcW || !srcH) return file;
+      const longest = Math.max(srcW, srcH);
+      if (longest <= maxSide && file.size <= maxBytes) return file;
+
+      const scale = longest > maxSide ? maxSide / longest : 1;
+      const dstW = Math.max(1, Math.round(srcW * scale));
+      const dstH = Math.max(1, Math.round(srcH * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = dstW;
+      canvas.height = dstH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, dstW, dstH);
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (!blob || blob.size >= file.size) return file;
+      const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
+      return new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+    } catch (_) {
+      return file;
+    } finally {
+      URL.revokeObjectURL(objUrl);
+    }
   }
 
   const tabBtns = [
@@ -2594,11 +2651,12 @@
     campState.isBusy = true;
     cEls.checkinCameraBtn.disabled = true;
     cEls.checkinSampleBtn.disabled = true;
-    showCampDiag(cEls.diagBanner, "正在执行几何特征比对并生成本站专属谜题卡，请稍候...", true);
+    showCampDiag(cEls.diagBanner, "正在优化现场照片并执行几何特征比对，请稍候...", true);
 
     const fd = new FormData();
     if (file) {
-      fd.append("file", file, file.name);
+      const preparedFile = await compressImageFile(file);
+      fd.append("file", preparedFile, preparedFile.name);
     } else if (samplePath) {
       fd.append("sample_path", samplePath);
     }
@@ -2853,6 +2911,10 @@
     "facade_star_battle",
     "facade_nonogram",
     "arch_isis_extract",
+    "arch_logic_zebra",
+    "facade_slitherlink",
+    "hanzi_dropquote",
+    "photo_aha_rebus",
   ]);
   const GS_CIPHERS = new Set([
     "grand_synthesis",
@@ -2969,19 +3031,22 @@
     showError("");
   }
 
-  function handleLocalFile(file) {
+  async function handleLocalFile(file) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       showError("请选择有效的图片文件（JPG / PNG / WebP）。");
       return;
     }
-    const url = URL.createObjectURL(file);
-    const sizeKb = (file.size / 1024).toFixed(0);
+    const origKb = (file.size / 1024).toFixed(0);
+    const readyFile = await compressImageFile(file);
+    const finalKb = (readyFile.size / 1024).toFixed(0);
+    const url = URL.createObjectURL(readyFile);
+    const sizeLabel = readyFile !== file ? `${finalKb} KB，已由 ${origKb} KB 压缩` : `${finalKb} KB`;
     setSelectedPhoto({
-      file,
+      file: readyFile,
       samplePath: null,
       previewUrl: url,
-      label: `${file.name} (${sizeKb} KB)`,
+      label: `${readyFile.name} (${sizeLabel})`,
     });
   }
 

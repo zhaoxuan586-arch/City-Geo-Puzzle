@@ -72,6 +72,11 @@ from .puzzlehunt_ciphers import (
     solve_nonogram_5x5,
     solve_star_battle_5x5,
 )
+from .puzzlehunt_extra import (
+    inside_cells_from_slitherlink,
+    solve_slitherlink_4x4,
+    solve_zebra_4x4,
+)
 from .registry import (
     ALL_CIPHERS,
     ALL_MASTERMIND_CIPHERS,
@@ -165,11 +170,14 @@ __all__ = [
     "scytale_decrypt",
     "scytale_encrypt",
     "segments_bounds",
+    "inside_cells_from_slitherlink",
     "select_cipher",
     "solve_mirror_logic_chain",
     "solve_nonogram_5x5",
+    "solve_slitherlink_4x4",
     "solve_star_battle_5x5",
     "solve_witness_trace",
+    "solve_zebra_4x4",
     "text_to_segments",
     "unpack_binary_matrix_b64",
     "verify_gorogoa_slices",

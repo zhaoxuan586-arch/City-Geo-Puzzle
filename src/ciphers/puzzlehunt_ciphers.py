@@ -854,10 +854,13 @@ class FacadeNonogramCipher(CipherPlugin):
         }
 
 
+from src.ciphers.puzzlehunt_extra import EXTRA_PUZZLE_HUNT_CIPHERS
+
 PUZZLE_HUNT_CIPHERS: tuple[CipherPlugin, ...] = (
     ArchISISExtractCipher(),
     FacadeStarBattleCipher(),
     FacadeNonogramCipher(),
+    *EXTRA_PUZZLE_HUNT_CIPHERS,
 )
 
 __all__ = [

@@ -82,6 +82,66 @@ def render_puzzlehunt_hero_html(payload: dict[str, Any], src_uri: str | None) ->
             f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" fill="none" stroke="#ffd773" stroke-width="5"/>'
         )
         note = "✦ 实景立面 5×5 窗格分区蓝图（对应下方星战日谜盘面，可自由切换显示/隐藏）"
+    elif subtype == "arch_logic_zebra":
+        wpins = list(payload.get("window_pins") or [])
+        if len(wpins) >= 2:
+            pts = " ".join(f"{float(p['x_pct']) * 10:.1f},{float(p['y_pct']) * 10:.1f}" for p in wpins)
+            svg_elems.append(
+                f'<polyline points="{pts}" fill="none" stroke="rgba(255,215,115,0.58)" stroke-width="3" stroke-dasharray="12 8"/>'
+            )
+        for p in wpins:
+            px = float(p.get("x_pct", 50.0))
+            py = float(p.get("y_pct", 50.0))
+            pins_html.append(
+                f'<div class="ph-isis-pin" style="left:{px:.2f}%;top:{py:.2f}%;">'
+                '<div class="ph-isis-badge">'
+                f'<span class="ph-isis-emblem">⊞</span>'
+                f'<span class="ph-isis-name">{_esc(p.get("label", ""))}</span>'
+                '</div>'
+                '</div>'
+            )
+        note = "✦ 实景建筑四窗测绘门牌（从左至右 ①→②→③→④，配合下方 4×4 逻辑阵锁定对应人物）"
+    elif subtype == "facade_slitherlink":
+        x0, y0, x1, y1 = 180.0, 180.0, 820.0, 820.0
+        cw, ch = (x1 - x0) / 4.0, (y1 - y0) / 4.0
+        svg_elems.append(
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" '
+            'fill="rgba(10,14,24,0.28)" stroke="rgba(255,215,115,0.45)" stroke-width="2" stroke-dasharray="10 8"/>'
+        )
+        for r in range(5):
+            for c in range(5):
+                svg_elems.append(
+                    f'<circle cx="{x0 + c * cw:.1f}" cy="{y0 + r * ch:.1f}" r="6.5" fill="#ffd773"/>'
+                )
+        note = "✦ 实景立面 4×4 建筑点阵蓝图（对应下方数回 Slitherlink 唯一闭合回路工作台）"
+    elif subtype == "hanzi_dropquote":
+        xs = [180.0, 340.0, 500.0, 660.0, 820.0]
+        for idx, xv in enumerate(xs):
+            svg_elems.append(
+                f'<line x1="{xv:.1f}" y1="120" x2="{xv:.1f}" y2="880" stroke="rgba(255,215,115,0.72)" stroke-width="3.5" stroke-dasharray="14 8"/>'
+            )
+            pins_html.append(
+                f'<div class="ph-isis-pin" style="left:{xv / 10.0:.1f}%;top:14%;">'
+                f'<div class="ph-isis-badge"><span class="ph-isis-emblem">柱</span><span class="ph-isis-name">第 {idx + 1} 列</span></div>'
+                '</div>'
+            )
+        note = "✦ 实景建筑五立柱测绘垂线（每列悬挂汉字只能落入正下方同一列诗格）"
+    elif subtype == "photo_aha_rebus":
+        frames = list(payload.get("frames") or [])
+        for f in frames:
+            px = float(f.get("x_pct", 50.0))
+            py = float(f.get("y_pct", 50.0))
+            fx, fy = px * 10.0, py * 10.0
+            svg_elems.append(
+                f'<rect x="{fx - 70:.1f}" y="{fy - 55:.1f}" width="140" height="110" rx="12" '
+                'fill="rgba(12,14,22,0.34)" stroke="#ffd773" stroke-width="3.5"/>'
+            )
+            pins_html.append(
+                f'<div class="ph-isis-pin" style="left:{px:.2f}%;top:{py:.2f}%;">'
+                f'<div class="ph-isis-badge"><span class="ph-isis-emblem">✦</span><span class="ph-isis-name">取景框 {_esc(f.get("frame", ""))}</span></div>'
+                '</div>'
+            )
+        note = "✦ 实景照片 A/B/C/D 四处取景框（对应下方四张中文视觉离合会意字谜卡）"
     else:  # facade_nonogram
         bbox = list(payload.get("bbox_norm") or [0.18, 0.18, 0.82, 0.82])
         x0, y0, x1, y1 = [float(v) * 1000.0 for v in bbox[:4]]
@@ -239,6 +299,187 @@ def render_puzzlehunt_html(payload: dict[str, Any], *, widget_prefix: str = "ph1
             '<div class="grid-toolbar">'
             f'<span class="trail-display" data-nono-status="{wid}">已满足行列：0 / 10</span>'
             f'<button type="button" class="mini-btn" data-nono-clear="{wid}">清空窗灯</button>'
+            '</div>'
+            '</div>'
+        )
+
+    if subtype == "arch_logic_zebra":
+        win_labels = list(payload.get("window_labels") or [])
+        people = list(payload.get("people") or [])
+        artifacts = list(payload.get("artifacts") or [])
+        clues = list(payload.get("clues") or [])
+
+        clues_li = "".join(f'<li>{_esc(c)}</li>' for c in clues)
+        head_ths = "".join(f'<th>{_esc(wl)}</th>' for wl in win_labels)
+
+        people_rows = []
+        for p_idx, p in enumerate(people):
+            cells = "".join(
+                f'<td><button type="button" class="ph-zebra-cell" data-z-tbl="p" data-z-r="{p_idx}" data-z-c="{w}" data-z-ch="{_esc(p["char"])}" data-z-state="0"></button></td>'
+                for w in range(4)
+            )
+            people_rows.append(
+                f'<tr><th>{_esc(p["name"])} <span class="ph-zebra-ch">「{_esc(p["char"])}」</span></th>{cells}</tr>'
+            )
+
+        art_rows = []
+        for a_idx, art in enumerate(artifacts):
+            cells = "".join(
+                f'<td><button type="button" class="ph-zebra-cell" data-z-tbl="a" data-z-r="{a_idx}" data-z-c="{w}" data-z-state="0"></button></td>'
+                for w in range(4)
+            )
+            art_rows.append(f'<tr><th>{_esc(art)}</th>{cells}</tr>')
+
+        return (
+            f'<div class="cipher-block ph-zebra-bench" data-ph-zebra-widget="{wid}">'
+            '<div class="cipher-label">4×4 爱因斯坦逻辑阵工作台（点击格子切换：空白 → ✓ 确认 → ✕ 排除；按 ①→④ 窗序自动提取藏字）</div>'
+            f'<ol class="ph-zebra-clues">{clues_li}</ol>'
+            '<div class="ph-zebra-grids">'
+            '<div class="table-scroll">'
+            '<div class="ph-zebra-subcap">表一：人物 × 窗位（锁定每人所在拱窗）</div>'
+            f'<table class="cipher-table ph-zebra-table"><thead><tr><th>人物（藏字）</th>{head_ths}</tr></thead><tbody>{"".join(people_rows)}</tbody></table>'
+            '</div>'
+            '<div class="table-scroll">'
+            '<div class="ph-zebra-subcap">表二：器物 × 窗位（辅助推理草稿表）</div>'
+            f'<table class="cipher-table ph-zebra-table"><thead><tr><th>建筑器物</th>{head_ths}</tr></thead><tbody>{"".join(art_rows)}</tbody></table>'
+            '</div>'
+            '</div>'
+            '<div class="grid-toolbar">'
+            f'<span class="trail-display">按 ①→②→③→④ 窗序实时提取：<strong data-zebra-readout="{wid}">_ _ _ _</strong></span>'
+            f'<button type="button" class="mini-btn" data-zebra-clear="{wid}">重置逻辑表</button>'
+            '</div>'
+            '</div>'
+        )
+
+    if subtype == "facade_slitherlink":
+        clues = list(payload.get("clues") or [])
+        chars = list(payload.get("chars") or [])
+        # Build a 9x9 CSS grid: even-even = dot, even-odd = H edge, odd-even = V edge, odd-odd = cell
+        grid_elems: list[str] = []
+        for gr in range(9):
+            for gc in range(9):
+                if gr % 2 == 0 and gc % 2 == 0:
+                    grid_elems.append('<div class="ph-sl-dot"></div>')
+                elif gr % 2 == 0 and gc % 2 == 1:
+                    hr, hc = gr // 2, gc // 2
+                    grid_elems.append(
+                        f'<button type="button" class="ph-sl-edge ph-sl-h" data-sl-h="{hr},{hc}" data-sl-state="0" aria-label="水平边{hr}-{hc}"></button>'
+                    )
+                elif gr % 2 == 1 and gc % 2 == 0:
+                    vr, vc = gr // 2, gc // 2
+                    grid_elems.append(
+                        f'<button type="button" class="ph-sl-edge ph-sl-v" data-sl-v="{vr},{vc}" data-sl-state="0" aria-label="垂直边{vr}-{vc}"></button>'
+                    )
+                else:
+                    r, c = gr // 2, gc // 2
+                    cl = clues[r][c]
+                    cl_html = f'<span class="ph-sl-num">{int(cl)}</span>' if cl is not None else '<span class="ph-sl-num is-blank"></span>'
+                    ch = _esc(chars[r][c])
+                    grid_elems.append(
+                        f'<div class="ph-sl-cell" data-sl-cell="{r},{c}" data-sl-ch="{ch}">{cl_html}<span class="ph-sl-ch">{ch}</span></div>'
+                    )
+        cfg_json = _esc(json.dumps({"clues": clues}))
+        return (
+            f'<div class="cipher-block ph-sl-bench" data-ph-slither-widget="{wid}" data-sl-cfg="{cfg_json}">'
+            '<div class="cipher-label">4×4 实景数回（Slitherlink）工作台（点击虚线边切换：金线 → ✕ 排除 → 空白；围出唯一闭合回路读出圈内四字）</div>'
+            '<div class="ph-sl-stage">'
+            f'<div class="ph-sl-grid">{ "".join(grid_elems) }</div>'
+            '</div>'
+            f'<div class="ph-sb-status" data-sl-status="{wid}">尚未形成单一闭合回路 · 点击任意虚线边开始连线</div>'
+            '<div class="grid-toolbar">'
+            f'<span class="trail-display">回路内部汉字（闭合后高亮）：<strong data-sl-readout="{wid}">（等待回路闭合）</strong></span>'
+            f'<button type="button" class="mini-btn" data-sl-clear="{wid}">清空连线</button>'
+            '</div>'
+            '</div>'
+        )
+
+    if subtype == "hanzi_dropquote":
+        columns = list(payload.get("columns") or [])
+        extract_slots = list(payload.get("extract_slots") or [])
+        slot_rank = {(int(r), int(c)): idx + 1 for idx, (r, c) in enumerate(extract_slots)}
+        circ_nums = ["①", "②", "③", "④"]
+
+        col_htmls: list[str] = []
+        for c_idx, col_chars in enumerate(columns):
+            top_ch = _esc(col_chars[0])
+            bot_ch = _esc(col_chars[1])
+            b0 = f'<span class="ph-dq-rank">{circ_nums[slot_rank[(0, c_idx)] - 1]}</span>' if (0, c_idx) in slot_rank else ""
+            b1 = f'<span class="ph-dq-rank">{circ_nums[slot_rank[(1, c_idx)] - 1]}</span>' if (1, c_idx) in slot_rank else ""
+            cls0 = " is-extract" if (0, c_idx) in slot_rank else ""
+            cls1 = " is-extract" if (1, c_idx) in slot_rank else ""
+            col_htmls.append(
+                f'<div class="ph-dq-col" data-dq-col="{c_idx}" data-dq-flipped="0" data-dq-a="{top_ch}" data-dq-b="{bot_ch}">'
+                '<div class="ph-dq-lanterns">'
+                f'<span class="ph-dq-tile">{top_ch}</span><span class="ph-dq-tile">{bot_ch}</span>'
+                '</div>'
+                '<div class="ph-dq-pillar-line"></div>'
+                f'<button type="button" class="ph-dq-slot{cls0}" data-dq-row="0">{b0}<span class="ph-dq-val">{top_ch}</span></button>'
+                f'<button type="button" class="ph-dq-slot{cls1}" data-dq-row="1">{b1}<span class="ph-dq-val">{bot_ch}</span></button>'
+                '<button type="button" class="mini-btn ph-dq-swap-btn" data-dq-swap>上下对调 ⇅</button>'
+                '</div>'
+            )
+        slots_json = _esc(json.dumps(extract_slots))
+        return (
+            f'<div class="cipher-block ph-dq-bench" data-ph-drop-widget="{wid}" data-dq-slots="{slots_json}">'
+            '<div class="cipher-label">建筑立柱落字诗工作台（点击任意立柱「上下对调 ⇅」或直接点击诗格，还原五言名联并读取 ①②③④ 鎏金槽）</div>'
+            f'<div class="ph-dq-board">{ "".join(col_htmls) }</div>'
+            '<div class="grid-toolbar">'
+            f'<span class="trail-display">鎏金槽 ①→④ 实时提取：<strong data-dq-readout="{wid}">_ _ _ _</strong></span>'
+            f'<button type="button" class="mini-btn" data-dq-reset="{wid}">恢复初始打乱</button>'
+            '</div>'
+            '</div>'
+        )
+
+    if subtype == "photo_aha_rebus":
+        frames = list(payload.get("frames") or [])
+        cards: list[str] = []
+        for idx, f in enumerate(frames):
+            kind = str(f.get("svg_kind", "side_by_side"))
+            if kind == "side_by_side":
+                svg_inner = (
+                    f'<text x="68" y="76" text-anchor="middle" font-size="44" font-weight="700" fill="#ffd773">{_esc(f.get("left", ""))}</text>'
+                    '<line x1="110" y1="24" x2="110" y2="96" stroke="rgba(255,255,255,0.16)" stroke-dasharray="4 4"/>'
+                    f'<text x="152" y="76" text-anchor="middle" font-size="44" font-weight="700" fill="#f8efd8">{_esc(f.get("right", ""))}</text>'
+                )
+            elif kind == "top_bottom":
+                svg_inner = (
+                    f'<text x="110" y="48" text-anchor="middle" font-size="36" font-weight="700" fill="#ffd773">{_esc(f.get("top", ""))}</text>'
+                    '<line x1="46" y1="62" x2="174" y2="62" stroke="rgba(255,255,255,0.18)" stroke-dasharray="4 4"/>'
+                    f'<text x="110" y="102" text-anchor="middle" font-size="36" font-weight="700" fill="#f8efd8">{_esc(f.get("bottom", ""))}</text>'
+                )
+            elif kind == "enclose":
+                svg_inner = (
+                    '<rect x="48" y="16" width="124" height="88" rx="12" fill="rgba(214,178,110,0.08)" stroke="#ffd773" stroke-width="2" stroke-dasharray="6 4"/>'
+                    f'<text x="66" y="44" text-anchor="middle" font-size="24" font-weight="700" fill="#ffd773">{_esc(f.get("outer", ""))}</text>'
+                    f'<text x="122" y="78" text-anchor="middle" font-size="38" font-weight="700" fill="#f8efd8">{_esc(f.get("inner", ""))}</text>'
+                )
+            elif kind == "minus_part":
+                svg_inner = (
+                    f'<text x="82" y="76" text-anchor="middle" font-size="46" font-weight="700" fill="#f8efd8">{_esc(f.get("base", ""))}</text>'
+                    f'<rect x="120" y="42" width="76" height="32" rx="8" fill="rgba(248,113,113,0.18)" stroke="#f87171"/>'
+                    f'<text x="158" y="63" text-anchor="middle" font-size="15" font-weight="700" fill="#fca5a5">− {_esc(f.get("sub", ""))}</text>'
+                )
+            else:  # triple_stream
+                svg_inner = (
+                    f'<text x="62" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#ffd773">{_esc(f.get("left", ""))}</text>'
+                    f'<text x="110" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#f8efd8">{_esc(f.get("mid", ""))}</text>'
+                    f'<text x="158" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#ffd773">{_esc(f.get("right", ""))}</text>'
+                )
+            cards.append(
+                '<div class="ph-rebus-card">'
+                f'<div class="ph-rebus-head">取景框 {_esc(f.get("frame", ""))}</div>'
+                f'<svg class="ph-rebus-svg" viewBox="0 0 220 120" aria-hidden="true">{svg_inner}</svg>'
+                f'<div class="ph-rebus-cap">{_esc(f.get("caption", ""))}</div>'
+                f'<input type="text" maxlength="2" class="ph-rebus-input" data-rebus-in="{idx}" placeholder="猜一字" autocomplete="off" />'
+                '</div>'
+            )
+        return (
+            f'<div class="cipher-block ph-rebus-bench" data-ph-rebus-widget="{wid}">'
+            '<div class="cipher-label">四框视觉离合会意工作台（观察每帧笔画/部首构型，填入单字草稿，A→D 自动连读四字成语）</div>'
+            f'<div class="ph-rebus-grid">{ "".join(cards) }</div>'
+            '<div class="grid-toolbar">'
+            f'<span class="trail-display">A→B→C→D 连读草稿：<strong data-rebus-readout="{wid}">_ _ _ _</strong></span>'
+            f'<button type="button" class="mini-btn" data-rebus-clear="{wid}">清空草稿</button>'
             '</div>'
             '</div>'
         )

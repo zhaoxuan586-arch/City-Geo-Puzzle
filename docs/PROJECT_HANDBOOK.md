@@ -153,6 +153,7 @@
 
 ### 难度与安全防剧透机制
 - **`normal` / `hard` / `mastermind`**：`hard` 模式通过 `src/ciphers/hard_mode.py` 为经典密码追加双层套娃加密；全系列卡片采用纯 JS SHA-256（`verify_hash`）本地验真，网页 DOM 与 API 返回体均不泄露明文答案，且严格满足 **Zero-CDN（0 外部 `http://`/`https://` 依赖）**。
+- **静态资源安全隔离**：`web_app.py` 通过 `SafeOutputsStaticFiles` 挂载 `/outputs`，放行交互 `.html` 谜题卡与 `.png`/`.jpg` 诊断图，直接拦截所有 `.json`/`.jsonl`（如 `*_puzzle.json`、`sessions.json`、外设日志）并返回 `HTTP 403`。
 
 ---
 
@@ -160,21 +161,21 @@
 
 ### 5.1 城市/校园定向越野模式（Campaign Mode · Shell Meta 升级）
 - **核心模块**：`src/campaign_manager.py` + `data/campaigns/sjtu_geometry_hunt.json`
-- **完整闭环**：组队建档 → 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图）→ 4 站混合实景解谜（`facade_star_battle` / `arch_isis_extract` / `facade_nonogram` / `periodic_morse_telegraph`），依次赢取 4 枚四字成语 Feeder 密匙（`集思广益`、`世外桃源`、`学以致用`、`远见卓识`）→ 解锁真正的 **Shell Meta 终极关《校园四维几何子午蓝图》**（对齐 4 条几何轴线，沿黄金子午线垂直提取第 `2, 4, 3, 1` 字 → `思源致远`）→ 计分扣时、排行榜与含 4 张打卡实景照的电子通关证书。
+- **完整闭环**：组队建档 → 移动端 Canvas 自动压缩 + 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图，并基于 SHA-256 拦截跨站点重复上传同一张照片）→ 4 站混合实景解谜（`facade_star_battle` / `arch_isis_extract` / `facade_nonogram` / `periodic_morse_telegraph`），依次赢取 4 枚四字成语 Feeder 密匙（`集思广益`、`世外桃源`、`学以致用`、`远见卓识`）→ 解锁真正的 **Shell Meta 终极关《校园四维几何子午蓝图》**（对齐 4 条几何轴线，沿黄金子午线垂直提取第 `2, 4, 3, 1` 字 → `思源致远`）→ 计分扣时、排行榜、电子通关证书与 `/api/device/trigger` 外设联动。
 
 ### 5.2 单图自由出题工坊（Web Studio & CLI）
-- **Web 服务**：`./run_web.sh`（启动 `web_app.py` FastAPI 服务 + `src/web/index.html` 单页交互界面，支持 **PuzzleCat 解谜工坊** 与 **全维综合档案** 快捷预设、自定义上传、样例图快选、换一题智能轮换与历史记录）。
+- **Web 服务**：`./run_web.sh`（启动 `web_app.py` FastAPI 服务 + `src/web/index.html` 单页交互界面，内置 `(image_sha256, effective_mode, full_diagnostic)` 视觉分析 LRU 缓存加速同图换题、前端 Canvas 自动压图、**PuzzleCat 解谜工坊** 与 **全维综合档案** 快捷预设、样例图快选与历史记录）。
 - **命令行工具**：
   - `python puzzle.py generate <image> --cipher puzzle_hunt`（生成零误差 PuzzleCat 实景解谜卡）
   - `python puzzle.py generate <image> --cipher grand_synthesis`（生成全维综合密档 JSON + 零外链 HTML 卡片 + 2×2 几何诊断图）
   - `python puzzle.py list-ciphers`（查看全部 36 种密码清单）
   - `python main.py <image>`（纯几何视觉分析与诊断图生成）
-  - `./train.sh`（本地一键微调 Chinese-CLIP LoRA）
+  - `./train.sh`（本地一键微调 Chinese-CLIP LoRA）与 `python -m src.eval_lora`（输出 4×4 混淆矩阵与错分样本诊断）
 
 ---
 
 ## 6. 自动化测试与质量保障
 
-`tests/` 目录下共有 **16 个测试模块**，覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 36 种密码（含 PuzzleCat 唯一解逻辑校验与 Shell Meta）、零外链 HTML 渲染、Web API 与定向越野 4+1 全流程：
-- 核心密码与引擎测试（`test_puzzlehunt.py`、`test_grand_synthesis.py`、`test_photo_native_ciphers.py`、`test_ciphers.py`、`test_mastermind.py`、`test_cryptic_visual_ciphers.py`、`test_puzzle.py`）：**56 项核心用例全部通过**（`test_puzzlehunt` 中 FastAPI Web 集成用例需在 `city_geo_puzzle` conda 环境下执行）。
+`tests/` 目录下覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 36 种密码（含 `test_puzzlehunt.py` 的 8 盘 Star Battle / 8 盘 Nonogram 唯一解回溯校验、6 套 ISIS 提取一致性与 Zero-CDN 渲染校验）、`/outputs` 403 安全隔离、视觉分析 LRU 缓存命中、外设触发、跨站重复照片防作弊与定向越野 4+1 全流程：
+- 核心密码与引擎测试：`test_puzzlehunt.py`、`test_grand_synthesis.py`、`test_photo_native_ciphers.py`、`test_ciphers.py`、`test_mastermind.py`、`test_cryptic_visual_ciphers.py`、`test_puzzle.py`。
 - 端到端集成测试：`test_web_app.py`、`test_campaign.py`、`test_dual_geo.py`、`test_geometry.py`、`test_glyph.py`、`test_lora.py`、`test_mode_arbitrator.py`、`test_models.py`、`smoke_test.py`。

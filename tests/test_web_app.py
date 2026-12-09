@@ -65,14 +65,14 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("device", health)
         self.assertIn("clip_lora_path", health)
         self.assertGreaterEqual(health["kb_count"], 200)
-        self.assertEqual(health["cipher_count"], 36)
+        self.assertEqual(health["cipher_count"], 40)
 
         # 3) GET /api/ciphers
         ciphers_resp = self.client.get("/api/ciphers")
         self.assertEqual(ciphers_resp.status_code, 200)
         ciphers_data = ciphers_resp.json()
-        self.assertEqual(ciphers_data["total"], 36)
-        self.assertEqual(len(ciphers_data["ciphers"]), 36)
+        self.assertEqual(ciphers_data["total"], 40)
+        self.assertEqual(len(ciphers_data["ciphers"]), 40)
         names = {c["name"] for c in ciphers_data["ciphers"]}
         self.assertIn("caesar_wheel", names)
         self.assertIn("book_cipher", names)
@@ -155,6 +155,72 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(item["puzzle_id"], puzzle["puzzle_id"])
         self.assertEqual(item["card_url"], puzzle["card_url"])
         self.assertNotIn("answer", item)
+
+        # Security: /outputs static mount MUST block direct HTTP access to *_puzzle.json (403).
+        json_url = f"/outputs/web_puzzles/{saved_jsons[0].name}"
+        blocked_resp = self.client.get(json_url)
+        self.assertEqual(blocked_resp.status_code, 403)
+
+    def test_outputs_blocks_sensitive_json_and_cache_hits_on_reroll(self):
+        # 1) Create a campaign session so sessions.json exists on disk, then verify HTTP 403.
+        start_resp = self.client.post(
+            "/api/campaigns/sjtu_geometry_hunt/start",
+            json={"team_name": "安全测试队"},
+        )
+        self.assertEqual(start_resp.status_code, 200)
+        self.assertTrue((self.out_dir / "campaigns" / "sessions.json").is_file())
+        self.assertEqual(self.client.get("/outputs/campaigns/sessions.json").status_code, 403)
+
+        # 2) Trigger /api/device/trigger in log mode and verify /api/agent/last-event + 403 on raw logs.
+        trig_resp = self.client.post(
+            "/api/device/trigger",
+            json={
+                "team_name": "安全测试队",
+                "event": "test_trigger",
+                "message": "硬件联调测试",
+                "mode": "log",
+                "score": 880,
+                "rank": 1,
+            },
+        )
+        self.assertEqual(trig_resp.status_code, 200)
+        trig_data = trig_resp.json()
+        self.assertTrue(trig_data["results"]["log"]["ok"])
+        self.assertEqual(trig_data["event"]["team_name"], "安全测试队")
+        last_ev = self.client.get("/api/agent/last-event")
+        self.assertEqual(last_ev.status_code, 200)
+        self.assertEqual(last_ev.json()["last_device_trigger"]["event"]["team_name"], "安全测试队")
+        self.assertEqual(self.client.get("/outputs/campaigns/last_device_trigger.json").status_code, 403)
+        self.assertEqual(self.client.get("/outputs/campaigns/hardware_trigger_log.jsonl").status_code, 403)
+
+        # 3) Visual-analysis LRU cache: rerolling cipher on the same photo should hit cache.
+        img_bytes = _make_synthetic_dome_jpeg()
+        r1 = self.client.post(
+            "/api/generate",
+            files={"file": ("cache_dome.jpg", img_bytes, "image/jpeg")},
+            data={"mode": "circle", "cipher": "puzzle_hunt", "full_diagnostic": "true"},
+        )
+        self.assertEqual(r1.status_code, 200, r1.text)
+        p1 = r1.json()
+        h1 = self.client.get("/api/health").json()
+        self.assertGreaterEqual(h1["analysis_cache_entries"], 1)
+        hits_before = h1["analysis_cache_hits"]
+
+        r2 = self.client.post(
+            "/api/generate",
+            data={
+                "sample_path": p1["source_path"],
+                "mode": "circle",
+                "cipher": "puzzle_hunt",
+                "exclude_cipher": p1["cipher"],
+                "full_diagnostic": "true",
+            },
+        )
+        self.assertEqual(r2.status_code, 200, r2.text)
+        p2 = r2.json()
+        self.assertNotEqual(p1["cipher"], p2["cipher"])
+        h2 = self.client.get("/api/health").json()
+        self.assertEqual(h2["analysis_cache_hits"], hits_before + 1)
 
 
 if __name__ == "__main__":
