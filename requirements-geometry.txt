@@ -1,0 +1,4 @@
+# Geometry-only CPU smoke path; safe for Python 3.10 on Jetson.
+numpy>=1.26,<2
+opencv-python-headless>=4.8,<4.12
+Pillow>=10.4,<13

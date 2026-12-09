@@ -1,0 +1,7 @@
+-r requirements-geometry.txt
+# Install platform-matched torch + torchvision FIRST (see README).
+transformers==4.57.3
+peft==0.18.0
+safetensors>=0.5,<1
+# Optional MLSD: pip install controlnet-aux==0.0.10
+# OpenCV LSD is used if MLSD is missing or fails.
