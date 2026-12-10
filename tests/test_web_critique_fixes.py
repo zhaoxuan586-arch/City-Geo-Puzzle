@@ -474,6 +474,191 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
             if injected_stub:
                 sys.modules.pop("fastapi", None)
 
+    def test_audit2_tab_visibility_css_and_mobile_touch_targets(self) -> None:
+        css = (ROOT / "src" / "web" / "static" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".tab-pane:not(.active)", css)
+        self.assertIn("display: none !important;", css)
+        self.assertIn(".tab-pane.container.active", css)
+        self.assertIn("min-height: 44px;", css)
+
+    def test_audit2_deploy_scripts_and_nonogram_spoiler(self) -> None:
+        run_orin = (ROOT / "deploy" / "run_orin.sh").read_text(encoding="utf-8")
+        self.assertIn("set -a", run_orin)
+        self.assertIn("set +a", run_orin)
+
+        svc_tpl = (ROOT / "deploy" / "city-geo-puzzle.service.template").read_text(encoding="utf-8")
+        self.assertNotIn("/home/%i/", svc_tpl)
+        self.assertIn("<ORIN_USER>", svc_tpl)
+
+        web_src = (ROOT / "web_app.py").read_text(encoding="utf-8")
+        self.assertNotIn("PROJECT_ROOT / \".private\"", web_src)
+        self.assertIn("ROOT_DIR / \".private\" / \"certs\"", web_src)
+
+        from src.ciphers.puzzlehunt_ciphers import NONOGRAM_LIBRARY
+        for item in NONOGRAM_LIBRARY:
+            if item.get("id") == "nono_men_wen":
+                self.assertNotIn(item["char"], item["synthesis_clue"])
+
+    def test_audit2_strip_solution_omits_plaintext_steps_in_competition_card(self) -> None:
+        from src.puzzle_card import render_puzzle_card_html
+
+        secret_step = "唯一答案是 SECRET_TOKEN_9981，无需推理"
+        puzzle = {
+            "puzzle_id": "pid_strip_test",
+            "mode": "grid",
+            "cipher": "caesar",
+            "riddle_title": "测试题卡",
+            "riddle_body": "请观察建筑立面",
+            "verify_hash": "0" * 64,
+            "solution_steps": [secret_step],
+            "literature": {
+                "quote": "这是一段应当在解密后才显示的诗句",
+                "author": "测试作者",
+                "title": "测试篇目",
+            },
+            "cipher_payload": {"type": "caesar", "ciphertext": "XYZ"},
+        }
+        stripped = render_puzzle_card_html(puzzle, strip_solution=True)
+        self.assertNotIn(secret_step, stripped)
+        self.assertNotIn("这是一段应当在解密后才显示的诗句", stripped)
+        self.assertIn("const STRIP_SOLUTION = true;", stripped)
+        self.assertIn("fetchServerUnlock(", stripped)
+
+        full_card = render_puzzle_card_html(puzzle, strip_solution=False)
+        self.assertIn(secret_step, full_card)
+        self.assertIn("const STRIP_SOLUTION = false;", full_card)
+
+    def test_audit2_official_cipher_override_blocked_and_server_gated_hints(self) -> None:
+        import sys
+        import types
+
+        injected_stub = False
+        if "fastapi" not in sys.modules:
+            stub = types.ModuleType("fastapi")
+
+            class _HTTPException(Exception):
+                def __init__(self, status_code: int = 400, detail: str = "") -> None:
+                    super().__init__(detail)
+                    self.status_code = status_code
+                    self.detail = detail
+
+            stub.HTTPException = _HTTPException  # type: ignore[attr-defined]
+            sys.modules["fastapi"] = stub
+            injected_stub = True
+
+        try:
+            from src.campaign_manager import CampaignManager
+
+            with tempfile.TemporaryDirectory() as tmp:
+                mgr = CampaignManager(
+                    campaigns_dir=ROOT / "campaigns",
+                    sessions_file=Path(tmp) / "sessions.json",
+                )
+                cid = mgr.list_campaigns()[0]["campaign_id"]
+                off_sess = mgr.start_session(cid, "正式队", session_mode="official")
+                dummy_img = Path(tmp) / "real.jpg"
+                dummy_img.write_bytes(b"\xff\xd8\xff\xd9")
+
+                captured_kwargs: list[dict] = []
+
+                class _MockSvc:
+                    def verify_checkin_geometry(self, **kwargs):
+                        return {"strict_passed": True, "passed": True, "clip_predicted_mode": "grid"}
+
+                    def generate_puzzle(self, **kwargs):
+                        captured_kwargs.append(dict(kwargs))
+                        return {
+                            "puzzle_id": "pid_off_1",
+                            "card_url": "/outputs/pid_off_1.html",
+                            "cipher": "facade_star_battle",
+                            "mode": "grid",
+                        }
+
+                svc = _MockSvc()
+                # Official mode must reject arbitrary cipher_override
+                with self.assertRaises(Exception) as ctx:
+                    mgr.checkin_stage(
+                        off_sess["session_id"],
+                        puzzle_service=svc,
+                        image_path=dummy_img,
+                        source_rel_path="real.jpg",
+                        cipher_override="caesar",
+                        is_sample=False,
+                    )
+                self.assertEqual(getattr(ctx.exception, "status_code", None), 403)
+
+                # Valid official check-in must pass strip_solution=True
+                res = mgr.checkin_stage(
+                    off_sess["session_id"],
+                    puzzle_service=svc,
+                    image_path=dummy_img,
+                    source_rel_path="real.jpg",
+                    is_sample=False,
+                )
+                self.assertTrue(res["passed"])
+                self.assertTrue(captured_kwargs and captured_kwargs[0].get("strip_solution") is True)
+
+                # Checkpoint hint tracking is monotonic (client cannot reset to 0)
+                h1 = mgr.request_hint(off_sess["session_id"], stage="checkpoint", count=2)
+                self.assertEqual(h1["hints_used"], 2)
+                h2 = mgr.request_hint(off_sess["session_id"], stage="checkpoint", count=0)
+                self.assertEqual(h2["hints_used"], 2)
+
+                # Advance session to meta stage and verify progressive server-gated meta hints
+                raw_sess = mgr._sessions[off_sess["session_id"]]
+                camp = mgr._get_campaign_or_404(cid)
+                raw_sess["current_stage_index"] = len(camp["checkpoints"])
+                raw_sess["stage_status"] = "meta_active"
+                pub0 = mgr.get_session(off_sess["session_id"])
+                self.assertEqual(pub0["meta_puzzle"]["hints"], [])
+                self.assertGreaterEqual(pub0["meta_puzzle"]["total_hints"], 1)
+
+                mh1 = mgr.request_hint(off_sess["session_id"], stage="meta")
+                self.assertEqual(mh1["hints_used"], 1)
+                self.assertEqual(len(mh1["session"]["meta_puzzle"]["hints"]), 1)
+        finally:
+            if injected_stub:
+                sys.modules.pop("fastapi", None)
+
+    def test_audit2_symmetry_fallback_dark_anomaly_and_noise_rejection(self) -> None:
+        import numpy as np
+        import cv2
+
+        # Test gradient-weighted symmetry fallback logic directly even if FastAPI is absent
+        try:
+            import web_app
+        except Exception:
+            self.skipTest("FastAPI environment unavailable for web_app import")
+
+        # Build a symmetric bright facade with a DARK textured anomaly on the RIGHT half
+        img = np.full((256, 256, 3), 210, dtype=np.uint8)
+        for x in (32, 64, 96):
+            cv2.rectangle(img, (x, 40), (x + 16, 210), (150, 150, 150), 2)
+            mx = 256 - x - 16
+            cv2.rectangle(img, (mx, 40), (mx + 16, 210), (150, 150, 150), 2)
+        # Draw dark high-contrast anomaly strictly on the right half
+        cv2.rectangle(img, (165, 90), (225, 165), (25, 25, 25), -1)
+        cv2.line(img, (165, 90), (225, 165), (240, 240, 240), 2)
+        cv2.line(img, (225, 90), (165, 165), (240, 240, 240), 2)
+
+        sym_res = web_app._analyze_symmetry_opencv_fallback(img)
+        self.assertEqual(sym_res["metrics"]["anomaly_side"], "right")
+
+        # Pure random noise image must be rejected by verify_checkin_geometry
+        with tempfile.TemporaryDirectory() as tmp:
+            rng = np.random.default_rng(42)
+            noise = rng.integers(0, 256, size=(256, 256, 3), dtype=np.uint8)
+            noise_path = Path(tmp) / "noise.png"
+            cv2.imwrite(str(noise_path), noise)
+
+            svc = web_app.WebPuzzleService(
+                geometry_only=True,
+                outputs_dir=Path(tmp) / "outputs",
+            )
+            ver = svc.verify_checkin_geometry(image_path=noise_path, expected_mode="circle")
+            self.assertFalse(ver["strict_passed"])
+            self.assertEqual(ver["geometry_status"], "noise_or_unstructured")
+
 
 if __name__ == "__main__":
     unittest.main()
