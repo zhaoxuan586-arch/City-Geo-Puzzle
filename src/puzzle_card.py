@@ -1847,6 +1847,7 @@ def render_puzzle_card_html(
 
     puzzle_id_js = json.dumps(str(puzzle.get("puzzle_id", "")))
     verify_hash_js = json.dumps(str(puzzle.get("verify_hash", "")))
+    widget_js = _build_widget_js(cipher_html)
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1874,6 +1875,51 @@ def render_puzzle_card_html(
     --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
     --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
     --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }}
+  html[data-theme="daylight"] {{
+    --bg: #f4efe4;
+    --surface: #fbf9f4;
+    --surface-2: #f1ece1;
+    --surface-3: #e7e0d0;
+    --border: rgba(20, 25, 35, 0.14);
+    --border-strong: rgba(20, 25, 35, 0.24);
+    --border-brass: rgba(140, 94, 26, 0.38);
+    --text: #141923;
+    --text-soft: #2e3748;
+    --muted: #5a657a;
+    --cyan: #0f766e;
+    --gold: #8c5e1a;
+    --gold-bright: #6f480f;
+    --emerald: #15803d;
+    --danger: #b91c1c;
+  }}
+  html[data-theme="daylight"] body {{
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -8%, rgba(140, 94, 26, 0.08), transparent 64%),
+      linear-gradient(to right, rgba(20, 25, 35, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 25, 35, 0.04) 1px, transparent 1px);
+  }}
+  html[data-theme="daylight"] .card {{
+    box-shadow: 0 12px 32px rgba(20, 25, 35, 0.10);
+  }}
+  html[data-theme="daylight"] .topbar {{
+    background: #f1ece1;
+    border-bottom-color: rgba(20, 25, 35, 0.12);
+  }}
+  html[data-theme="daylight"] .answer-input,
+  html[data-theme="daylight"] .scratch-area {{
+    background: #ffffff;
+    color: #141923;
+    border-color: rgba(20, 25, 35, 0.22);
+  }}
+  html[data-theme="daylight"] .submit-btn {{
+    background: #8c5e1a;
+    color: #ffffff;
+  }}
+  html[data-theme="daylight"] .hint-btn {{
+    background: #f1ece1;
+    color: #141923;
+    border-color: rgba(140, 94, 26, 0.35);
   }}
   * {{ box-sizing: border-box; }}
   body {{
@@ -5101,6 +5147,20 @@ def render_puzzle_card_html(
 {_PURE_JS_SHA256}
 (function () {{
   try {{ if (window.self !== window.top) document.body.classList.add("in-iframe"); }} catch (_) {{}}
+  try {{
+    const urlTheme = new URLSearchParams(window.location.search).get("theme");
+    const savedTheme = urlTheme || window.localStorage.getItem("city_geo_theme");
+    if (savedTheme === "daylight" || savedTheme === "dark") {{
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    }}
+  }} catch (_) {{}}
+  window.addEventListener("message", function (ev) {{
+    if (window.location.origin && window.location.origin !== "null" && ev.origin !== window.location.origin) return;
+    const msg = ev.data;
+    if (msg && msg.type === "city_geo_puzzle:theme" && (msg.theme === "daylight" || msg.theme === "dark")) {{
+      document.documentElement.setAttribute("data-theme", msg.theme);
+    }}
+  }});
   const PUZZLE_ID = {puzzle_id_js};
   const EXPECTED_HASH = {verify_hash_js};
   const form = document.getElementById("puzzleForm");
@@ -5116,7 +5176,8 @@ def render_puzzle_card_html(
   function notifyParent(payload) {{
     try {{
       if (window.parent && window.parent !== window) {{
-        window.parent.postMessage(payload, "*");
+        const targetOrigin = (window.location.origin && window.location.origin !== "null") ? window.location.origin : "*";
+        window.parent.postMessage(payload, targetOrigin);
       }}
     }} catch (_) {{}}
   }}
@@ -5163,161 +5224,6 @@ def render_puzzle_card_html(
     }});
   }}
 
-  // 1) Interactive Caesar Wheel widgets
-  function caesarBackward(text, shift) {{
-    let out = "";
-    const step = ((shift % 26) + 26) % 26;
-    for (let i = 0; i < text.length; i++) {{
-      const code = text.charCodeAt(i);
-      if (code >= 65 && code <= 90) {{
-        out += String.fromCharCode(((code - 65 - step + 26) % 26) + 65);
-      }} else {{
-        out += text[i];
-      }}
-    }}
-    return out;
-  }}
-
-  document.querySelectorAll("[data-caesar-widget]").forEach(function (box) {{
-    const wid = box.getAttribute("data-caesar-widget");
-    const ct = box.getAttribute("data-ciphertext") || "";
-    const ring = box.querySelector('[data-wheel-ring="' + wid + '"]');
-    const shiftEl = box.querySelector('[data-wheel-shift="' + wid + '"]');
-    const previewEl = box.querySelector('[data-wheel-preview="' + wid + '"]');
-    let shift = 0;
-    function render() {{
-      const deg = -(shift * (360 / 26));
-      if (ring) ring.style.transform = "rotate(" + deg.toFixed(2) + "deg)";
-      if (shiftEl) shiftEl.textContent = String(shift);
-      if (previewEl) previewEl.textContent = caesarBackward(ct, shift);
-    }}
-    const dec = box.querySelector('[data-wheel-dec="' + wid + '"]');
-    const inc = box.querySelector('[data-wheel-inc="' + wid + '"]');
-    const rst = box.querySelector('[data-wheel-reset="' + wid + '"]');
-    if (dec) dec.addEventListener("click", function () {{ shift = (shift + 25) % 26; render(); }});
-    if (inc) inc.addEventListener("click", function () {{ shift = (shift + 1) % 26; render(); }});
-    if (rst) rst.addEventListener("click", function () {{ shift = 0; render(); }});
-    render();
-  }});
-
-  // 2) Interactive 12-tick Clock Dial widgets
-  document.querySelectorAll("[data-clock-widget]").forEach(function (box) {{
-    const wid = box.getAttribute("data-clock-widget");
-    const hand = box.querySelector('[data-clock-hand="' + wid + '"]');
-    const posEl = box.querySelector('[data-clock-pos="' + wid + '"]');
-    const trailEl = box.querySelector('[data-clock-trail="' + wid + '"]');
-    let hourIdx = 0; // 0 = 12点
-    const picked = [];
-    function renderHand() {{
-      const deg = hourIdx * 30;
-      if (hand) hand.style.transform = "rotate(" + deg + "deg)";
-      if (posEl) posEl.textContent = (hourIdx === 0 ? 12 : hourIdx) + " 点";
-    }}
-    function renderTrail() {{
-      if (trailEl) trailEl.textContent = picked.length ? picked.join("") : "（点击表盘上的字符依次收集）";
-    }}
-    const dec = box.querySelector('[data-clock-dec="' + wid + '"]');
-    const inc = box.querySelector('[data-clock-inc="' + wid + '"]');
-    const clr = box.querySelector('[data-clock-clear="' + wid + '"]');
-    if (dec) dec.addEventListener("click", function () {{ hourIdx = (hourIdx + 11) % 12; renderHand(); }});
-    if (inc) inc.addEventListener("click", function () {{ hourIdx = (hourIdx + 1) % 12; renderHand(); }});
-    if (clr) clr.addEventListener("click", function () {{
-      picked.length = 0;
-      box.querySelectorAll(".dial-node.marked").forEach(function (n) {{ n.classList.remove("marked"); }});
-      renderTrail();
-    }});
-    box.querySelectorAll(".dial-node").forEach(function (node) {{
-      node.addEventListener("click", function () {{
-        const ch = node.getAttribute("data-dial-char") || "";
-        node.classList.toggle("marked");
-        if (node.classList.contains("marked")) {{
-          picked.push(ch);
-        }} else {{
-          const idx = picked.lastIndexOf(ch);
-          if (idx >= 0) picked.splice(idx, 1);
-        }}
-        renderTrail();
-      }});
-    }});
-    renderHand();
-  }});
-
-  // 3) Clickable Grid / Walk / Binary / Trapezoid cell highlighter
-  document.querySelectorAll("[data-grid-container]").forEach(function (box) {{
-    const gid = box.getAttribute("data-grid-container");
-    const trailEl = box.querySelector('[data-grid-trail="' + gid + '"]');
-    const clearBtn = box.querySelector('[data-grid-clear="' + gid + '"]');
-    const seq = [];
-    function renderSeq() {{
-      if (!trailEl) return;
-      trailEl.textContent = seq.length ? seq.map(function (it) {{ return it.val; }}).join("") : "（点击矩阵格子开始追踪）";
-    }}
-    box.querySelectorAll('.interactive-cell[data-grid-id="' + gid + '"]').forEach(function (cell) {{
-      cell.addEventListener("click", function () {{
-        const coord = cell.getAttribute("data-cell-coord") || "";
-        const val = cell.getAttribute("data-cell-val") || "";
-        cell.classList.toggle("marked");
-        if (cell.classList.contains("marked")) {{
-          seq.push({{ coord: coord, val: val }});
-        }} else {{
-          const i = seq.findIndex(function (it) {{ return it.coord === coord; }});
-          if (i >= 0) seq.splice(i, 1);
-        }}
-        renderSeq();
-      }});
-    }});
-    if (clearBtn) {{
-      clearBtn.addEventListener("click", function () {{
-        seq.length = 0;
-        box.querySelectorAll('.interactive-cell.marked[data-grid-id="' + gid + '"]').forEach(function (c) {{
-          c.classList.remove("marked");
-        }});
-        renderSeq();
-      }});
-    }}
-  }});
-
-  // 4) Mirror-flip helper button (mirror_text & atbash)
-  document.querySelectorAll("[data-mirror-widget]").forEach(function (box) {{
-    const mid = box.getAttribute("data-mirror-widget");
-    const btn = box.querySelector('[data-mirror-toggle="' + mid + '"]');
-    const target = box.querySelector('[data-mirror-target="' + mid + '"]');
-    if (btn && target) {{
-      btn.addEventListener("click", function () {{
-        const active = target.classList.toggle("mirrored");
-        btn.textContent = active ? "🪞 已开启镜面翻转（再次点击还原）" : "🪞 镜面翻转辅助镜（点击照镜）";
-      }});
-    }}
-  }});
-
-  // 5) Rail Fence zigzag scratchpad visualizer
-  document.querySelectorAll("[data-rail-widget]").forEach(function (box) {{
-    const rid = box.getAttribute("data-rail-widget");
-    const ct = box.getAttribute("data-rail-ct") || "";
-    const valEl = box.querySelector('[data-rail-val="' + rid + '"]');
-    const board = box.querySelector('[data-rail-board="' + rid + '"]');
-    let rails = 3;
-    function renderRail() {{
-      if (valEl) valEl.textContent = String(rails);
-      if (!board) return;
-      const n = ct.length;
-      const grid = Array.from({{ length: rails }}, function () {{ return Array(n).fill("·"); }});
-      let r = 0, dir = 1;
-      for (let i = 0; i < n; i++) {{
-        grid[r][i] = "○";
-        if (r === 0) dir = 1;
-        else if (r === rails - 1) dir = -1;
-        r += dir;
-      }}
-      board.textContent = grid.map(function (row, idx) {{ return "栏" + (idx + 1) + "  " + row.join(" "); }}).join("\\n");
-    }}
-    const dec = box.querySelector('[data-rail-dec="' + rid + '"]');
-    const inc = box.querySelector('[data-rail-inc="' + rid + '"]');
-    if (dec) dec.addEventListener("click", function () {{ rails = Math.max(2, rails - 1); renderRail(); }});
-    if (inc) inc.addEventListener("click", function () {{ rails = Math.min(6, rails + 1); renderRail(); }});
-    renderRail();
-  }});
-
   // 6) 3-Tier Progressive Hint Unlock System
   const hintRoot = document.getElementById("progressiveHints");
   if (hintRoot) {{
@@ -5353,8 +5259,184 @@ def render_puzzle_card_html(
     }});
   }}
 
+{widget_js}
+
+}})();
+</script>
+</body>
+</html>
+"""
+
+
+_WIDGET_JS_BUNDLE = """
+// @widget:data-caesar-widget
+  // 1) Interactive Caesar Wheel widgets
+  function caesarBackward(text, shift) {
+    let out = "";
+    const step = ((shift % 26) + 26) % 26;
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      if (code >= 65 && code <= 90) {
+        out += String.fromCharCode(((code - 65 - step + 26) % 26) + 65);
+      } else {
+        out += text[i];
+      }
+    }
+    return out;
+  }
+
+  document.querySelectorAll("[data-caesar-widget]").forEach(function (box) {
+    const wid = box.getAttribute("data-caesar-widget");
+    const ct = box.getAttribute("data-ciphertext") || "";
+    const ring = box.querySelector('[data-wheel-ring="' + wid + '"]');
+    const shiftEl = box.querySelector('[data-wheel-shift="' + wid + '"]');
+    const previewEl = box.querySelector('[data-wheel-preview="' + wid + '"]');
+    let shift = 0;
+    function render() {
+      const deg = -(shift * (360 / 26));
+      if (ring) ring.style.transform = "rotate(" + deg.toFixed(2) + "deg)";
+      if (shiftEl) shiftEl.textContent = String(shift);
+      if (previewEl) previewEl.textContent = caesarBackward(ct, shift);
+    }
+    const dec = box.querySelector('[data-wheel-dec="' + wid + '"]');
+    const inc = box.querySelector('[data-wheel-inc="' + wid + '"]');
+    const rst = box.querySelector('[data-wheel-reset="' + wid + '"]');
+    if (dec) dec.addEventListener("click", function () { shift = (shift + 25) % 26; render(); });
+    if (inc) inc.addEventListener("click", function () { shift = (shift + 1) % 26; render(); });
+    if (rst) rst.addEventListener("click", function () { shift = 0; render(); });
+    render();
+  });
+
+
+// @widget:data-clock-widget
+  // 2) Interactive 12-tick Clock Dial widgets
+  document.querySelectorAll("[data-clock-widget]").forEach(function (box) {
+    const wid = box.getAttribute("data-clock-widget");
+    const hand = box.querySelector('[data-clock-hand="' + wid + '"]');
+    const posEl = box.querySelector('[data-clock-pos="' + wid + '"]');
+    const trailEl = box.querySelector('[data-clock-trail="' + wid + '"]');
+    let hourIdx = 0; // 0 = 12点
+    const picked = [];
+    function renderHand() {
+      const deg = hourIdx * 30;
+      if (hand) hand.style.transform = "rotate(" + deg + "deg)";
+      if (posEl) posEl.textContent = (hourIdx === 0 ? 12 : hourIdx) + " 点";
+    }
+    function renderTrail() {
+      if (trailEl) trailEl.textContent = picked.length ? picked.join("") : "（点击表盘上的字符依次收集）";
+    }
+    const dec = box.querySelector('[data-clock-dec="' + wid + '"]');
+    const inc = box.querySelector('[data-clock-inc="' + wid + '"]');
+    const clr = box.querySelector('[data-clock-clear="' + wid + '"]');
+    if (dec) dec.addEventListener("click", function () { hourIdx = (hourIdx + 11) % 12; renderHand(); });
+    if (inc) inc.addEventListener("click", function () { hourIdx = (hourIdx + 1) % 12; renderHand(); });
+    if (clr) clr.addEventListener("click", function () {
+      picked.length = 0;
+      box.querySelectorAll(".dial-node.marked").forEach(function (n) { n.classList.remove("marked"); });
+      renderTrail();
+    });
+    box.querySelectorAll(".dial-node").forEach(function (node) {
+      node.addEventListener("click", function () {
+        const ch = node.getAttribute("data-dial-char") || "";
+        node.classList.toggle("marked");
+        if (node.classList.contains("marked")) {
+          picked.push(ch);
+        } else {
+          const idx = picked.lastIndexOf(ch);
+          if (idx >= 0) picked.splice(idx, 1);
+        }
+        renderTrail();
+      });
+    });
+    renderHand();
+  });
+
+
+// @widget:data-grid-container
+  // 3) Clickable Grid / Walk / Binary / Trapezoid cell highlighter
+  document.querySelectorAll("[data-grid-container]").forEach(function (box) {
+    const gid = box.getAttribute("data-grid-container");
+    const trailEl = box.querySelector('[data-grid-trail="' + gid + '"]');
+    const clearBtn = box.querySelector('[data-grid-clear="' + gid + '"]');
+    const seq = [];
+    function renderSeq() {
+      if (!trailEl) return;
+      trailEl.textContent = seq.length ? seq.map(function (it) { return it.val; }).join("") : "（点击矩阵格子开始追踪）";
+    }
+    box.querySelectorAll('.interactive-cell[data-grid-id="' + gid + '"]').forEach(function (cell) {
+      cell.addEventListener("click", function () {
+        const coord = cell.getAttribute("data-cell-coord") || "";
+        const val = cell.getAttribute("data-cell-val") || "";
+        cell.classList.toggle("marked");
+        if (cell.classList.contains("marked")) {
+          seq.push({ coord: coord, val: val });
+        } else {
+          const i = seq.findIndex(function (it) { return it.coord === coord; });
+          if (i >= 0) seq.splice(i, 1);
+        }
+        renderSeq();
+      });
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener("click", function () {
+        seq.length = 0;
+        box.querySelectorAll('.interactive-cell.marked[data-grid-id="' + gid + '"]').forEach(function (c) {
+          c.classList.remove("marked");
+        });
+        renderSeq();
+      });
+    }
+  });
+
+
+// @widget:data-mirror-widget
+  // 4) Mirror-flip helper button (mirror_text & atbash)
+  document.querySelectorAll("[data-mirror-widget]").forEach(function (box) {
+    const mid = box.getAttribute("data-mirror-widget");
+    const btn = box.querySelector('[data-mirror-toggle="' + mid + '"]');
+    const target = box.querySelector('[data-mirror-target="' + mid + '"]');
+    if (btn && target) {
+      btn.addEventListener("click", function () {
+        const active = target.classList.toggle("mirrored");
+        btn.textContent = active ? "🪞 已开启镜面翻转（再次点击还原）" : "🪞 镜面翻转辅助镜（点击照镜）";
+      });
+    }
+  });
+
+
+// @widget:data-rail-widget
+  // 5) Rail Fence zigzag scratchpad visualizer
+  document.querySelectorAll("[data-rail-widget]").forEach(function (box) {
+    const rid = box.getAttribute("data-rail-widget");
+    const ct = box.getAttribute("data-rail-ct") || "";
+    const valEl = box.querySelector('[data-rail-val="' + rid + '"]');
+    const board = box.querySelector('[data-rail-board="' + rid + '"]');
+    let rails = 3;
+    function renderRail() {
+      if (valEl) valEl.textContent = String(rails);
+      if (!board) return;
+      const n = ct.length;
+      const grid = Array.from({ length: rails }, function () { return Array(n).fill("·"); });
+      let r = 0, dir = 1;
+      for (let i = 0; i < n; i++) {
+        grid[r][i] = "○";
+        if (r === 0) dir = 1;
+        else if (r === rails - 1) dir = -1;
+        r += dir;
+      }
+      board.textContent = grid.map(function (row, idx) { return "栏" + (idx + 1) + "  " + row.join(" "); }).join("\\n");
+    }
+    const dec = box.querySelector('[data-rail-dec="' + rid + '"]');
+    const inc = box.querySelector('[data-rail-inc="' + rid + '"]');
+    if (dec) dec.addEventListener("click", function () { rails = Math.max(2, rails - 1); renderRail(); });
+    if (inc) inc.addEventListener("click", function () { rails = Math.min(6, rails + 1); renderRail(); });
+    renderRail();
+  });
+
+
+// @widget:data-cardan-widget
   // 8) Mastermind 1: Cardan Grille Rotatable Architectural Stencil
-  document.querySelectorAll("[data-cardan-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-cardan-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-cardan-widget");
     const size = parseInt(box.getAttribute("data-cg-size") || "5", 10);
     const baseHoles = JSON.parse(box.getAttribute("data-cg-holes") || "[]");
@@ -5364,46 +5446,48 @@ def render_puzzle_card_html(
     const readoutEl = box.querySelector('[data-cg-readout="' + wid + '"]');
     let visualDeg = 0;
 
-    function rotateCW(r, c, deg) {{
+    function rotateCW(r, c, deg) {
       const norm = ((deg % 360) + 360) % 360;
       if (norm === 0) return [r, c];
       if (norm === 90) return [c, size - 1 - r];
       if (norm === 180) return [size - 1 - r, size - 1 - c];
       return [size - 1 - c, r];
-    }}
+    }
 
-    function renderGrille() {{
+    function renderGrille() {
       const norm = ((visualDeg % 360) + 360) % 360;
       if (mask) mask.style.transform = "rotate(" + visualDeg + "deg)";
       if (angleEl) angleEl.textContent = norm + "°";
-      const rotated = baseHoles.map(function (pt) {{
+      const rotated = baseHoles.map(function (pt) {
         return rotateCW(pt[0], pt[1], norm);
-      }}).sort(function (a, b) {{
+      }).sort(function (a, b) {
         return a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1];
-      }});
-      const litSet = {{}};
-      rotated.forEach(function (pt) {{ litSet[pt[0] + "," + pt[1]] = true; }});
-      box.querySelectorAll(".cg-cell").forEach(function (cell) {{
+      });
+      const litSet = {};
+      rotated.forEach(function (pt) { litSet[pt[0] + "," + pt[1]] = true; });
+      box.querySelectorAll(".cg-cell").forEach(function (cell) {
         const key = cell.getAttribute("data-cg-r") + "," + cell.getAttribute("data-cg-c");
         cell.classList.toggle("cg-lit", Boolean(litSet[key]));
-      }});
-      const seq = rotated.map(function (pt) {{
+      });
+      const seq = rotated.map(function (pt) {
         return (grid[pt[0]] && grid[pt[0]][pt[1]]) ? grid[pt[0]][pt[1]] : "";
-      }}).join("");
+      }).join("");
       if (readoutEl) readoutEl.textContent = seq;
-    }}
+    }
 
     const cwBtn = box.querySelector('[data-cg-cw="' + wid + '"]');
     const ccwBtn = box.querySelector('[data-cg-ccw="' + wid + '"]');
     const rstBtn = box.querySelector('[data-cg-reset="' + wid + '"]');
-    if (cwBtn) cwBtn.addEventListener("click", function () {{ visualDeg += 90; renderGrille(); }});
-    if (ccwBtn) ccwBtn.addEventListener("click", function () {{ visualDeg -= 90; renderGrille(); }});
-    if (rstBtn) rstBtn.addEventListener("click", function () {{ visualDeg = 0; renderGrille(); }});
+    if (cwBtn) cwBtn.addEventListener("click", function () { visualDeg += 90; renderGrille(); });
+    if (ccwBtn) ccwBtn.addEventListener("click", function () { visualDeg -= 90; renderGrille(); });
+    if (rstBtn) rstBtn.addEventListener("click", function () { visualDeg = 0; renderGrille(); });
     renderGrille();
-  }});
+  });
 
+
+// @widget:data-depth-widget
   // 9) Mastermind 2: Depth Strata Optical Focus Ring
-  document.querySelectorAll("[data-depth-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-depth-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-depth-widget");
     const range = box.querySelector('[data-ds-range="' + wid + '"]');
     const valEl = box.querySelector('[data-ds-val="' + wid + '"]');
@@ -5414,27 +5498,27 @@ def render_puzzle_card_html(
     const layers = box.querySelectorAll(".ds-layer");
     const collected = [];
 
-    function renderTray() {{
+    function renderTray() {
       if (trayEl) trayEl.textContent = collected.length ? collected.join("") : "（合焦后点击亮起卡片可依次暂存）";
-    }}
+    }
 
-    function updateFocus() {{
+    function updateFocus() {
       const v = parseInt(range ? range.value : "50", 10);
       if (valEl) valEl.textContent = String(v);
-      layers.forEach(function (ly) {{
+      layers.forEach(function (ly) {
         const target = parseInt(ly.getAttribute("data-ds-target") || "50", 10);
         const isDecoy = ly.getAttribute("data-ds-decoy") === "true";
         const dist = Math.abs(v - target);
         const lockEl = ly.querySelector("[data-ds-lock]");
         const fragEl = ly.querySelector(".ds-frag-text");
-        if (isDecoy) {{
+        if (isDecoy) {
           const blurPx = Math.max(1.8, Math.min(13, dist * 0.42));
           const op = Math.max(0.08, 0.76 - dist / 26);
           if (fragEl) fragEl.style.filter = "blur(" + blurPx.toFixed(1) + "px)";
           ly.style.opacity = op.toFixed(2);
           ly.classList.toggle("ds-near-peak", dist <= 3);
           if (lockEl) lockEl.textContent = dist <= 3 ? "⚠ 虚影重影" : "失焦";
-        }} else {{
+        } else {
           const locked = dist <= 2;
           const blurPx = locked ? 0 : Math.min(14, (dist - 1) * 0.44);
           const op = locked ? 1 : Math.max(0.10, 1 - dist / 24);
@@ -5442,39 +5526,41 @@ def render_puzzle_card_html(
           ly.style.opacity = op.toFixed(2);
           ly.classList.toggle("ds-in-focus", locked);
           if (lockEl) lockEl.textContent = locked ? "● 合焦 LOCKED" : "失焦";
-        }}
-      }});
-    }}
+        }
+      });
+    }
 
-    layers.forEach(function (ly) {{
-      ly.addEventListener("click", function () {{
+    layers.forEach(function (ly) {
+      ly.addEventListener("click", function () {
         if (!ly.classList.contains("ds-in-focus")) return;
         const frag = ly.getAttribute("data-ds-frag") || "";
-        if (frag) {{
+        if (frag) {
           collected.push(frag);
           renderTray();
-        }}
-      }});
-    }});
+        }
+      });
+    });
 
     if (range) range.addEventListener("input", updateFocus);
-    if (decBtn && range) decBtn.addEventListener("click", function () {{
+    if (decBtn && range) decBtn.addEventListener("click", function () {
       range.value = String(Math.max(0, parseInt(range.value, 10) - 1));
       updateFocus();
-    }});
-    if (incBtn && range) incBtn.addEventListener("click", function () {{
+    });
+    if (incBtn && range) incBtn.addEventListener("click", function () {
       range.value = String(Math.min(100, parseInt(range.value, 10) + 1));
       updateFocus();
-    }});
-    if (clearBtn) clearBtn.addEventListener("click", function () {{
+    });
+    if (clearBtn) clearBtn.addEventListener("click", function () {
       collected.length = 0;
       renderTray();
-    }});
+    });
     updateFocus();
-  }});
+  });
 
+
+// @widget:data-vigenere-widget
   // 10) Mastermind 3: Vigenere Deduction Helper
-  document.querySelectorAll("[data-vigenere-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-vigenere-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-vigenere-widget");
     const ct = box.getAttribute("data-vig-ct") || "";
     const keyInput = box.querySelector('[data-vig-key="' + wid + '"]');
@@ -5482,22 +5568,22 @@ def render_puzzle_card_html(
     const tableWrap = box.querySelector('[data-vig-table="' + wid + '"]');
     const previewEl = box.querySelector('[data-vig-preview="' + wid + '"]');
 
-    function renderVig() {{
+    function renderVig() {
       const raw = (keyInput ? keyInput.value : "").toUpperCase().replace(/[^A-Z]/g, "");
-      if (!raw) {{
+      if (!raw) {
         if (tableWrap) tableWrap.innerHTML = '<div class="vig-placeholder">在上方输入你的推理拼音密钥，即可实时对照逐位逆推结果。</div>';
         if (previewEl) previewEl.textContent = "—";
         return;
-      }}
+      }
       let ctRow = "<th>密文</th>";
       let kRow = "<th>密钥(移位)</th>";
       let ptRow = "<th>逆推明文</th>";
       let decoded = "";
       let ki = 0;
-      for (let i = 0; i < ct.length; i++) {{
+      for (let i = 0; i < ct.length; i++) {
         const ch = ct[i];
         const code = ch.charCodeAt(0);
-        if (code >= 65 && code <= 90) {{
+        if (code >= 65 && code <= 90) {
           const kch = raw[ki % raw.length];
           const shift = kch.charCodeAt(0) - 65;
           const pch = String.fromCharCode(((code - 65 - shift + 26) % 26) + 65);
@@ -5506,100 +5592,104 @@ def render_puzzle_card_html(
           kRow += "<td>-" + kch + "(" + shift + ")</td>";
           ptRow += "<td>" + pch + "</td>";
           ki++;
-        }} else {{
+        } else {
           decoded += ch;
           ctRow += "<td>" + ch + "</td>";
           kRow += "<td>·</td>";
           ptRow += "<td>" + ch + "</td>";
-        }}
-      }}
-      if (tableWrap) {{
+        }
+      }
+      if (tableWrap) {
         tableWrap.innerHTML =
           '<table class="vig-map-table"><tbody>' +
           '<tr class="vig-row-ct">' + ctRow + "</tr>" +
           '<tr class="vig-row-key">' + kRow + "</tr>" +
           '<tr class="vig-row-pt">' + ptRow + "</tr>" +
           "</tbody></table>";
-      }}
+      }
       if (previewEl) previewEl.textContent = decoded;
-    }}
+    }
 
     if (keyInput) keyInput.addEventListener("input", renderVig);
-    if (clearBtn && keyInput) clearBtn.addEventListener("click", function () {{
+    if (clearBtn && keyInput) clearBtn.addEventListener("click", function () {
       keyInput.value = "";
       renderVig();
-    }});
-  }});
+    });
+  });
 
+
+// @widget:data-logic-widget
   // 11) Mastermind 4: Knights & Knaves Suspect Elimination + Hypothesis Board
-  document.querySelectorAll("[data-logic-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-logic-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-logic-widget");
     const total = parseInt(box.getAttribute("data-mlc-total") || "5", 10);
     const remainEl = box.querySelector('[data-mlc-remain="' + wid + '"]');
     const resetBtn = box.querySelector('[data-mlc-reset="' + wid + '"]');
     const cards = box.querySelectorAll(".mlc-card");
 
-    function updateRemain() {{
+    function updateRemain() {
       let elim = 0;
-      cards.forEach(function (c) {{ if (c.classList.contains("eliminated")) elim++; }});
+      cards.forEach(function (c) { if (c.classList.contains("eliminated")) elim++; });
       const left = total - elim;
-      if (remainEl) {{
+      if (remainEl) {
         remainEl.textContent = left + " / " + total;
         remainEl.classList.toggle("mlc-locked", left === 1);
-      }}
-    }}
+      }
+    }
 
-    function setHypState(btn, st) {{
+    function setHypState(btn, st) {
       btn.setAttribute("data-state", String(st));
       btn.classList.remove("hyp-true", "hyp-false");
-      if (st === 1) {{
+      if (st === 1) {
         btn.textContent = "假设：说真话 ✓";
         btn.classList.add("hyp-true");
-      }} else if (st === 2) {{
+      } else if (st === 2) {
         btn.textContent = "假设：在说谎 ✗";
         btn.classList.add("hyp-false");
-      }} else {{
+      } else {
         btn.textContent = "假设：未定";
-      }}
-    }}
+      }
+    }
 
-    cards.forEach(function (card) {{
+    cards.forEach(function (card) {
       const hypBtn = card.querySelector("[data-mlc-hyp]");
-      if (hypBtn) {{
-        hypBtn.addEventListener("click", function (ev) {{
+      if (hypBtn) {
+        hypBtn.addEventListener("click", function (ev) {
           ev.stopPropagation();
           const cur = parseInt(hypBtn.getAttribute("data-state") || "0", 10);
           setHypState(hypBtn, (cur + 1) % 3);
-        }});
-      }}
-      function toggle() {{
+        });
+      }
+      function toggle() {
         card.classList.toggle("eliminated");
         updateRemain();
-      }}
+      }
       card.addEventListener("click", toggle);
-      card.addEventListener("keydown", function (ev) {{
-        if (ev.key === "Enter" || ev.key === " ") {{
+      card.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
           toggle();
-        }}
-      }});
-    }});
+        }
+      });
+    });
 
-    if (resetBtn) {{
-      resetBtn.addEventListener("click", function () {{
-        cards.forEach(function (c) {{
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        cards.forEach(function (c) {
           c.classList.remove("eliminated");
           const b = c.querySelector("[data-mlc-hyp]");
           if (b) setHypState(b, 0);
-        }});
+        });
         updateRemain();
-      }});
-    }}
+      });
+    }
     updateRemain();
-  }});
+  });
 
+
+// @widget:data-mxor-widget
   // 12) Mastermind 5: Mirror XOR Reveal Vector Blueprint
-  document.querySelectorAll("[data-mxor-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-mxor-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-mxor-widget");
     const cw = parseFloat(box.getAttribute("data-mxor-w") || "640");
     const tol = parseFloat(box.getAttribute("data-mxor-tol") || "4.2");
@@ -5613,81 +5703,83 @@ def render_puzzle_card_html(
     const incBtn = box.querySelector('[data-mxor-inc="' + wid + '"]');
     const lineEls = box.querySelectorAll(".mxor-seg");
 
-    function isMirrorPair(a, b, axisPx) {{
+    function isMirrorPair(a, b, axisPx) {
       const mx1 = 2 * axisPx - a[0], my1 = a[1];
       const mx2 = 2 * axisPx - a[2], my2 = a[3];
       const d1 = Math.hypot(b[0] - mx1, b[1] - my1) <= tol && Math.hypot(b[2] - mx2, b[3] - my2) <= tol;
       if (d1) return true;
       return Math.hypot(b[0] - mx2, b[1] - my2) <= tol && Math.hypot(b[2] - mx1, b[3] - my1) <= tol;
-    }}
+    }
 
-    function renderMxor() {{
+    function renderMxor() {
       const pct = parseFloat(range ? range.value : "50");
       const axisPx = (pct / 100) * cw;
       if (pctEl) pctEl.textContent = pct.toFixed(1) + "%";
-      if (axisLine) {{
+      if (axisLine) {
         axisLine.setAttribute("x1", axisPx.toFixed(2));
         axisLine.setAttribute("x2", axisPx.toFixed(2));
-      }}
+      }
       const active = Boolean(toggle && toggle.checked);
-      if (!active) {{
-        lineEls.forEach(function (el) {{
+      if (!active) {
+        lineEls.forEach(function (el) {
           el.setAttribute("stroke", "#8fd7ef");
           el.setAttribute("stroke-width", "2.2");
           el.setAttribute("opacity", "0.88");
           el.removeAttribute("filter");
-        }});
+        });
         if (statsEl) statsEl.textContent = "未激活消影 · 共 " + segs.length + " 条矢量线";
         return;
-      }}
+      }
       const matched = new Array(segs.length).fill(false);
       let matchedCount = 0;
-      for (let i = 0; i < segs.length; i++) {{
+      for (let i = 0; i < segs.length; i++) {
         if (matched[i]) continue;
-        for (let j = i + 1; j < segs.length; j++) {{
+        for (let j = i + 1; j < segs.length; j++) {
           if (matched[j]) continue;
-          if (isMirrorPair(segs[i], segs[j], axisPx)) {{
+          if (isMirrorPair(segs[i], segs[j], axisPx)) {
             matched[i] = true;
             matched[j] = true;
             matchedCount += 2;
             break;
-          }}
-        }}
-      }}
+          }
+        }
+      }
       const isolated = segs.length - matchedCount;
-      lineEls.forEach(function (el, idx) {{
-        if (matched[idx]) {{
+      lineEls.forEach(function (el, idx) {
+        if (matched[idx]) {
           el.setAttribute("stroke", "#4c6478");
           el.setAttribute("stroke-width", "1.2");
           el.setAttribute("opacity", "0.06");
           el.removeAttribute("filter");
-        }} else {{
+        } else {
           el.setAttribute("stroke", "#ffd97d");
           el.setAttribute("stroke-width", "3.1");
           el.setAttribute("opacity", "1");
           el.setAttribute("filter", "url(#mxorGlow_" + wid + ")");
-        }}
-      }});
-      if (statsEl) {{
+        }
+      });
+      if (statsEl) {
         statsEl.textContent = "已消去对称线 " + matchedCount + " 条 · 显影孤立笔画 " + isolated + " 条";
-      }}
-    }}
+      }
+    }
 
     if (range) range.addEventListener("input", renderMxor);
     if (toggle) toggle.addEventListener("change", renderMxor);
-    if (decBtn && range) decBtn.addEventListener("click", function () {{
+    if (decBtn && range) decBtn.addEventListener("click", function () {
       range.value = Math.max(20, parseFloat(range.value) - 0.5).toFixed(1);
       renderMxor();
-    }});
-    if (incBtn && range) incBtn.addEventListener("click", function () {{
+    });
+    if (incBtn && range) incBtn.addEventListener("click", function () {
       range.value = Math.min(80, parseFloat(range.value) + 0.5).toFixed(1);
       renderMxor();
-    }});
+    });
     renderMxor();
-  }});
+  });
 
+
+// @widget:data-ana-widget
   // 13) Mastermind 6: Anamorphic Vanishing Point 3D Perspective Restoration
-  document.querySelectorAll("[data-ana-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-ana-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-ana-widget");
     const vx = parseFloat(box.getAttribute("data-ana-vx") || "0.5");
     const vy = parseFloat(box.getAttribute("data-ana-vy") || "0.5");
@@ -5705,7 +5797,7 @@ def render_puzzle_card_html(
     let ux = initX, uy = initY;
     let dragging = false;
 
-    function renderAna() {{
+    function renderAna() {
       const dx = ux - vx;
       const dy = uy - vy;
       const dist = Math.hypot(dx, dy);
@@ -5718,59 +5810,61 @@ def render_puzzle_card_html(
       const targetComp = 1 / (stretchY * Math.max(cosX, 0.2));
       const compY = 1 - smooth * (1 - targetComp);
       const sc = 0.86 + smooth * 0.24;
-      if (plane) {{
+      if (plane) {
         plane.style.transform =
           "rotateX(" + rotX.toFixed(2) + "deg) " +
           "rotateY(" + rotY.toFixed(2) + "deg) " +
           "rotateZ(" + rotZ.toFixed(2) + "deg) " +
           "scale(" + sc.toFixed(3) + ") " +
           "scaleY(" + compY.toFixed(3) + ")";
-      }}
+      }
       const isGold = smooth > 0.72;
-      strokes.forEach(function (el) {{
+      strokes.forEach(function (el) {
         el.setAttribute("stroke", isGold ? "#ffd97d" : "#6cd8f0");
         el.setAttribute("stroke-width", isGold ? "9.5" : "7.5");
         el.setAttribute("opacity", isGold ? "1" : "0.8");
-      }});
-      if (cross) {{
+      });
+      if (cross) {
         cross.style.left = (ux * 100).toFixed(1) + "%";
         cross.style.top = (uy * 100).toFixed(1) + "%";
-      }}
-      if (coordEl) {{
+      }
+      if (coordEl) {
         coordEl.textContent = "X " + Math.round(ux * 100) + "% · Y " + Math.round(uy * 100) + "%";
-      }}
+      }
       if (rx) rx.value = String(Math.round(ux * 100));
       if (ry) ry.value = String(Math.round(uy * 100));
-    }}
+    }
 
-    function setFromPointer(ev) {{
+    function setFromPointer(ev) {
       if (!pad) return;
       const rect = pad.getBoundingClientRect();
       ux = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
       uy = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
       renderAna();
-    }}
+    }
 
-    if (pad) {{
-      pad.addEventListener("pointerdown", function (ev) {{
+    if (pad) {
+      pad.addEventListener("pointerdown", function (ev) {
         dragging = true;
         pad.setPointerCapture(ev.pointerId);
         setFromPointer(ev);
-      }});
-      pad.addEventListener("pointermove", function (ev) {{
+      });
+      pad.addEventListener("pointermove", function (ev) {
         if (dragging) setFromPointer(ev);
-      }});
-      pad.addEventListener("pointerup", function () {{ dragging = false; }});
-      pad.addEventListener("pointercancel", function () {{ dragging = false; }});
-    }}
-    if (rx) rx.addEventListener("input", function () {{ ux = parseFloat(rx.value) / 100; renderAna(); }});
-    if (ry) ry.addEventListener("input", function () {{ uy = parseFloat(ry.value) / 100; renderAna(); }});
-    if (rst) rst.addEventListener("click", function () {{ ux = initX; uy = initY; renderAna(); }});
+      });
+      pad.addEventListener("pointerup", function () { dragging = false; });
+      pad.addEventListener("pointercancel", function () { dragging = false; });
+    }
+    if (rx) rx.addEventListener("input", function () { ux = parseFloat(rx.value) / 100; renderAna(); });
+    if (ry) ry.addEventListener("input", function () { uy = parseFloat(ry.value) / 100; renderAna(); });
+    if (rst) rst.addEventListener("click", function () { ux = initX; uy = initY; renderAna(); });
     renderAna();
-  }});
+  });
 
+
+// @widget:data-polar-widget
   // 14) Mastermind 7: Polar Semaphore Astrolabe Compass
-  document.querySelectorAll("[data-polar-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-polar-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-polar-widget");
     const sectors = parseInt(box.getAttribute("data-polar-sectors") || "13", 10);
     const dial = box.querySelector('[data-polar-dial="' + wid + '"]');
@@ -5786,20 +5880,20 @@ def render_puzzle_card_html(
     const runeBtns = box.querySelectorAll('[data-polar-rune="' + wid + '"]');
     let shift = 0;
 
-    function renderPolar() {{
+    function renderPolar() {
       const deg = shift * (360 / sectors);
       if (dial) dial.style.transform = "rotate(" + deg.toFixed(2) + "deg)";
       if (shiftEl) shiftEl.textContent = "+" + shift;
       if (angleEl) angleEl.textContent = "+" + shift + " 格（" + deg.toFixed(1) + "°）";
-    }}
+    }
 
-    if (decBtn) decBtn.addEventListener("click", function () {{ shift = (shift + sectors - 1) % sectors; renderPolar(); }});
-    if (incBtn) incBtn.addEventListener("click", function () {{ shift = (shift + 1) % sectors; renderPolar(); }});
-    if (rstBtn) rstBtn.addEventListener("click", function () {{ shift = 0; renderPolar(); }});
+    if (decBtn) decBtn.addEventListener("click", function () { shift = (shift + sectors - 1) % sectors; renderPolar(); });
+    if (incBtn) incBtn.addEventListener("click", function () { shift = (shift + 1) % sectors; renderPolar(); });
+    if (rstBtn) rstBtn.addEventListener("click", function () { shift = 0; renderPolar(); });
 
-    runeBtns.forEach(function (btn) {{
-      btn.addEventListener("click", function () {{
-        runeBtns.forEach(function (b) {{ b.classList.remove("is-active"); }});
+    runeBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        runeBtns.forEach(function (b) { b.classList.remove("is-active"); });
         btn.classList.add("is-active");
         const ridx = btn.getAttribute("data-rune-idx") || "";
         const ring = parseInt(btn.getAttribute("data-rune-ring") || "0", 10);
@@ -5808,37 +5902,39 @@ def render_puzzle_card_html(
         const rDist = ring === 0 ? 118 : 78;
         const rx2 = 155 + rDist * Math.cos(rad);
         const ry2 = 155 + rDist * Math.sin(rad);
-        if (refRay) {{
+        if (refRay) {
           refRay.setAttribute("x2", rx2.toFixed(1));
           refRay.setAttribute("y2", ry2.toFixed(1));
-        }}
-        if (refDot) {{
+        }
+        if (refDot) {
           refDot.setAttribute("cx", rx2.toFixed(1));
           refDot.setAttribute("cy", ry2.toFixed(1));
-        }}
+        }
         if (refG) refG.setAttribute("opacity", "1");
-        if (selEl) {{
+        if (selEl) {
           selEl.textContent = "已投射符文 #" + ridx + "（" + (ring === 0 ? "外环青色 A–M" : "内环金色 N–Z") + "），请读取绿圈所指字母。";
-        }}
-      }});
-    }});
+        }
+      });
+    });
     renderPolar();
-  }});
+  });
+
+// @widget:data-vc-widget
   // 15) Cryptic Visual 1: Naor-Shamir 2-out-of-2 Visual Cryptography
-  function decodeBitsB64(b64, total) {{
+  function decodeBitsB64(b64, total) {
     const bin = atob(b64);
     const out = new Uint8Array(total);
     let k = 0;
-    for (let i = 0; i < bin.length && k < total; i++) {{
+    for (let i = 0; i < bin.length && k < total; i++) {
       const byte = bin.charCodeAt(i);
-      for (let b = 7; b >= 0 && k < total; b--) {{
+      for (let b = 7; b >= 0 && k < total; b--) {
         out[k++] = (byte >> b) & 1;
-      }}
-    }}
+      }
+    }
     return out;
-  }}
+  }
 
-  document.querySelectorAll("[data-vc-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-vc-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-vc-widget");
     const sw = parseInt(box.getAttribute("data-vc-w") || "40", 10);
     const sh = parseInt(box.getAttribute("data-vc-h") || "22", 10);
@@ -5869,33 +5965,33 @@ def render_puzzle_card_html(
     let dragging = false;
     let startPx = 0, startPy = 0, startDx = 0, startDy = 0;
 
-    function renderVC() {{
+    function renderVC() {
       if (!ctx) return;
       ctx.fillStyle = "#f4f6fa";
       ctx.fillRect(0, 0, cw, ch);
       ctx.fillStyle = "#090c12";
-      for (let r = 0; r < sh; r++) {{
-        for (let c = 0; c < sw; c++) {{
-          if (shareA[r * sw + c]) {{
+      for (let r = 0; r < sh; r++) {
+        for (let c = 0; c < sw; c++) {
+          if (shareA[r * sw + c]) {
             ctx.fillRect((padX + c) * scale, (padY + r) * scale, scale, scale);
-          }}
-        }}
-      }}
-      for (let r = 0; r < sh; r++) {{
-        for (let c = 0; c < sw; c++) {{
+          }
+        }
+      }
+      for (let r = 0; r < sh; r++) {
+        for (let c = 0; c < sw; c++) {
           const sr = rot180 ? (sh - 1 - r) : r;
           const sc = rot180 ? (sw - 1 - c) : c;
-          if (shareB[sr * sw + sc]) {{
+          if (shareB[sr * sw + sc]) {
             ctx.fillRect((padX + c + dx) * scale, (padY + r + dy) * scale, scale, scale);
-          }}
-        }}
-      }}
-      if (statusEl) {{
+          }
+        }
+      }
+      if (statusEl) {
         statusEl.textContent = "偏移: (" + (dx >= 0 ? "+" : "") + dx + "px, " + (dy >= 0 ? "+" : "") + dy + "px) · " + (rot180 ? "倒置 180°" : "正位");
-      }}
-    }}
+      }
+    }
 
-    canvas.addEventListener("pointerdown", function (ev) {{
+    canvas.addEventListener("pointerdown", function (ev) {
       dragging = true;
       canvas.focus();
       canvas.setPointerCapture(ev.pointerId);
@@ -5905,8 +6001,8 @@ def render_puzzle_card_html(
       startDx = dx;
       startDy = dy;
       canvas._scaleRatio = cw / rect.width;
-    }});
-    canvas.addEventListener("pointermove", function (ev) {{
+    });
+    canvas.addEventListener("pointermove", function (ev) {
       if (!dragging) return;
       const ratio = canvas._scaleRatio || 1;
       const deltaX = Math.round(((ev.clientX - startPx) * ratio) / scale);
@@ -5914,26 +6010,28 @@ def render_puzzle_card_html(
       dx = Math.max(-padX, Math.min(padX, startDx + deltaX));
       dy = Math.max(-padY, Math.min(padY, startDy + deltaY));
       renderVC();
-    }});
-    canvas.addEventListener("pointerup", function () {{ dragging = false; }});
-    canvas.addEventListener("pointercancel", function () {{ dragging = false; }});
-    canvas.addEventListener("keydown", function (ev) {{
-      if (ev.key === "ArrowLeft") {{ ev.preventDefault(); dx = Math.max(-padX, dx - 1); renderVC(); }}
-      else if (ev.key === "ArrowRight") {{ ev.preventDefault(); dx = Math.min(padX, dx + 1); renderVC(); }}
-      else if (ev.key === "ArrowUp") {{ ev.preventDefault(); dy = Math.max(-padY, dy - 1); renderVC(); }}
-      else if (ev.key === "ArrowDown") {{ ev.preventDefault(); dy = Math.min(padY, dy + 1); renderVC(); }}
-    }});
-    if (flipBtn) flipBtn.addEventListener("click", function () {{ rot180 = !rot180; renderVC(); }});
-    if (resetBtn) resetBtn.addEventListener("click", function () {{ dx = initDx; dy = initDy; rot180 = initRot; renderVC(); }});
+    });
+    canvas.addEventListener("pointerup", function () { dragging = false; });
+    canvas.addEventListener("pointercancel", function () { dragging = false; });
+    canvas.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowLeft") { ev.preventDefault(); dx = Math.max(-padX, dx - 1); renderVC(); }
+      else if (ev.key === "ArrowRight") { ev.preventDefault(); dx = Math.min(padX, dx + 1); renderVC(); }
+      else if (ev.key === "ArrowUp") { ev.preventDefault(); dy = Math.max(-padY, dy - 1); renderVC(); }
+      else if (ev.key === "ArrowDown") { ev.preventDefault(); dy = Math.min(padY, dy + 1); renderVC(); }
+    });
+    if (flipBtn) flipBtn.addEventListener("click", function () { rot180 = !rot180; renderVC(); });
+    if (resetBtn) resetBtn.addEventListener("click", function () { dx = initDx; dy = initDy; rot180 = initRot; renderVC(); });
     renderVC();
-  }});
+  });
 
+
+// @widget:data-rgb-widget
   // 16) Cryptic Visual 2: RGB Optical Three-Primary Filter Lenses
-  document.querySelectorAll("[data-rgb-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-rgb-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-rgb-widget");
     const cw = parseInt(box.getAttribute("data-rgb-w") || "560", 10);
     const ch = parseInt(box.getAttribute("data-rgb-h") || "220", 10);
-    const chData = JSON.parse(box.getAttribute("data-rgb-data") || "{{}}");
+    const chData = JSON.parse(box.getAttribute("data-rgb-data") || "{}");
     const canvas = box.querySelector('[data-rgb-canvas="' + wid + '"]');
     const resetBtn = box.querySelector('[data-rgb-reset="' + wid + '"]');
     if (!canvas) return;
@@ -5948,61 +6046,61 @@ def render_puzzle_card_html(
     octx.fillRect(0, 0, cw, ch);
     octx.globalCompositeOperation = "lighter";
     octx.lineCap = "round";
-    const colors = {{ r: "#ff0000", g: "#00ff00", b: "#0000ff" }};
-    ["r", "g", "b"].forEach(function (k) {{
-      const info = chData[k] || {{}};
+    const colors = { r: "#ff0000", g: "#00ff00", b: "#0000ff" };
+    ["r", "g", "b"].forEach(function (k) {
+      const info = chData[k] || {};
       octx.strokeStyle = colors[k];
       octx.lineWidth = 2.6;
-      (info.distractor_segments || []).forEach(function (s) {{
+      (info.distractor_segments || []).forEach(function (s) {
         octx.beginPath();
         octx.moveTo(s[0], s[1]);
         octx.lineTo(s[2], s[3]);
         octx.stroke();
-      }});
+      });
       octx.lineWidth = 4.2;
-      (info.text_segments || []).forEach(function (s) {{
+      (info.text_segments || []).forEach(function (s) {
         octx.beginPath();
         octx.moveTo(s[0], s[1]);
         octx.lineTo(s[2], s[3]);
         octx.stroke();
-      }});
-    }});
+      });
+    });
     const baseImg = octx.getImageData(0, 0, cw, ch);
 
     const lenses = [
-      {{ id: "r", label: "R", x: 86, y: 54, r: 58, stroke: "#ff5a6b" }},
-      {{ id: "g", label: "G", x: cw - 86, y: 54, r: 58, stroke: "#5ef284" }},
-      {{ id: "b", label: "B", x: Math.round(cw / 2), y: ch - 46, r: 58, stroke: "#58b8ff" }}
+      { id: "r", label: "R", x: 86, y: 54, r: 58, stroke: "#ff5a6b" },
+      { id: "g", label: "G", x: cw - 86, y: 54, r: 58, stroke: "#5ef284" },
+      { id: "b", label: "B", x: Math.round(cw / 2), y: ch - 46, r: 58, stroke: "#58b8ff" }
     ];
     let activeLens = null;
 
-    function renderRGB() {{
+    function renderRGB() {
       const frame = new ImageData(new Uint8ClampedArray(baseImg.data), cw, ch);
       const d = frame.data;
-      for (let i = 0; i < lenses.length; i++) {{
+      for (let i = 0; i < lenses.length; i++) {
         const L = lenses[i];
         const x0 = Math.max(0, Math.floor(L.x - L.r));
         const x1 = Math.min(cw - 1, Math.ceil(L.x + L.r));
         const y0 = Math.max(0, Math.floor(L.y - L.r));
         const y1 = Math.min(ch - 1, Math.ceil(L.y + L.r));
         const r2 = L.r * L.r;
-        for (let py = y0; py <= y1; py++) {{
+        for (let py = y0; py <= y1; py++) {
           const dy = py - L.y;
-          for (let px = x0; px <= x1; px++) {{
+          for (let px = x0; px <= x1; px++) {
             const dx = px - L.x;
-            if (dx * dx + dy * dy <= r2) {{
+            if (dx * dx + dy * dy <= r2) {
               const idx = (py * cw + px) * 4;
               const val = L.id === "r" ? baseImg.data[idx] : (L.id === "g" ? baseImg.data[idx + 1] : baseImg.data[idx + 2]);
               const boosted = val > 24 ? 255 : 14;
               d[idx] = L.id === "r" ? boosted : (val > 24 ? 210 : 12);
               d[idx + 1] = L.id === "g" ? boosted : (val > 24 ? 210 : 12);
               d[idx + 2] = L.id === "b" ? boosted : (val > 24 ? 210 : 12);
-            }}
-          }}
-        }}
-      }}
+            }
+          }
+        }
+      }
       ctx.putImageData(frame, 0, 0);
-      lenses.forEach(function (L) {{
+      lenses.forEach(function (L) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(L.x, L.y, L.r, 0, Math.PI * 2);
@@ -6013,61 +6111,63 @@ def render_puzzle_card_html(
         ctx.font = "bold 12px monospace";
         ctx.fillText(L.label, L.x - 4, L.y - L.r + 14);
         ctx.restore();
-      }});
-    }}
+      });
+    }
 
-    function getCanvasPt(ev) {{
+    function getCanvasPt(ev) {
       const rect = canvas.getBoundingClientRect();
-      return {{
+      return {
         x: ((ev.clientX - rect.left) * cw) / rect.width,
         y: ((ev.clientY - rect.top) * ch) / rect.height
-      }};
-    }}
+      };
+    }
 
-    canvas.addEventListener("pointerdown", function (ev) {{
+    canvas.addEventListener("pointerdown", function (ev) {
       const pt = getCanvasPt(ev);
-      for (let i = lenses.length - 1; i >= 0; i--) {{
+      for (let i = lenses.length - 1; i >= 0; i--) {
         const L = lenses[i];
-        if (Math.hypot(pt.x - L.x, pt.y - L.y) <= L.r) {{
+        if (Math.hypot(pt.x - L.x, pt.y - L.y) <= L.r) {
           activeLens = L;
           canvas.setPointerCapture(ev.pointerId);
           break;
-        }}
-      }}
-    }});
-    canvas.addEventListener("pointermove", function (ev) {{
+        }
+      }
+    });
+    canvas.addEventListener("pointermove", function (ev) {
       if (!activeLens) return;
       const pt = getCanvasPt(ev);
       activeLens.x = Math.max(20, Math.min(cw - 20, pt.x));
       activeLens.y = Math.max(20, Math.min(ch - 20, pt.y));
       renderRGB();
-    }});
-    canvas.addEventListener("pointerup", function () {{ activeLens = null; }});
-    canvas.addEventListener("pointercancel", function () {{ activeLens = null; }});
+    });
+    canvas.addEventListener("pointerup", function () { activeLens = null; });
+    canvas.addEventListener("pointercancel", function () { activeLens = null; });
 
-    box.querySelectorAll('[data-rgb-focus^="' + wid + ':"]').forEach(function (btn) {{
-      btn.addEventListener("click", function () {{
+    box.querySelectorAll('[data-rgb-focus^="' + wid + ':"]').forEach(function (btn) {
+      btn.addEventListener("click", function () {
         const k = btn.getAttribute("data-rgb-focus").split(":")[1];
-        lenses.forEach(function (L) {{
-          if (L.id === k) {{ L.x = Math.round(cw / 2); L.y = Math.round(ch / 2); }}
-          else if (L.id === "r") {{ L.x = 70; L.y = 48; }}
-          else if (L.id === "g") {{ L.x = cw - 70; L.y = 48; }}
-          else {{ L.x = 70; L.y = ch - 44; }}
-        }});
+        lenses.forEach(function (L) {
+          if (L.id === k) { L.x = Math.round(cw / 2); L.y = Math.round(ch / 2); }
+          else if (L.id === "r") { L.x = 70; L.y = 48; }
+          else if (L.id === "g") { L.x = cw - 70; L.y = 48; }
+          else { L.x = 70; L.y = ch - 44; }
+        });
         renderRGB();
-      }});
-    }});
-    if (resetBtn) resetBtn.addEventListener("click", function () {{
+      });
+    });
+    if (resetBtn) resetBtn.addEventListener("click", function () {
       lenses[0].x = 86; lenses[0].y = 54;
       lenses[1].x = cw - 86; lenses[1].y = 54;
       lenses[2].x = Math.round(cw / 2); lenses[2].y = ch - 46;
       renderRGB();
-    }});
+    });
     renderRGB();
-  }});
+  });
 
+
+// @widget:data-scytale-widget
   // 17) Cryptic Visual 3: Spartan Scytale Cylinder Wrap
-  document.querySelectorAll("[data-scytale-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-scytale-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-scytale-widget");
     const ribbon = box.getAttribute("data-scy-ribbon") || "";
     const range = box.querySelector('[data-scy-range="' + wid + '"]');
@@ -6076,70 +6176,74 @@ def render_puzzle_card_html(
     const decBtn = box.querySelector('[data-scy-dec="' + wid + '"]');
     const incBtn = box.querySelector('[data-scy-inc="' + wid + '"]');
 
-    function renderScytale() {{
+    function renderScytale() {
       const c = Math.max(2, parseInt(range ? range.value : "4", 10));
       if (valEl) valEl.textContent = String(c);
       if (!cyl) return;
       const cols = Math.max(1, Math.ceil(ribbon.length / c));
       const padded = ribbon.padEnd(c * cols, "·");
       let html = "";
-      for (let r = 0; r < c; r++) {{
+      for (let r = 0; r < c; r++) {
         let rowStr = "";
-        for (let col = 0; col < cols; col++) {{
+        for (let col = 0; col < cols; col++) {
           rowStr += padded[col * c + r] || "·";
-        }}
+        }
         html += '<div class="scy-face-row"><span class="scy-face-idx">面 ' + (r + 1) + '</span><span>' + rowStr + '</span></div>';
-      }}
+      }
       cyl.innerHTML = html;
-    }}
+    }
     if (range) range.addEventListener("input", renderScytale);
-    if (decBtn && range) decBtn.addEventListener("click", function () {{
+    if (decBtn && range) decBtn.addEventListener("click", function () {
       range.value = String(Math.max(parseInt(range.min, 10), parseInt(range.value, 10) - 1));
       renderScytale();
-    }});
-    if (incBtn && range) incBtn.addEventListener("click", function () {{
+    });
+    if (incBtn && range) incBtn.addEventListener("click", function () {
       range.value = String(Math.min(parseInt(range.max, 10), parseInt(range.value, 10) + 1));
       renderScytale();
-    }});
+    });
     renderScytale();
-  }});
+  });
 
+
+// @widget:data-arch-widget
   // 18) Cryptic Visual 4: Architecture as Code Draft Inputs
-  document.querySelectorAll("[data-arch-widget]").forEach(function (box) {{
+  document.querySelectorAll("[data-arch-widget]").forEach(function (box) {
     const wid = box.getAttribute("data-arch-widget");
     const inputs = box.querySelectorAll('[data-arch-input="' + wid + '"]');
     const previewEl = box.querySelector('[data-arch-preview="' + wid + '"]');
     const clearBtn = box.querySelector('[data-arch-clear="' + wid + '"]');
 
-    function updateArchPreview() {{
+    function updateArchPreview() {
       let out = "";
       let any = false;
-      inputs.forEach(function (inp) {{
+      inputs.forEach(function (inp) {
         const v = (inp.value || "").toUpperCase().replace(/[^A-Z]/g, "");
         inp.value = v;
         if (v) any = true;
         out += v || "_";
-      }});
+      });
       if (previewEl) previewEl.textContent = any ? out : "（逐格填入字母）";
-    }}
+    }
 
-    inputs.forEach(function (inp, idx) {{
-      inp.addEventListener("input", function () {{
+    inputs.forEach(function (inp, idx) {
+      inp.addEventListener("input", function () {
         updateArchPreview();
         if (inp.value && idx + 1 < inputs.length) inputs[idx + 1].focus();
-      }});
-      inp.addEventListener("keydown", function (ev) {{
+      });
+      inp.addEventListener("keydown", function (ev) {
         if (ev.key === "Backspace" && !inp.value && idx > 0) inputs[idx - 1].focus();
-      }});
-    }});
-    if (clearBtn) clearBtn.addEventListener("click", function () {{
-      inputs.forEach(function (inp) {{ inp.value = ""; }});
+      });
+    });
+    if (clearBtn) clearBtn.addEventListener("click", function () {
+      inputs.forEach(function (inp) { inp.value = ""; });
       updateArchPreview();
-    }});
-  }});
+    });
+  });
 
+
+// @widget:data-pn-trace-widget
   // 19) Photo-Native 1: Tracing Overlay (draggable, rotatable, scalable, flippable blueprint sheet)
-  document.querySelectorAll("[data-pn-trace-widget]").forEach(function (wrap) {{
+  document.querySelectorAll("[data-pn-trace-widget]").forEach(function (wrap) {
     const cfgEl = wrap.querySelector("[data-pn-trace-config]");
     const stage = wrap.querySelector("[data-trace-stage]");
     const sheet = wrap.querySelector("[data-trace-sheet]");
@@ -6153,24 +6257,24 @@ def render_puzzle_card_html(
     if (!cfgEl || !stage || !sheet) return;
 
     let cfg;
-    try {{ cfg = JSON.parse(cfgEl.textContent || "{{}}"); }} catch (_) {{ return; }}
-    const state = {{
+    try { cfg = JSON.parse(cfgEl.textContent || "{}"); } catch (_) { return; }
+    const state = {
       x: Number(cfg.init_x || 0.5),
       y: Number(cfg.init_y || 0.5),
       angle: Number(cfg.init_angle || 0),
       scale: Number(cfg.init_scale || 1),
       flipped: Boolean(cfg.init_flipped),
       locked: false
-    }};
+    };
 
-    function clamp(v, lo, hi) {{ return Math.max(lo, Math.min(hi, v)); }}
-    function normAngle(a) {{ return ((a + 180) % 360 + 360) % 360 - 180; }}
-    function angDiff(a, b) {{
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function normAngle(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+    function angDiff(a, b) {
       const d = Math.abs(normAngle(a) - normAngle(b));
       return Math.min(d, 360 - d);
-    }}
+    }
 
-    function renderSheet() {{
+    function renderSheet() {
       sheet.style.left = (state.x * 100).toFixed(3) + "%";
       sheet.style.top = (state.y * 100).toFixed(3) + "%";
       const sx = state.flipped ? -state.scale : state.scale;
@@ -6180,15 +6284,15 @@ def render_puzzle_card_html(
       if (scaleSlider) scaleSlider.value = String(state.scale.toFixed(2));
       if (angleVal) angleVal.textContent = state.angle.toFixed(1) + "°";
       if (scaleVal) scaleVal.textContent = state.scale.toFixed(2) + "x";
-      if (flipBtn) {{
+      if (flipBtn) {
         flipBtn.classList.toggle("flip-active", state.flipped);
         flipBtn.textContent = state.flipped ? "水平翻转描图纸（已镜像）" : "水平翻转描图纸";
-      }}
-    }}
+      }
+    }
 
     let dragging = false;
     let startPtrX = 0, startPtrY = 0, startX = 0, startY = 0;
-    sheet.addEventListener("pointerdown", function (ev) {{
+    sheet.addEventListener("pointerdown", function (ev) {
       if (state.locked) return;
       dragging = true;
       startPtrX = ev.clientX;
@@ -6197,35 +6301,35 @@ def render_puzzle_card_html(
       startY = state.y;
       sheet.setPointerCapture(ev.pointerId);
       ev.preventDefault();
-    }});
-    sheet.addEventListener("pointermove", function (ev) {{
+    });
+    sheet.addEventListener("pointermove", function (ev) {
       if (!dragging) return;
       const rect = stage.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       state.x = clamp(startX + (ev.clientX - startPtrX) / rect.width, 0.04, 0.96);
       state.y = clamp(startY + (ev.clientY - startPtrY) / rect.height, 0.04, 0.96);
       renderSheet();
-    }});
-    function stopDrag() {{ dragging = false; }}
+    });
+    function stopDrag() { dragging = false; }
     sheet.addEventListener("pointerup", stopDrag);
     sheet.addEventListener("pointercancel", stopDrag);
 
-    if (angleSlider) angleSlider.addEventListener("input", function () {{
+    if (angleSlider) angleSlider.addEventListener("input", function () {
       if (state.locked) return;
       state.angle = Number(angleSlider.value);
       renderSheet();
-    }});
-    if (scaleSlider) scaleSlider.addEventListener("input", function () {{
+    });
+    if (scaleSlider) scaleSlider.addEventListener("input", function () {
       if (state.locked) return;
       state.scale = Number(scaleSlider.value);
       renderSheet();
-    }});
-    if (flipBtn) flipBtn.addEventListener("click", function () {{
+    });
+    if (flipBtn) flipBtn.addEventListener("click", function () {
       if (state.locked) return;
       state.flipped = !state.flipped;
       renderSheet();
-    }});
-    if (resetBtn) resetBtn.addEventListener("click", function () {{
+    });
+    if (resetBtn) resetBtn.addEventListener("click", function () {
       state.locked = false;
       sheet.classList.remove("locked");
       state.x = Number(cfg.init_x || 0.5);
@@ -6234,9 +6338,9 @@ def render_puzzle_card_html(
       state.scale = Number(cfg.init_scale || 1);
       state.flipped = Boolean(cfg.init_flipped);
       renderSheet();
-    }});
+    });
 
-    document.addEventListener("keydown", function (ev) {{
+    document.addEventListener("keydown", function (ev) {
       if (state.locked) return;
       if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
       const step = ev.shiftKey ? 0.015 : 0.004;
@@ -6251,26 +6355,26 @@ def render_puzzle_card_html(
       else if (ev.key === "-" || ev.key === "_") state.scale = clamp(state.scale - 0.02, 0.50, 1.60);
       else if (ev.key === "f" || ev.key === "F") state.flipped = !state.flipped;
       else changed = false;
-      if (changed) {{
+      if (changed) {
         ev.preventDefault();
         renderSheet();
-      }}
-    }});
+      }
+    });
 
-    if (confirmBtn) confirmBtn.addEventListener("click", function () {{
-      const tol = cfg.tolerances || {{ pos: 0.030, angle: 6.0, scale: 0.08 }};
+    if (confirmBtn) confirmBtn.addEventListener("click", function () {
+      const tol = cfg.tolerances || { pos: 0.030, angle: 6.0, scale: 0.08 };
       const posErr = Math.hypot(state.x - Number(cfg.target_x), state.y - Number(cfg.target_y));
       const angErr = angDiff(state.angle, Number(cfg.target_angle || 0));
       const sclErr = Math.abs(state.scale - Number(cfg.target_scale || 1.0));
       const flipOk = (state.flipped === Boolean(cfg.target_flipped));
-      if (posErr < tol.pos && angErr < tol.angle && sclErr < tol.scale && flipOk) {{
-        const solvedPayload = JSON.stringify({{
+      if (posErr < tol.pos && angErr < tol.angle && sclErr < tol.scale && flipOk) {
+        const solvedPayload = JSON.stringify({
           x: Number(state.x.toFixed(4)),
           y: Number(state.y.toFixed(4)),
           angle: Number(state.angle.toFixed(2)),
           scale: Number(state.scale.toFixed(3)),
           flipped: state.flipped
-        }});
+        });
         state.locked = true;
         state.x = Number(cfg.target_x);
         state.y = Number(cfg.target_y);
@@ -6280,24 +6384,26 @@ def render_puzzle_card_html(
         renderSheet();
         sheet.classList.add("locked");
         triggerUnlock(solvedPayload, "描图纸严丝合缝咬合建筑实景！①②③ 取景准星已发光锁定。");
-      }} else {{
-        if (feedback) {{
+      } else {
+        if (feedback) {
           feedback.className = "feedback err";
           feedback.textContent = "贴合未通过：请继续紧盯建筑实景的窗棂、飞檐与柱廊比例，核对位置、旋转角、缩放或镜像正反面。";
-        }}
-        notifyParent({{
+        }
+        notifyParent({
           type: "city_geo_puzzle:wrong_answer",
           puzzle_id: PUZZLE_ID,
           answer: "TRACE_MISS",
           hints_used: revealedHintCount
-        }});
-      }}
-    }});
+        });
+      }
+    });
     renderSheet();
-  }});
+  });
 
+
+// @widget:data-pn-witness-widget
   // 20) Photo-Native 2: Witness Trace (dual-rule: mandatory stars + BFS dual-color region separation)
-  document.querySelectorAll("[data-pn-witness-widget]").forEach(function (wrap) {{
+  document.querySelectorAll("[data-pn-witness-widget]").forEach(function (wrap) {
     const cfgEl = wrap.querySelector("[data-pn-witness-config]");
     const svg = wrap.querySelector("[data-witness-svg]");
     const pathLayer = wrap.querySelector("[data-witness-path-layer]");
@@ -6308,139 +6414,139 @@ def render_puzzle_card_html(
     if (!cfgEl || !svg || !pathLayer) return;
 
     let cfg;
-    try {{ cfg = JSON.parse(cfgEl.textContent || "{{}}"); }} catch (_) {{ return; }}
+    try { cfg = JSON.parse(cfgEl.textContent || "{}"); } catch (_) { return; }
     const W = Number(cfg.width || 1000);
     const H = Number(cfg.height || 750);
     const ROWS = Number(cfg.rows || 4);
     const COLS = Number(cfg.cols || 5);
-    const nodeMap = {{}};
-    (cfg.nodes || []).forEach(function (n) {{
-      nodeMap[n.id] = {{ id: n.id, x: Number(n.x) * W, y: Number(n.y) * H }};
-    }});
-    const adj = {{}};
-    Object.keys(nodeMap).forEach(function (id) {{ adj[id] = new Set(); }});
+    const nodeMap = {};
+    (cfg.nodes || []).forEach(function (n) {
+      nodeMap[n.id] = { id: n.id, x: Number(n.x) * W, y: Number(n.y) * H };
+    });
+    const adj = {};
+    Object.keys(nodeMap).forEach(function (id) { adj[id] = new Set(); });
     const forbSet = new Set();
-    function edgeKey(a, b) {{ return a < b ? a + "|" + b : b + "|" + a; }}
-    (cfg.forbidden_edges || []).forEach(function (e) {{
+    function edgeKey(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
+    (cfg.forbidden_edges || []).forEach(function (e) {
       if (e && e.length >= 2) forbSet.add(edgeKey(String(e[0]), String(e[1])));
-    }});
-    (cfg.edges || []).forEach(function (e) {{
-      if (e && e.length >= 2) {{
+    });
+    (cfg.edges || []).forEach(function (e) {
+      if (e && e.length >= 2) {
         const u = String(e[0]), v = String(e[1]);
-        if (adj[u] && adj[v]) {{
+        if (adj[u] && adj[v]) {
           adj[u].add(v);
           adj[v].add(u);
-        }}
-      }}
-    }});
+        }
+      }
+    });
     const startId = String(cfg.start_node || "");
     const endId = String(cfg.end_node || "");
     const mandatory = new Set((cfg.mandatory_nodes || []).map(String));
     const cellMarkers = cfg.cell_markers || [];
-    const markerMap = {{}};
-    cellMarkers.forEach(function (m) {{
+    const markerMap = {};
+    cellMarkers.forEach(function (m) {
       markerMap[m.row + "_" + m.col] = m.color;
-    }});
+    });
 
     let path = [];
     let drawing = false;
     let solved = false;
 
-    function clientToSvg(ev) {{
+    function clientToSvg(ev) {
       const rect = svg.getBoundingClientRect();
-      return {{
+      return {
         x: ((ev.clientX - rect.left) / Math.max(1, rect.width)) * W,
         y: ((ev.clientY - rect.top) / Math.max(1, rect.height)) * H
-      }};
-    }}
+      };
+    }
 
-    function flashForbidden(u, v) {{
+    function flashForbidden(u, v) {
       const k = edgeKey(u, v);
       const el = svg.querySelector('[data-forb-edge="' + k + '"]');
-      if (el) {{
+      if (el) {
         el.classList.add("flash");
-        setTimeout(function () {{ el.classList.remove("flash"); }}, 450);
-      }}
-      if (feedback) {{
+        setTimeout(function () { el.classList.remove("flash"); }, 450);
+      }
+      if (feedback) {
         feedback.className = "feedback err";
         feedback.textContent = "前方通道为红色断口禁区，无法穿越！";
-      }}
-    }}
+      }
+    }
 
-    function checkColorSeparation(curPath) {{
+    function checkColorSeparation(curPath) {
       if (!cellMarkers.length || ROWS < 2 || COLS < 2) return [];
       const pathEdges = new Set();
-      for (let i = 0; i + 1 < curPath.length; i++) {{
+      for (let i = 0; i + 1 < curPath.length; i++) {
         pathEdges.add(edgeKey(curPath[i], curPath[i + 1]));
-      }}
+      }
       const cRows = ROWS - 1, cCols = COLS - 1;
       const vis = new Set();
       const violating = [];
-      for (let sr = 0; sr < cRows; sr++) {{
-        for (let sc = 0; sc < cCols; sc++) {{
+      for (let sr = 0; sr < cRows; sr++) {
+        for (let sc = 0; sc < cCols; sc++) {
           const sk = sr + "_" + sc;
           if (vis.has(sk)) continue;
           const comp = [];
           const q = [[sr, sc]];
           vis.add(sk);
-          while (q.length) {{
+          while (q.length) {
             const cur = q.shift();
             const r = cur[0], c = cur[1];
             comp.push(cur);
-            if (c + 1 < cCols && !vis.has(r + "_" + (c + 1))) {{
-              if (!pathEdges.has(edgeKey("r" + r + "_c" + (c + 1), "r" + (r + 1) + "_c" + (c + 1)))) {{
+            if (c + 1 < cCols && !vis.has(r + "_" + (c + 1))) {
+              if (!pathEdges.has(edgeKey("r" + r + "_c" + (c + 1), "r" + (r + 1) + "_c" + (c + 1)))) {
                 vis.add(r + "_" + (c + 1));
                 q.push([r, c + 1]);
-              }}
-            }}
-            if (c - 1 >= 0 && !vis.has(r + "_" + (c - 1))) {{
-              if (!pathEdges.has(edgeKey("r" + r + "_c" + c, "r" + (r + 1) + "_c" + c))) {{
+              }
+            }
+            if (c - 1 >= 0 && !vis.has(r + "_" + (c - 1))) {
+              if (!pathEdges.has(edgeKey("r" + r + "_c" + c, "r" + (r + 1) + "_c" + c))) {
                 vis.add(r + "_" + (c - 1));
                 q.push([r, c - 1]);
-              }}
-            }}
-            if (r + 1 < cRows && !vis.has((r + 1) + "_" + c)) {{
-              if (!pathEdges.has(edgeKey("r" + (r + 1) + "_c" + c, "r" + (r + 1) + "_c" + (c + 1)))) {{
+              }
+            }
+            if (r + 1 < cRows && !vis.has((r + 1) + "_" + c)) {
+              if (!pathEdges.has(edgeKey("r" + (r + 1) + "_c" + c, "r" + (r + 1) + "_c" + (c + 1)))) {
                 vis.add((r + 1) + "_" + c);
                 q.push([r + 1, c]);
-              }}
-            }}
-            if (r - 1 >= 0 && !vis.has((r - 1) + "_" + c)) {{
-              if (!pathEdges.has(edgeKey("r" + r + "_c" + c, "r" + r + "_c" + (c + 1)))) {{
+              }
+            }
+            if (r - 1 >= 0 && !vis.has((r - 1) + "_" + c)) {
+              if (!pathEdges.has(edgeKey("r" + r + "_c" + c, "r" + r + "_c" + (c + 1)))) {
                 vis.add((r - 1) + "_" + c);
                 q.push([r - 1, c]);
-              }}
-            }}
-          }}
+              }
+            }
+          }
           const colors = new Set();
-          comp.forEach(function (cell) {{
+          comp.forEach(function (cell) {
             const k = cell[0] + "_" + cell[1];
             if (markerMap[k]) colors.add(markerMap[k]);
-          }});
-          if (colors.size > 1) {{
-            comp.forEach(function (cell) {{
+          });
+          if (colors.size > 1) {
+            comp.forEach(function (cell) {
               const k = cell[0] + "_" + cell[1];
               if (markerMap[k]) violating.push(k);
-            }});
-          }}
-        }}
-      }}
+            });
+          }
+        }
+      }
       return violating;
-    }}
+    }
 
-    function renderPath() {{
+    function renderPath() {
       pathLayer.innerHTML = "";
-      if (path.length >= 2) {{
-        const pts = path.map(function (id) {{
+      if (path.length >= 2) {
+        const pts = path.map(function (id) {
           const n = nodeMap[id];
           return n.x.toFixed(1) + "," + n.y.toFixed(1);
-        }}).join(" ");
+        }).join(" ");
         const pl = document.createElementNS(svg.namespaceURI, "polyline");
         pl.setAttribute("points", pts);
         pl.setAttribute("class", "pn-w-path-line" + (solved ? " solved" : ""));
         pathLayer.appendChild(pl);
-      }}
-      if (path.length >= 1) {{
+      }
+      if (path.length >= 1) {
         const head = nodeMap[path[path.length - 1]];
         const dot = document.createElementNS(svg.namespaceURI, "circle");
         dot.setAttribute("cx", head.x.toFixed(1));
@@ -6448,138 +6554,140 @@ def render_puzzle_card_html(
         dot.setAttribute("r", String(Math.max(8, (cfg.scale_unit || 16) * 0.55)));
         dot.setAttribute("fill", solved ? "#6cee80" : "#fff2bd");
         pathLayer.appendChild(dot);
-      }}
+      }
       let collected = 0;
-      svg.querySelectorAll("[data-w-star]").forEach(function (starEl) {{
+      svg.querySelectorAll("[data-w-star]").forEach(function (starEl) {
         const sid = starEl.getAttribute("data-w-star");
         const hit = path.indexOf(sid) !== -1;
         starEl.classList.toggle("collected", hit);
-        if (hit) {{
+        if (hit) {
           collected++;
           starEl.classList.remove("missed");
-        }}
-      }});
+        }
+      });
       if (starCountEl) starCountEl.textContent = collected + " / " + mandatory.size;
       if (nodeCountEl) nodeCountEl.textContent = String(path.length);
-    }}
+    }
 
-    function checkCompletion() {{
+    function checkCompletion() {
       if (path.length < 2 || path[path.length - 1] !== endId) return;
       const visited = new Set(path);
       const missed = [];
-      mandatory.forEach(function (mid) {{
+      mandatory.forEach(function (mid) {
         if (!visited.has(mid)) missed.push(mid);
-      }});
+      });
       const violatingCells = checkColorSeparation(path);
-      if (missed.length === 0 && violatingCells.length === 0) {{
+      if (missed.length === 0 && violatingCells.length === 0) {
         solved = true;
         drawing = false;
         renderPath();
         triggerUnlock(
-          JSON.stringify({{ path: path }}),
+          JSON.stringify({ path: path }),
           "建筑轮廓寻路贯通！全部鎏金星标已点亮，且金/青阴阳窗格已彻底分隔！"
         );
-      }} else {{
+      } else {
         drawing = false;
-        missed.forEach(function (mid) {{
+        missed.forEach(function (mid) {
           const el = svg.querySelector('[data-w-star="' + mid + '"]');
-          if (el) {{
+          if (el) {
             el.classList.add("missed");
-            setTimeout(function () {{ el.classList.remove("missed"); }}, 1500);
-          }}
-        }});
-        violatingCells.forEach(function (ck) {{
+            setTimeout(function () { el.classList.remove("missed"); }, 1500);
+          }
+        });
+        violatingCells.forEach(function (ck) {
           const el = svg.querySelector('[data-w-cell="' + ck + '"]');
-          if (el) {{
+          if (el) {
             el.classList.add("violating");
-            setTimeout(function () {{ el.classList.remove("violating"); }}, 1500);
-          }}
-        }});
+            setTimeout(function () { el.classList.remove("violating"); }, 1500);
+          }
+        });
         const errs = [];
         if (missed.length) errs.push("遗漏 " + missed.length + " 枚必经星标");
         if (violatingCells.length) errs.push("金/青双色窗格未彻底分隔");
-        if (feedback) {{
+        if (feedback) {
           feedback.className = "feedback err";
           feedback.textContent = "规则未满足：" + errs.join("，") + "（违规标记已闪红提示）。请回退或重置路径重新推演。";
-        }}
-      }}
-    }}
+        }
+      }
+    }
 
-    function tryStepTo(pt) {{
+    function tryStepTo(pt) {
       if (!path.length) return;
       const curId = path[path.length - 1];
       const neighbors = Array.from(adj[curId] || []);
       let bestId = null;
       let bestDist = Infinity;
       const snapRadius = Math.max(28, (cfg.scale_unit || 18) * 3.1);
-      neighbors.forEach(function (nid) {{
+      neighbors.forEach(function (nid) {
         const n = nodeMap[nid];
         const d = Math.hypot(pt.x - n.x, pt.y - n.y);
-        if (d < snapRadius && d < bestDist) {{
+        if (d < snapRadius && d < bestDist) {
           bestDist = d;
           bestId = nid;
-        }}
-      }});
+        }
+      });
       if (!bestId) return;
-      if (path.length >= 2 && bestId === path[path.length - 2]) {{
+      if (path.length >= 2 && bestId === path[path.length - 2]) {
         path.pop();
         renderPath();
         return;
-      }}
-      if (forbSet.has(edgeKey(curId, bestId))) {{
+      }
+      if (forbSet.has(edgeKey(curId, bestId))) {
         flashForbidden(curId, bestId);
         return;
-      }}
+      }
       if (path.indexOf(bestId) !== -1) return;
       path.push(bestId);
       renderPath();
       if (bestId === endId) checkCompletion();
-    }}
+    }
 
-    svg.addEventListener("pointerdown", function (ev) {{
+    svg.addEventListener("pointerdown", function (ev) {
       if (solved) return;
       const pt = clientToSvg(ev);
       const startNode = nodeMap[startId];
       const headNode = path.length ? nodeMap[path[path.length - 1]] : null;
       const hitRadius = Math.max(30, (cfg.scale_unit || 18) * 3.0);
-      if (headNode && Math.hypot(pt.x - headNode.x, pt.y - headNode.y) <= hitRadius) {{
+      if (headNode && Math.hypot(pt.x - headNode.x, pt.y - headNode.y) <= hitRadius) {
         drawing = true;
         svg.setPointerCapture(ev.pointerId);
         ev.preventDefault();
         return;
-      }}
-      if (startNode && Math.hypot(pt.x - startNode.x, pt.y - startNode.y) <= hitRadius) {{
+      }
+      if (startNode && Math.hypot(pt.x - startNode.x, pt.y - startNode.y) <= hitRadius) {
         path = [startId];
         drawing = true;
         svg.setPointerCapture(ev.pointerId);
         renderPath();
         ev.preventDefault();
-      }}
-    }});
-    svg.addEventListener("pointermove", function (ev) {{
+      }
+    });
+    svg.addEventListener("pointermove", function (ev) {
       if (!drawing || solved) return;
       tryStepTo(clientToSvg(ev));
-    }});
-    function stopDraw() {{ drawing = false; }}
+    });
+    function stopDraw() { drawing = false; }
     svg.addEventListener("pointerup", stopDraw);
     svg.addEventListener("pointercancel", stopDraw);
 
-    if (undoBtn) undoBtn.addEventListener("click", function () {{
+    if (undoBtn) undoBtn.addEventListener("click", function () {
       if (solved || path.length <= 1) return;
       path.pop();
       renderPath();
-    }});
-    if (resetBtn) resetBtn.addEventListener("click", function () {{
+    });
+    if (resetBtn) resetBtn.addEventListener("click", function () {
       solved = false;
       drawing = false;
       path = [];
       renderPath();
-    }});
+    });
     renderPath();
-  }});
+  });
 
+
+// @widget:data-pn-goro-widget
   // 21) Photo-Native 3: Gorogoa Slices Workbench (drag, rotate 90°, optical blend)
-  document.querySelectorAll("[data-pn-goro-widget]").forEach(function (bench) {{
+  document.querySelectorAll("[data-pn-goro-widget]").forEach(function (bench) {
     const cfgEl = bench.querySelector("[data-pn-goro-config]");
     const frame = bench.querySelector("[data-goro-frame]");
     const host = bench.querySelector("[data-goro-host]");
@@ -6593,26 +6701,26 @@ def render_puzzle_card_html(
     if (!cfgEl || !frame || !host) return;
 
     let cfg;
-    try {{ cfg = JSON.parse(cfgEl.textContent || "{{}}"); }} catch (_) {{ return; }}
+    try { cfg = JSON.parse(cfgEl.textContent || "{}"); } catch (_) { return; }
     let blendMode = "screen";
     let opacity = 0.84;
     let selectedId = null;
-    const items = {{}};
-    (cfg.slices || []).forEach(function (s) {{
-      items[s.id] = {{
+    const items = {};
+    (cfg.slices || []).forEach(function (s) {
+      items[s.id] = {
         id: s.id,
         uri: s.uri,
         rot: Number(s.init_rot || 0),
         x: Number(s.init_x || 0.5),
         y: Number(s.init_y || 0.5),
         placed: false
-      }};
-    }});
+      };
+    });
 
-    function renderFrame() {{
+    function renderFrame() {
       host.innerHTML = "";
       let placedCount = 0;
-      Object.keys(items).forEach(function (sid) {{
+      Object.keys(items).forEach(function (sid) {
         const it = items[sid];
         const card = bench.querySelector('[data-goro-card="' + sid + '"]');
         const toggleBtn = bench.querySelector('[data-goro-toggle="' + sid + '"]');
@@ -6636,7 +6744,7 @@ def render_puzzle_card_html(
         el.appendChild(img);
 
         let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
-        el.addEventListener("pointerdown", function (ev) {{
+        el.addEventListener("pointerdown", function (ev) {
           selectedId = sid;
           dragging = true;
           sx = ev.clientX;
@@ -6644,134 +6752,140 @@ def render_puzzle_card_html(
           ox = it.x;
           oy = it.y;
           el.setPointerCapture(ev.pointerId);
-          host.querySelectorAll(".pn-goro-placed").forEach(function (n) {{ n.classList.remove("selected"); }});
+          host.querySelectorAll(".pn-goro-placed").forEach(function (n) { n.classList.remove("selected"); });
           el.classList.add("selected");
           ev.preventDefault();
-        }});
-        el.addEventListener("pointermove", function (ev) {{
+        });
+        el.addEventListener("pointermove", function (ev) {
           if (!dragging) return;
           const rect = frame.getBoundingClientRect();
           it.x = Math.max(0.10, Math.min(0.90, ox + (ev.clientX - sx) / Math.max(1, rect.width)));
           it.y = Math.max(0.10, Math.min(0.90, oy + (ev.clientY - sy) / Math.max(1, rect.height)));
           el.style.left = (it.x * 100).toFixed(2) + "%";
           el.style.top = (it.y * 100).toFixed(2) + "%";
-        }});
-        function endDrag() {{ dragging = false; }}
+        });
+        function endDrag() { dragging = false; }
         el.addEventListener("pointerup", endDrag);
         el.addEventListener("pointercancel", endDrag);
-        el.addEventListener("dblclick", function () {{
+        el.addEventListener("dblclick", function () {
           it.rot = (it.rot + 90) % 360;
           renderFrame();
-        }});
+        });
         host.appendChild(el);
-      }});
+      });
       if (emptyHint) emptyHint.style.display = placedCount > 0 ? "none" : "flex";
-    }}
+    }
 
-    bench.querySelectorAll("[data-goro-toggle]").forEach(function (btn) {{
-      btn.addEventListener("click", function () {{
+    bench.querySelectorAll("[data-goro-toggle]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
         const sid = btn.getAttribute("data-goro-toggle");
         if (!items[sid]) return;
         items[sid].placed = !items[sid].placed;
         if (items[sid].placed) selectedId = sid;
         renderFrame();
-      }});
-    }});
-    bench.querySelectorAll("[data-goro-rot]").forEach(function (btn) {{
-      btn.addEventListener("click", function () {{
+      });
+    });
+    bench.querySelectorAll("[data-goro-rot]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
         const sid = btn.getAttribute("data-goro-rot");
         if (!items[sid]) return;
         items[sid].rot = (items[sid].rot + 90) % 360;
         renderFrame();
-      }});
-    }});
-    blendBtns.forEach(function (btn) {{
-      btn.addEventListener("click", function () {{
+      });
+    });
+    blendBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
         blendMode = btn.getAttribute("data-goro-blend") || "screen";
-        blendBtns.forEach(function (b) {{ b.classList.toggle("active", b === btn); }});
+        blendBtns.forEach(function (b) { b.classList.toggle("active", b === btn); });
         renderFrame();
-      }});
-    }});
-    if (opSlider) opSlider.addEventListener("input", function () {{
+      });
+    });
+    if (opSlider) opSlider.addEventListener("input", function () {
       opacity = Number(opSlider.value) / 100.0;
       if (opVal) opVal.textContent = opSlider.value + "%";
       renderFrame();
-    }});
-    if (guideBtn && guide) guideBtn.addEventListener("click", function () {{
+    });
+    if (guideBtn && guide) guideBtn.addEventListener("click", function () {
       const isHidden = guide.classList.toggle("hidden");
       guideBtn.classList.toggle("active", !isHidden);
-    }});
-    if (resetBtn) resetBtn.addEventListener("click", function () {{
-      (cfg.slices || []).forEach(function (s) {{
+    });
+    if (resetBtn) resetBtn.addEventListener("click", function () {
+      (cfg.slices || []).forEach(function (s) {
         items[s.id].rot = Number(s.init_rot || 0);
         items[s.id].x = Number(s.init_x || 0.5);
         items[s.id].y = Number(s.init_y || 0.5);
         items[s.id].placed = false;
-      }});
+      });
       selectedId = null;
       renderFrame();
-    }});
+    });
     renderFrame();
-  }});
+  });
 
+
+// @widget:data-gs-survey-wrap
   // Toggle architectural survey overlay on Grand Synthesis photo
-  document.querySelectorAll('[data-gs-survey-wrap]').forEach(function (wrap) {{
+  document.querySelectorAll('[data-gs-survey-wrap]').forEach(function (wrap) {
     const layer = wrap.querySelector('[data-gs-survey-layer]');
     const btn = wrap.querySelector('[data-gs-survey-toggle]');
     if (!layer || !btn) return;
-    btn.addEventListener('click', function () {{
+    btn.addEventListener('click', function () {
       const hidden = layer.classList.toggle('gs-survey-hidden');
       btn.classList.toggle('active', !hidden);
       btn.textContent = hidden ? '显示测绘线框' : '隐藏测绘线框';
-    }});
-  }});
+    });
+  });
 
+
+// @widget:data-gs-polybius
   // Pure-reference Polybius 5x5 manual shift helper (zero spoiler / zero validation)
-  document.querySelectorAll('[data-gs-polybius]').forEach(function (box) {{
+  document.querySelectorAll('[data-gs-polybius]').forEach(function (box) {
     const wid = box.getAttribute('data-gs-polybius');
     const cfgEl = box.querySelector('[data-gs-poly-cfg="' + wid + '"]');
     const shiftIn = box.querySelector('[data-gs-shift]');
     const boustroChk = box.querySelector('[data-gs-boustro]');
     const tbody = box.querySelector('[data-gs-poly-table] tbody');
     if (!cfgEl || !shiftIn || !boustroChk || !tbody) return;
-    const cfg = JSON.parse(cfgEl.textContent || '{{}}');
+    const cfg = JSON.parse(cfgEl.textContent || '{}');
     const alpha = String(cfg.alphabet || 'ABCDEFGHIKLMNOPQRSTUVWXYZ');
     const nums = cfg.numerals || ['Α', 'Β', 'Γ', 'Δ', 'Ε'];
-    function renderPoly() {{
+    function renderPoly() {
       const s = ((parseInt(shiftIn.value, 10) || 0) % 25 + 25) % 25;
       const shifted = alpha.slice(s) + alpha.slice(0, s);
       const boustro = !!boustroChk.checked;
       let htmlStr = '';
-      for (let r = 0; r < 5; r++) {{
+      for (let r = 0; r < 5; r++) {
         let rowChars = shifted.slice(r * 5, r * 5 + 5).split('');
         if (boustro && (r % 2 === 1)) rowChars.reverse();
         htmlStr += '<tr><th>' + nums[r] + ' (' + (r + 1) + ')</th>';
-        for (let c = 0; c < 5; c++) {{
+        for (let c = 0; c < 5; c++) {
           const ch = rowChars[c] === 'I' ? 'I/J' : rowChars[c];
           htmlStr += '<td>' + ch + '</td>';
-        }}
+        }
         htmlStr += '</tr>';
-      }}
+      }
       tbody.innerHTML = htmlStr;
-    }}
+    }
     shiftIn.addEventListener('input', renderPoly);
     boustroChk.addEventListener('change', renderPoly);
-  }});
+  });
 
+
+// @widget:data-ph-isis-widget
   // --- Puzzle Hunt Interactive Workbenches (ISIS / Star Battle / Nonogram) ---
-  document.querySelectorAll('[data-ph-isis-widget]').forEach(function (root) {{
+  document.querySelectorAll('[data-ph-isis-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-isis-widget');
     var dots = [];
-    try {{ dots = JSON.parse(root.getAttribute('data-isis-dots') || '[]'); }} catch (e) {{}}
+    try { dots = JSON.parse(root.getAttribute('data-isis-dots') || '[]'); } catch (e) {}
     var listEl = root.querySelector('[data-isis-list="' + wid + '"]');
     var resultEl = root.querySelector('[data-isis-result="' + wid + '"]');
     var clearBtn = root.querySelector('[data-isis-clear="' + wid + '"]');
     if (!listEl) return;
 
-    function refreshIsis() {{
+    function refreshIsis() {
       var rows = Array.prototype.slice.call(listEl.querySelectorAll('[data-isis-row]'));
       var out = [];
-      rows.forEach(function (row, idx) {{
+      rows.forEach(function (row, idx) {
         var inp = row.querySelector('[data-isis-word]');
         var badge = row.querySelector('[data-isis-pick]');
         var word = (inp && inp.value || '').replace(/\s+/g, '');
@@ -6779,335 +6893,345 @@ def render_puzzle_card_html(
         var ch = (word.length >= d) ? word.charAt(d - 1) : '·';
         if (badge) badge.textContent = ch;
         out.push(ch);
-      }});
-      if (resultEl) {{
+      });
+      if (resultEl) {
         var joined = out.join('');
         resultEl.textContent = joined.indexOf('·') === -1 ? joined : out.join(' ');
-      }}
-    }}
+      }
+    }
 
-    listEl.addEventListener('click', function (ev) {{
+    listEl.addEventListener('click', function (ev) {
       var upBtn = ev.target.closest('[data-isis-up]');
       var downBtn = ev.target.closest('[data-isis-down]');
       if (!upBtn && !downBtn) return;
       var row = ev.target.closest('[data-isis-row]');
       if (!row) return;
-      if (upBtn && row.previousElementSibling) {{
+      if (upBtn && row.previousElementSibling) {
         listEl.insertBefore(row, row.previousElementSibling);
         refreshIsis();
-      }} else if (downBtn && row.nextElementSibling) {{
+      } else if (downBtn && row.nextElementSibling) {
         listEl.insertBefore(row.nextElementSibling, row);
         refreshIsis();
-      }}
-    }});
+      }
+    });
     listEl.addEventListener('input', refreshIsis);
-    if (clearBtn) {{
-      clearBtn.addEventListener('click', function () {{
-        listEl.querySelectorAll('[data-isis-word]').forEach(function (inp) {{ inp.value = ''; }});
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        listEl.querySelectorAll('[data-isis-word]').forEach(function (inp) { inp.value = ''; });
         refreshIsis();
-      }});
-    }}
+      });
+    }
     refreshIsis();
-  }});
+  });
 
-  document.querySelectorAll('[data-ph-sb-widget]').forEach(function (root) {{
+
+// @widget:data-ph-sb-widget
+  document.querySelectorAll('[data-ph-sb-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-sb-widget');
     var regions = [];
-    try {{ regions = JSON.parse(root.getAttribute('data-sb-regions') || '[]'); }} catch (e) {{}}
+    try { regions = JSON.parse(root.getAttribute('data-sb-regions') || '[]'); } catch (e) {}
     var cells = Array.prototype.slice.call(root.querySelectorAll('.ph-sb-cell'));
     var statusEl = root.querySelector('[data-sb-status="' + wid + '"]');
     var readoutEl = root.querySelector('[data-sb-readout="' + wid + '"]');
     var clearBtn = root.querySelector('[data-sb-clear="' + wid + '"]');
 
-    function refreshSb() {{
+    function refreshSb() {
       var stars = [];
-      cells.forEach(function (c) {{
+      cells.forEach(function (c) {
         c.classList.remove('sb-conflict');
-        if (c.getAttribute('data-sb-state') === '1') {{
-          stars.push({{
+        if (c.getAttribute('data-sb-state') === '1') {
+          stars.push({
             el: c,
             r: Number(c.getAttribute('data-sb-r')),
             c: Number(c.getAttribute('data-sb-c')),
             reg: Number(c.getAttribute('data-sb-reg')),
             ch: c.getAttribute('data-sb-ch') || ''
-          }});
-        }}
-      }});
+          });
+        }
+      });
       var conflicts = 0;
-      for (var i = 0; i < stars.length; i++) {{
-        for (var j = i + 1; j < stars.length; j++) {{
+      for (var i = 0; i < stars.length; i++) {
+        for (var j = i + 1; j < stars.length; j++) {
           var a = stars[i], b = stars[j];
-          if (a.r === b.r || a.c === b.c || a.reg === b.reg || (Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1)) {{
+          if (a.r === b.r || a.c === b.c || a.reg === b.reg || (Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1)) {
             a.el.classList.add('sb-conflict');
             b.el.classList.add('sb-conflict');
             conflicts++;
-          }}
-        }}
-      }}
+          }
+        }
+      }
       var rowChars = ['_', '_', '_', '_', '_'];
-      stars.forEach(function (s) {{ if (rowChars[s.r] === '_') rowChars[s.r] = s.ch; }});
+      stars.forEach(function (s) { if (rowChars[s.r] === '_') rowChars[s.r] = s.ch; });
       if (readoutEl) readoutEl.textContent = rowChars.join(' ');
-      if (statusEl) {{
+      if (statusEl) {
         statusEl.classList.remove('sb-ok', 'sb-err');
-        if (conflicts > 0) {{
+        if (conflicts > 0) {
           statusEl.classList.add('sb-err');
           statusEl.textContent = '已点亮星灯：' + stars.length + ' / 5 · 存在规则冲突（同行/同列/同色区或相邻）';
-        }} else if (stars.length === 5) {{
+        } else if (stars.length === 5) {
           statusEl.classList.add('sb-ok');
           statusEl.textContent = '✓ 5 颗星灯完美满足全部规则！请提交下方连读五言诗句。';
-        }} else {{
+        } else {
           statusEl.textContent = '已点亮星灯：' + stars.length + ' / 5 · 等待推演';
-        }}
-      }}
-    }}
+        }
+      }
+    }
 
-    cells.forEach(function (cell) {{
-      cell.addEventListener('click', function () {{
+    cells.forEach(function (cell) {
+      cell.addEventListener('click', function () {
         var st = (Number(cell.getAttribute('data-sb-state') || '0') + 1) % 3;
         cell.setAttribute('data-sb-state', String(st));
         refreshSb();
-      }});
-    }});
-    if (clearBtn) {{
-      clearBtn.addEventListener('click', function () {{
-        cells.forEach(function (c) {{ c.setAttribute('data-sb-state', '0'); }});
+      });
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        cells.forEach(function (c) { c.setAttribute('data-sb-state', '0'); });
         refreshSb();
-      }});
-    }}
+      });
+    }
     refreshSb();
-  }});
+  });
 
-  document.querySelectorAll('[data-ph-nono-widget]').forEach(function (root) {{
+
+// @widget:data-ph-nono-widget
+  document.querySelectorAll('[data-ph-nono-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-nono-widget');
-    var cfg = {{ row_clues: [], col_clues: [] }};
-    try {{ cfg = JSON.parse(root.getAttribute('data-nono-cfg') || '{{}}'); }} catch (e) {{}}
+    var cfg = { row_clues: [], col_clues: [] };
+    try { cfg = JSON.parse(root.getAttribute('data-nono-cfg') || '{}'); } catch (e) {}
     var cells = Array.prototype.slice.call(root.querySelectorAll('.ph-nono-cell'));
     var statusEl = root.querySelector('[data-nono-status="' + wid + '"]');
     var clearBtn = root.querySelector('[data-nono-clear="' + wid + '"]');
 
-    function lineRuns(bits) {{
+    function lineRuns(bits) {
       var runs = [], cur = 0;
-      for (var i = 0; i < bits.length; i++) {{
+      for (var i = 0; i < bits.length; i++) {
         if (bits[i]) cur++;
-        else if (cur > 0) {{ runs.push(cur); cur = 0; }}
-      }}
+        else if (cur > 0) { runs.push(cur); cur = 0; }
+      }
       if (cur > 0) runs.push(cur);
       return runs.length ? runs : [0];
-    }}
-    function sameArr(a, b) {{
+    }
+    function sameArr(a, b) {
       if (!a || !b || a.length !== b.length) return false;
-      for (var i = 0; i < a.length; i++) {{ if (Number(a[i]) !== Number(b[i])) return false; }}
+      for (var i = 0; i < a.length; i++) { if (Number(a[i]) !== Number(b[i])) return false; }
       return true;
-    }}
-    function refreshNono() {{
+    }
+    function refreshNono() {
       var grid = [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]];
-      cells.forEach(function (c) {{
+      cells.forEach(function (c) {
         var r = Number(c.getAttribute('data-nono-r'));
         var col = Number(c.getAttribute('data-nono-c'));
         grid[r][col] = c.getAttribute('data-nono-state') === '1' ? 1 : 0;
-      }});
+      });
       var okCount = 0;
-      for (var r = 0; r < 5; r++) {{
+      for (var r = 0; r < 5; r++) {
         var okR = sameArr(lineRuns(grid[r]), cfg.row_clues[r] || [0]);
         var elR = root.querySelector('[data-nono-row-clue="' + r + '"]');
         if (elR) elR.classList.toggle('nono-ok', okR);
         if (okR) okCount++;
-      }}
-      for (var col = 0; col < 5; col++) {{
+      }
+      for (var col = 0; col < 5; col++) {
         var colBits = [grid[0][col], grid[1][col], grid[2][col], grid[3][col], grid[4][col]];
         var okC = sameArr(lineRuns(colBits), cfg.col_clues[col] || [0]);
         var elC = root.querySelector('[data-nono-col-clue="' + col + '"]');
         if (elC) elC.classList.toggle('nono-ok', okC);
         if (okC) okCount++;
-      }}
-      if (statusEl) {{
+      }
+      if (statusEl) {
         statusEl.textContent = okCount === 10
           ? '✓ 全部 10 条行列线索已满足！像素古字已显影，请结合下方合字线索作答。'
           : ('已满足行列：' + okCount + ' / 10');
-      }}
-    }}
+      }
+    }
 
-    cells.forEach(function (cell) {{
-      cell.addEventListener('click', function () {{
+    cells.forEach(function (cell) {
+      cell.addEventListener('click', function () {
         var st = (Number(cell.getAttribute('data-nono-state') || '0') + 1) % 3;
         cell.setAttribute('data-nono-state', String(st));
         refreshNono();
-      }});
-    }});
-    if (clearBtn) {{
-      clearBtn.addEventListener('click', function () {{
-        cells.forEach(function (c) {{ c.setAttribute('data-nono-state', '0'); }});
+      });
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        cells.forEach(function (c) { c.setAttribute('data-nono-state', '0'); });
         refreshNono();
-      }});
-    }}
+      });
+    }
     refreshNono();
-  }});
+  });
 
+
+// @widget:data-ph-zebra-widget
   // --- Zebra 4x4 Logic Grid ---
-  document.querySelectorAll('[data-ph-zebra-widget]').forEach(function (root) {{
+  document.querySelectorAll('[data-ph-zebra-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-zebra-widget');
     var cells = Array.prototype.slice.call(root.querySelectorAll('.ph-zebra-cell'));
     var readoutEl = root.querySelector('[data-zebra-readout="' + wid + '"]');
     var clearBtn = root.querySelector('[data-zebra-clear="' + wid + '"]');
-    function refreshZebra() {{
+    function refreshZebra() {
       var cols = ['_', '_', '_', '_'];
-      cells.forEach(function (c) {{
-        if (c.getAttribute('data-z-tbl') === 'p' && c.getAttribute('data-z-state') === '1') {{
+      cells.forEach(function (c) {
+        if (c.getAttribute('data-z-tbl') === 'p' && c.getAttribute('data-z-state') === '1') {
           var colIdx = Number(c.getAttribute('data-z-c'));
           cols[colIdx] = c.getAttribute('data-z-ch') || '_';
-        }}
-      }});
+        }
+      });
       if (readoutEl) readoutEl.textContent = cols.join(' ');
-    }}
-    cells.forEach(function (cell) {{
-      cell.addEventListener('click', function () {{
+    }
+    cells.forEach(function (cell) {
+      cell.addEventListener('click', function () {
         var st = (Number(cell.getAttribute('data-z-state') || '0') + 1) % 3;
         cell.setAttribute('data-z-state', String(st));
         refreshZebra();
-      }});
-    }});
-    if (clearBtn) {{
-      clearBtn.addEventListener('click', function () {{
-        cells.forEach(function (c) {{ c.setAttribute('data-z-state', '0'); }});
+      });
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        cells.forEach(function (c) { c.setAttribute('data-z-state', '0'); });
         refreshZebra();
-      }});
-    }}
+      });
+    }
     refreshZebra();
-  }});
+  });
 
+
+// @widget:data-ph-slither-widget
   // --- Slitherlink 4x4 Interactive Loop ---
-  document.querySelectorAll('[data-ph-slither-widget]').forEach(function (root) {{
+  document.querySelectorAll('[data-ph-slither-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-slither-widget');
-    var cfg = {{ clues: [] }};
-    try {{ cfg = JSON.parse(root.getAttribute('data-sl-cfg') || '{{}}'); }} catch (e) {{}}
+    var cfg = { clues: [] };
+    try { cfg = JSON.parse(root.getAttribute('data-sl-cfg') || '{}'); } catch (e) {}
     var edges = Array.prototype.slice.call(root.querySelectorAll('.ph-sl-edge'));
     var statusEl = root.querySelector('[data-sl-status="' + wid + '"]');
     var readoutEl = root.querySelector('[data-sl-readout="' + wid + '"]');
     var clearBtn = root.querySelector('[data-sl-clear="' + wid + '"]');
 
-    function refreshSlither() {{
+    function refreshSlither() {
       var hs = [0, 0, 0, 0, 0], vs = [0, 0, 0, 0];
-      edges.forEach(function (e) {{
+      edges.forEach(function (e) {
         if (e.getAttribute('data-sl-state') !== '1') return;
         var hAttr = e.getAttribute('data-sl-h');
-        if (hAttr) {{
+        if (hAttr) {
           var p = hAttr.split(',');
           hs[Number(p[0])] |= (1 << Number(p[1]));
-        }}
+        }
         var vAttr = e.getAttribute('data-sl-v');
-        if (vAttr) {{
+        if (vAttr) {
           var q = vAttr.split(',');
           vs[Number(q[0])] |= (1 << Number(q[1]));
-        }}
-      }});
+        }
+      });
       var allCluesOk = true;
-      for (var r = 0; r < 4; r++) {{
-        for (var c = 0; c < 4; c++) {{
+      for (var r = 0; r < 4; r++) {
+        for (var c = 0; c < 4; c++) {
           var cellEl = root.querySelector('[data-sl-cell="' + r + ',' + c + '"]');
           if (!cellEl) continue;
           cellEl.classList.remove('sl-clue-ok', 'sl-clue-err', 'sl-inside');
           var cl = cfg.clues[r] ? cfg.clues[r][c] : null;
           var cnt = ((hs[r] >> c) & 1) + ((hs[r + 1] >> c) & 1) + ((vs[r] >> c) & 1) + ((vs[r] >> (c + 1)) & 1);
-          if (cl !== null && cl !== undefined) {{
+          if (cl !== null && cl !== undefined) {
             if (cnt === cl) cellEl.classList.add('sl-clue-ok');
-            else {{ allCluesOk = false; if (cnt > cl) cellEl.classList.add('sl-clue-err'); }}
-          }}
-        }}
-      }}
+            else { allCluesOk = false; if (cnt > cl) cellEl.classList.add('sl-clue-err'); }
+          }
+        }
+      }
       // Check vertex degrees & single connected loop
-      var adj = {{}};
+      var adj = {};
       var activeNodes = [];
       var degOk = true;
-      for (var vr = 0; vr < 5; vr++) {{
-        for (var vc = 0; vc < 5; vc++) {{
+      for (var vr = 0; vr < 5; vr++) {
+        for (var vc = 0; vc < 5; vc++) {
           var nbs = [];
           if (vc > 0 && ((hs[vr] >> (vc - 1)) & 1)) nbs.push(vr + ',' + (vc - 1));
           if (vc < 4 && ((hs[vr] >> vc) & 1)) nbs.push(vr + ',' + (vc + 1));
           if (vr > 0 && ((vs[vr - 1] >> vc) & 1)) nbs.push((vr - 1) + ',' + vc);
           if (vr < 4 && ((vs[vr] >> vc) & 1)) nbs.push((vr + 1) + ',' + vc);
           if (nbs.length !== 0 && nbs.length !== 2) degOk = false;
-          if (nbs.length > 0) {{
+          if (nbs.length > 0) {
             var key = vr + ',' + vc;
             adj[key] = nbs;
             activeNodes.push(key);
-          }}
-        }}
-      }}
+          }
+        }
+      }
       var singleLoop = false;
-      if (degOk && activeNodes.length >= 4) {{
-        var seen = {{}}, stack = [activeNodes[0]];
+      if (degOk && activeNodes.length >= 4) {
+        var seen = {}, stack = [activeNodes[0]];
         seen[activeNodes[0]] = true;
         var seenCnt = 1;
-        while (stack.length) {{
+        while (stack.length) {
           var u = stack.pop();
-          (adj[u] || []).forEach(function (nb) {{
-            if (!seen[nb]) {{ seen[nb] = true; seenCnt++; stack.push(nb); }}
-          }});
-        }}
+          (adj[u] || []).forEach(function (nb) {
+            if (!seen[nb]) { seen[nb] = true; seenCnt++; stack.push(nb); }
+          });
+        }
         singleLoop = (seenCnt === activeNodes.length);
-      }}
-      if (singleLoop) {{
+      }
+      if (singleLoop) {
         var insideChars = [];
-        for (var rr = 0; rr < 4; rr++) {{
+        for (var rr = 0; rr < 4; rr++) {
           var inside = false;
-          for (var cc = 0; cc < 4; cc++) {{
+          for (var cc = 0; cc < 4; cc++) {
             if ((vs[rr] >> cc) & 1) inside = !inside;
-            if (inside) {{
+            if (inside) {
               var ce = root.querySelector('[data-sl-cell="' + rr + ',' + cc + '"]');
-              if (ce) {{
+              if (ce) {
                 ce.classList.add('sl-inside');
                 insideChars.push(ce.getAttribute('data-sl-ch') || '');
-              }}
-            }}
-          }}
-        }}
+              }
+            }
+          }
+        }
         if (readoutEl) readoutEl.textContent = insideChars.join('');
-        if (statusEl) {{
+        if (statusEl) {
           statusEl.classList.remove('sb-ok', 'sb-err');
-          if (allCluesOk) {{
+          if (allCluesOk) {
             statusEl.classList.add('sb-ok');
             statusEl.textContent = '✓ 单一闭合回路完美满足全部数字线索！请提交下方高亮圈内四字。';
-          }} else {{
+          } else {
             statusEl.classList.add('sb-err');
             statusEl.textContent = '已形成闭合回路，但仍有数字格未满足，请继续微调。';
-          }}
-        }}
-      }} else {{
+          }
+        }
+      } else {
         if (readoutEl) readoutEl.textContent = '（等待回路闭合）';
-        if (statusEl) {{
+        if (statusEl) {
           statusEl.classList.remove('sb-ok', 'sb-err');
           statusEl.textContent = activeNodes.length ? '连线中… 请确保首尾相连且无分叉/无多环' : '尚未形成单一闭合回路 · 点击任意虚线边开始连线';
-        }}
-      }}
-    }}
+        }
+      }
+    }
 
-    edges.forEach(function (edge) {{
-      edge.addEventListener('click', function () {{
+    edges.forEach(function (edge) {
+      edge.addEventListener('click', function () {
         var st = (Number(edge.getAttribute('data-sl-state') || '0') + 1) % 3;
         edge.setAttribute('data-sl-state', String(st));
         refreshSlither();
-      }});
-    }});
-    if (clearBtn) {{
-      clearBtn.addEventListener('click', function () {{
-        edges.forEach(function (e) {{ e.setAttribute('data-sl-state', '0'); }});
+      });
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        edges.forEach(function (e) { e.setAttribute('data-sl-state', '0'); });
         refreshSlither();
-      }});
-    }}
+      });
+    }
     refreshSlither();
-  }});
+  });
 
+
+// @widget:data-ph-drop-widget
   // --- Hanzi Dropquote ---
-  document.querySelectorAll('[data-ph-drop-widget]').forEach(function (root) {{
+  document.querySelectorAll('[data-ph-drop-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-drop-widget');
     var slots = [];
-    try {{ slots = JSON.parse(root.getAttribute('data-dq-slots') || '[]'); }} catch (e) {{}}
+    try { slots = JSON.parse(root.getAttribute('data-dq-slots') || '[]'); } catch (e) {}
     var cols = Array.prototype.slice.call(root.querySelectorAll('[data-dq-col]'));
     var readoutEl = root.querySelector('[data-dq-readout="' + wid + '"]');
     var resetBtn = root.querySelector('[data-dq-reset="' + wid + '"]');
-    function refreshDrop() {{
+    function refreshDrop() {
       var grid = [[], []];
-      cols.forEach(function (colEl, cIdx) {{
+      cols.forEach(function (colEl, cIdx) {
         var flipped = colEl.getAttribute('data-dq-flipped') === '1';
         var a = colEl.getAttribute('data-dq-a') || '';
         var b = colEl.getAttribute('data-dq-b') || '';
@@ -7119,212 +7243,240 @@ def render_puzzle_card_html(
         var s1 = colEl.querySelector('[data-dq-row="1"] .ph-dq-val');
         if (s0) s0.textContent = topVal;
         if (s1) s1.textContent = botVal;
-      }});
-      var out = slots.map(function (rc) {{ return (grid[rc[0]] && grid[rc[0]][rc[1]]) || '_'; }}).join('');
+      });
+      var out = slots.map(function (rc) { return (grid[rc[0]] && grid[rc[0]][rc[1]]) || '_'; }).join('');
       if (readoutEl) readoutEl.textContent = out;
-    }}
-    cols.forEach(function (colEl) {{
-      function toggleCol() {{
+    }
+    cols.forEach(function (colEl) {
+      function toggleCol() {
         var f = colEl.getAttribute('data-dq-flipped') === '1' ? '0' : '1';
         colEl.setAttribute('data-dq-flipped', f);
         refreshDrop();
-      }}
-      colEl.querySelectorAll('[data-dq-swap], .ph-dq-slot').forEach(function (btn) {{
+      }
+      colEl.querySelectorAll('[data-dq-swap], .ph-dq-slot').forEach(function (btn) {
         btn.addEventListener('click', toggleCol);
-      }});
-    }});
-    if (resetBtn) {{
-      resetBtn.addEventListener('click', function () {{
-        cols.forEach(function (c) {{ c.setAttribute('data-dq-flipped', '0'); }});
+      });
+    });
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        cols.forEach(function (c) { c.setAttribute('data-dq-flipped', '0'); });
         refreshDrop();
-      }});
-    }}
+      });
+    }
     refreshDrop();
-  }});
+  });
 
+
+// @widget:data-ph-rebus-widget
   // --- Photo Aha Rebus ---
-  document.querySelectorAll('[data-ph-rebus-widget]').forEach(function (root) {{
+  document.querySelectorAll('[data-ph-rebus-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-rebus-widget');
     var inputs = Array.prototype.slice.call(root.querySelectorAll('[data-rebus-in]'));
     var readoutEl = root.querySelector('[data-rebus-readout="' + wid + '"]');
     var clearBtn = root.querySelector('[data-rebus-clear="' + wid + '"]');
-    function refreshRebus() {{
-      var chars = inputs.map(function (inp) {{
+    function refreshRebus() {
+      var chars = inputs.map(function (inp) {
         var v = (inp.value || '').trim();
         return v ? v.charAt(0) : '_';
-      }});
+      });
       if (readoutEl) readoutEl.textContent = chars.indexOf('_') === -1 ? chars.join('') : chars.join(' ');
-    }}
-    inputs.forEach(function (inp) {{ inp.addEventListener('input', refreshRebus); }});
-    if (clearBtn) {{
-      clearBtn.addEventListener('click', function () {{
-        inputs.forEach(function (inp) {{ inp.value = ''; }});
+    }
+    inputs.forEach(function (inp) { inp.addEventListener('input', refreshRebus); });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        inputs.forEach(function (inp) { inp.value = ''; });
         refreshRebus();
-      }});
-    }}
+      });
+    }
     refreshRebus();
-  }});
+  });
 
+
+// @widget:data-ph-coop-widget
   // --- Asymmetric 2-Player Co-op ---
-  document.querySelectorAll('[data-ph-coop-widget]').forEach(function (root) {{
+  document.querySelectorAll('[data-ph-coop-widget]').forEach(function (root) {
     var wid = root.getAttribute('data-ph-coop-widget');
     var mode = root.getAttribute('data-coop-mode') || 'both';
     var circ = ['①', '②', '③', '④', '⑤', '⑥'];
 
     // Role-Lock switcher & ?role=a / ?role=b URL param routing (combined single-page card)
-    if (mode === 'both') {{
+    if (mode === 'both') {
       var switchBtns = root.querySelectorAll('[data-coop-switch]');
       var copyRoleBtns = root.querySelectorAll('[data-coop-copy-role]');
       var panelA = root.querySelector('[data-coop-panel="a"]');
       var panelB = root.querySelector('[data-coop-panel="b"]');
       var heroA = document.querySelector('[data-ph-coop-hero-a]');
       var heroB = document.querySelector('[data-ph-coop-hero-b]');
-      function setRole(role, syncUrl) {{
+      function setRole(role, syncUrl) {
         var isB = role === 'b';
         if (panelA) panelA.hidden = isB;
         if (panelB) panelB.hidden = !isB;
         if (heroA) heroA.hidden = isB;
         if (heroB) heroB.hidden = !isB;
-        switchBtns.forEach(function (b) {{
+        switchBtns.forEach(function (b) {
           b.classList.toggle('active', b.getAttribute('data-coop-switch') === (isB ? 'b' : 'a'));
-        }});
-        if (syncUrl) {{
-          try {{
+        });
+        if (syncUrl) {
+          try {
             var u = new URL(window.location.href);
             u.searchParams.set('role', isB ? 'b' : 'a');
             window.history.replaceState(null, '', u.toString());
-          }} catch (e) {{}}
-        }}
-      }}
-      switchBtns.forEach(function (btn) {{
-        btn.addEventListener('click', function () {{
+          } catch (e) {}
+        }
+      }
+      switchBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
           setRole(btn.getAttribute('data-coop-switch'), true);
-        }});
-      }});
-      copyRoleBtns.forEach(function (btn) {{
-        btn.addEventListener('click', function () {{
+        });
+      });
+      copyRoleBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
           var targetRole = btn.getAttribute('data-coop-copy-role') || 'b';
           var shareUrl = '';
-          try {{
+          try {
             var u = new URL(window.location.href);
             u.searchParams.set('role', targetRole);
             shareUrl = u.toString();
-          }} catch (e) {{
+          } catch (e) {
             shareUrl = '?role=' + targetRole;
-          }}
+          }
           var orig = btn.textContent;
-          if (navigator.clipboard && navigator.clipboard.writeText) {{
-            navigator.clipboard.writeText(shareUrl).then(function () {{
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(function () {
               btn.textContent = '✓ 已复制 ?role=' + targetRole;
-              setTimeout(function () {{ btn.textContent = orig; }}, 1800);
-            }});
-          }} else {{
+              setTimeout(function () { btn.textContent = orig; }, 1800);
+            });
+          } else {
             window.prompt('复制以下链接发给队友：', shareUrl);
-          }}
-        }});
-      }});
-      try {{
+          }
+        });
+      });
+      try {
         var qs = new URLSearchParams(window.location.search || '');
         var initRole = (qs.get('role') || '').toLowerCase();
-        if (initRole === 'b') {{
+        if (initRole === 'b') {
           setRole('b', false);
-        }} else if (initRole === 'a') {{
+        } else if (initRole === 'a') {
           setRole('a', false);
-        }}
-      }} catch (e) {{}}
-    }}
+        }
+      } catch (e) {}
+    }
 
     // Role A interactive cell picker
     var aCells = Array.prototype.slice.call(root.querySelectorAll('[data-coop-a-cell]'));
     var aReadout = root.querySelector('[data-coop-a-readout="' + wid + '"]');
     var aClear = root.querySelector('[data-coop-a-clear="' + wid + '"]');
     var pickedA = [];
-    function refreshA() {{
-      aCells.forEach(function (cell) {{
+    function refreshA() {
+      aCells.forEach(function (cell) {
         var coord = cell.getAttribute('data-coop-a-cell');
         var idx = pickedA.indexOf(coord);
         cell.classList.toggle('is-picked', idx !== -1);
         var ord = cell.querySelector('[data-coop-a-order]');
         if (ord) ord.textContent = idx !== -1 ? (circ[idx] || String(idx + 1)) : '';
-      }});
-      if (aReadout) {{
-        if (!pickedA.length) {{
+      });
+      if (aReadout) {
+        if (!pickedA.length) {
           aReadout.textContent = '_ _ _ _';
-        }} else {{
-          var chars = pickedA.map(function (coord) {{
+        } else {
+          var chars = pickedA.map(function (coord) {
             var el = root.querySelector('[data-coop-a-cell="' + coord + '"]');
             return el ? (el.getAttribute('data-coop-a-ch') || '') : '';
-          }});
+          });
           aReadout.textContent = chars.join('');
-        }}
-      }}
-    }}
-    aCells.forEach(function (cell) {{
-      cell.addEventListener('click', function () {{
+        }
+      }
+    }
+    aCells.forEach(function (cell) {
+      cell.addEventListener('click', function () {
         var coord = cell.getAttribute('data-coop-a-cell');
         var idx = pickedA.indexOf(coord);
-        if (idx !== -1) {{
+        if (idx !== -1) {
           pickedA.splice(idx, 1);
-        }} else if (pickedA.length < 4) {{
+        } else if (pickedA.length < 4) {
           pickedA.push(coord);
-        }}
+        }
         refreshA();
-      }});
-    }});
-    if (aClear) {{
-      aClear.addEventListener('click', function () {{
+      });
+    });
+    if (aClear) {
+      aClear.addEventListener('click', function () {
         pickedA = [];
         refreshA();
-      }});
-    }}
+      });
+    }
 
     // Role B blueprint tabs & maze tracer
     var bpTabs = root.querySelectorAll('[data-coop-bp-tab]');
     var bpPanels = root.querySelectorAll('[data-coop-bp-panel]');
-    bpTabs.forEach(function (tab) {{
-      tab.addEventListener('click', function () {{
+    bpTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
         var idx = tab.getAttribute('data-coop-bp-tab');
-        bpTabs.forEach(function (t) {{ t.classList.toggle('active', t.getAttribute('data-coop-bp-tab') === idx); }});
-        bpPanels.forEach(function (p) {{ p.hidden = p.getAttribute('data-coop-bp-panel') !== idx; }});
-      }});
-    }});
-    bpPanels.forEach(function (panel) {{
+        bpTabs.forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-coop-bp-tab') === idx); });
+        bpPanels.forEach(function (p) { p.hidden = p.getAttribute('data-coop-bp-panel') !== idx; });
+      });
+    });
+    bpPanels.forEach(function (panel) {
       var bCells = Array.prototype.slice.call(panel.querySelectorAll('[data-coop-b-cell]'));
       var trailEl = panel.querySelector('[data-coop-b-trail]');
       var clearBtn = panel.querySelector('[data-coop-b-clear]');
       var traced = [];
-      function refreshB() {{
-        bCells.forEach(function (cell) {{
+      function refreshB() {
+        bCells.forEach(function (cell) {
           var coord = cell.getAttribute('data-coop-b-cell');
           cell.classList.toggle('is-traced', traced.indexOf(coord) !== -1);
-        }});
-        if (trailEl) {{
-          var relays = traced.filter(function (coord) {{
+        });
+        if (trailEl) {
+          var relays = traced.filter(function (coord) {
             var el = panel.querySelector('[data-coop-b-cell="' + coord + '"]');
             return el && el.getAttribute('data-coop-b-relay') === '1';
-          }});
+          });
           trailEl.textContent = relays.length ? relays.join(' → ') : '（沿通道点击格子即可做草稿标记）';
-        }}
-      }}
-      bCells.forEach(function (cell) {{
-        cell.addEventListener('click', function () {{
+        }
+      }
+      bCells.forEach(function (cell) {
+        cell.addEventListener('click', function () {
           var coord = cell.getAttribute('data-coop-b-cell');
           var idx = traced.indexOf(coord);
           if (idx !== -1) traced.splice(idx, 1); else traced.push(coord);
           refreshB();
-        }});
-      }});
-      if (clearBtn) {{
-        clearBtn.addEventListener('click', function () {{
+        });
+      });
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
           traced = [];
           refreshB();
-        }});
-      }}
-    }});
-  }});
-
-}})();
-</script>
-</body>
-</html>
+        });
+      }
+    });
+  });
 """
+
+
+def _parse_widget_js_modules() -> list[tuple[str, str]]:
+    modules: list[tuple[str, str]] = []
+    current_marker: str | None = None
+    buf: list[str] = []
+    for line in _WIDGET_JS_BUNDLE.splitlines():
+        if line.startswith("// @widget:"):
+            if current_marker is not None:
+                modules.append((current_marker, "\n".join(buf).strip()))
+            current_marker = line[len("// @widget:"):].strip()
+            buf = []
+        elif current_marker is not None:
+            buf.append(line)
+    if current_marker is not None:
+        modules.append((current_marker, "\n".join(buf).strip()))
+    return modules
+
+
+_WIDGET_JS_MODULES: list[tuple[str, str]] = _parse_widget_js_modules()
+
+
+def _build_widget_js(cipher_html: str) -> str:
+    """按需注入当前谜题卡片实际用到的交互组件 JS，减少无效脚本与监听器。"""
+    if not cipher_html:
+        return ""
+    selected = [code for marker, code in _WIDGET_JS_MODULES if marker in cipher_html]
+    return "\n\n".join(selected)
+
