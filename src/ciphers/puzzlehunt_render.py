@@ -196,7 +196,17 @@ def render_puzzlehunt_hero_html(
             svg_elems.append(f'<line x1="{x0:.1f}" y1="{y0 + i * ch:.1f}" x2="{x1:.1f}" y2="{y0 + i * ch:.1f}" stroke="rgba(255,215,115,0.65)" stroke-width="2.2"/>')
         note = "✦ 实景建筑 5×5 夜窗测绘框（对应下方数织亮窗工作台）"
 
-    hero_attr = ' data-ph-coop-hero-a' if (subtype == "asymmetric_coop" and coop_role is None) else ""
+    is_combined_coop = subtype == "asymmetric_coop" and coop_role is None
+    hero_attr = ' data-ph-coop-hero-a' if is_combined_coop else ""
+    role_b_banner_hidden = (
+        '<div class="ph-coop-role-b-banner" data-ph-coop-hero-b hidden>'
+        '<div class="ph-coop-banner-kicker">🔒 档案员 B 视角（已隐藏实景照片与文字盘面）</div>'
+        '<div class="ph-coop-banner-desc">请听取队友<strong>观测员 A</strong>口头报出的两处金色菱形地标坐标（如 R1C2），'
+        '在下方三张测绘蓝图中锁定唯一匹配的真蓝图，再从「起」到「终」沿唯一通道口头导航，并报出途中 4 处星标中继点坐标！</div>'
+        '</div>'
+        if is_combined_coop
+        else ""
+    )
     return (
         f'<div class="gs-survey-wrap" data-gs-survey-wrap{hero_attr}>'
         '<div class="gs-survey-stage">'
@@ -211,6 +221,7 @@ def render_puzzlehunt_hero_html(
         '<button type="button" class="mini-btn active" data-gs-survey-toggle>隐藏测绘线框</button>'
         '</div>'
         '</div>'
+        f'{role_b_banner_hidden}'
     )
 
 
@@ -668,7 +679,13 @@ def render_puzzlehunt_html(
                 '<button type="button" class="ph-coop-switch-btn active" data-coop-switch="a">👁️ 观测员 A 视角（照片 + 汉字盘）</button>'
                 '<button type="button" class="ph-coop-switch-btn" data-coop-switch="b">📐 档案员 B 视角（三张迷宫蓝图）</button>'
                 '</div>'
-                '<div class="ph-coop-switch-note">🔒 双人组队建议：请让队友使用独立「视角 B 档案员链接」打开手机端，或在单机切换视角时注意遮挡屏幕。</div>'
+                '<div class="ph-coop-switch-share" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">'
+                '<span class="ph-coop-switch-note" style="margin-top:0;">🔒 支持 URL 参数 <code>?role=a</code> / <code>?role=b</code> 直接分发给两位队友，也可单机切换视角。</span>'
+                '<div style="display:flex;gap:6px;flex-wrap:wrap;">'
+                '<button type="button" class="mini-btn" data-coop-copy-role="a">📋 复制 ?role=a</button>'
+                '<button type="button" class="mini-btn" data-coop-copy-role="b">📋 复制 ?role=b</button>'
+                '</div>'
+                '</div>'
                 '</div>'
             )
 
