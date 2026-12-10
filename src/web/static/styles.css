@@ -2699,3 +2699,222 @@
     background: #8c5e1a !important;
     color: #ffffff !important;
   }
+
+  /* ===== V2 ROUND 3: MOBILE SAFE-AREA, ONE-HANDED ERGONOMICS & FULL DAYLIGHT PARITY ===== */
+  .topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .toast {
+    bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  }
+  .squad-drawer-body {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  @media (max-width: 1040px) {
+    .topbar-inner {
+      grid-template-columns: auto 1fr auto;
+    }
+    .status-cluster {
+      display: flex !important;
+    }
+    .sys-badge {
+      display: none !important;
+    }
+    .mode-tabs {
+      justify-self: center;
+    }
+  }
+  @media (max-width: 720px) {
+    .squad-drawer::before {
+      content: "";
+      display: block;
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      margin: 10px auto 2px;
+      flex-shrink: 0;
+    }
+    .squad-drawer-head {
+      padding-top: 10px;
+    }
+  }
+  @media (max-width: 640px) {
+    .topbar-inner {
+      grid-template-columns: 1fr auto;
+      grid-template-rows: auto auto;
+      gap: 10px 8px;
+      padding: 10px 14px;
+    }
+    .brand { grid-column: 1; grid-row: 1; }
+    .status-cluster { grid-column: 2; grid-row: 1; justify-self: end; }
+    .mode-tabs {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: 100%;
+      justify-self: stretch;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .mode-tabs::-webkit-scrollbar { display: none; }
+    .mode-tab {
+      min-height: 42px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+    .sub-nav-pills {
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      flex-wrap: nowrap;
+    }
+    .sub-nav-pills::-webkit-scrollbar { display: none; }
+    .sub-nav-pill {
+      min-height: 40px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-primary,
+    .btn-secondary:not(.theme-toggle-btn):not(.btn-sm),
+    .rb-wizard-step,
+    .input-base,
+    .text-input {
+      min-height: 44px;
+    }
+    .checkin-bar .btn-primary,
+    .checkin-bar .btn-secondary {
+      width: 100%;
+      flex: 1 1 100%;
+    }
+    .container {
+      padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    }
+    .home-shell {
+      padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  /* Complete Outdoor Daylight Architectural Paper Parity */
+  [data-theme="daylight"] body::before,
+  [data-theme="daylight"] body::after {
+    opacity: 0.16;
+  }
+  [data-theme="daylight"] .home-title,
+  [data-theme="daylight"] .hero-title {
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    color: #141923 !important;
+  }
+  [data-theme="daylight"] .brand-title,
+  [data-theme="daylight"] .page-bar-title,
+  [data-theme="daylight"] .mission-title,
+  [data-theme="daylight"] .portal-title,
+  [data-theme="daylight"] .cert-title,
+  [data-theme="daylight"] .team-name-display,
+  [data-theme="daylight"] .stage-title,
+  [data-theme="daylight"] .resume-title,
+  [data-theme="daylight"] .history-title {
+    color: #141923 !important;
+  }
+  [data-theme="daylight"] .cert-team,
+  [data-theme="daylight"] .portal-cta,
+  [data-theme="daylight"] .preset-title,
+  [data-theme="daylight"] .meta-shell-title,
+  [data-theme="daylight"] .meta-shell-readout strong,
+  [data-theme="daylight"] .metric-val.gold {
+    color: #6e470f !important;
+  }
+  [data-theme="daylight"] .portal-card,
+  [data-theme="daylight"] .portal-card.featured,
+  [data-theme="daylight"] .resume-banner,
+  [data-theme="daylight"] .home-metrics-strip,
+  [data-theme="daylight"] .history-card,
+  [data-theme="daylight"] .meta-card,
+  [data-theme="daylight"] .puzzle-stage-box,
+  [data-theme="daylight"] .pwa-install-banner {
+    background: #ffffff !important;
+    color: #141923 !important;
+    border-color: rgba(20, 25, 35, 0.14) !important;
+    box-shadow: 0 4px 18px rgba(20, 25, 35, 0.08) !important;
+  }
+  [data-theme="daylight"] .portal-card.featured {
+    border-color: rgba(140, 94, 26, 0.42) !important;
+  }
+  [data-theme="daylight"] .clue-folio,
+  [data-theme="daylight"] .hero-story,
+  [data-theme="daylight"] .dropzone,
+  [data-theme="daylight"] .preset-block,
+  [data-theme="daylight"] details.advanced-box,
+  [data-theme="daylight"] .stage-toolbar,
+  [data-theme="daylight"] .camp-solve-bar,
+  [data-theme="daylight"] .meta-shell-box,
+  [data-theme="daylight"] .poster-preview-wrap,
+  [data-theme="daylight"] .rb-topo-wrap,
+  [data-theme="daylight"] .trophy-item {
+    background: #fbf9f4 !important;
+    color: #141923 !important;
+    border-color: rgba(140, 94, 26, 0.28) !important;
+  }
+  [data-theme="daylight"] .mission-nav {
+    color: #3d2807 !important;
+    border-top-color: rgba(140, 94, 26, 0.3) !important;
+  }
+  [data-theme="daylight"] .preset-deck-tabs,
+  [data-theme="daylight"] .team-start-form,
+  [data-theme="daylight"] .preview-bar,
+  [data-theme="daylight"] .frag-slot,
+  [data-theme="daylight"] .loading-panel {
+    background: #f1ece1 !important;
+    border-color: rgba(20, 25, 35, 0.16) !important;
+  }
+  [data-theme="daylight"] .preset-deck-tab.active,
+  [data-theme="daylight"] .pn-pill,
+  [data-theme="daylight"] .input-base,
+  [data-theme="daylight"] .field select,
+  [data-theme="daylight"] .field input[type="text"],
+  [data-theme="daylight"] .composite-chip {
+    background: #ffffff !important;
+    color: #141923 !important;
+    border-color: rgba(20, 25, 35, 0.18) !important;
+  }
+  [data-theme="daylight"] .pn-pill.active,
+  [data-theme="daylight"] .frag-slot.unlocked,
+  [data-theme="daylight"] .meta-frag-big,
+  [data-theme="daylight"] .composite-chip.active {
+    background: rgba(140, 94, 26, 0.14) !important;
+    color: #5c3d0e !important;
+    border-color: #8c5e1a !important;
+  }
+  [data-theme="daylight"] .pn-pill strong,
+  [data-theme="daylight"] .meta-shell-cell {
+    color: #141923 !important;
+  }
+  [data-theme="daylight"] .meta-shell-cell {
+    background: #f1ece1 !important;
+    border-color: rgba(20, 25, 35, 0.16) !important;
+  }
+  [data-theme="daylight"] .meta-shell-cell.is-meridian {
+    background: rgba(140, 94, 26, 0.22) !important;
+    border-color: #8c5e1a !important;
+    color: #4a2e06 !important;
+  }
+  [data-theme="daylight"] .input-base::placeholder,
+  [data-theme="daylight"] .text-input::placeholder {
+    color: #6b768b !important;
+  }
+  [data-theme="daylight"] .back-chip {
+    background: #f1ece1 !important;
+    color: #2e3748 !important;
+    border-color: rgba(20, 25, 35, 0.18) !important;
+  }
+  [data-theme="daylight"] .toast {
+    background: #141923 !important;
+    color: #fbf9f4 !important;
+    border-color: #8c5e1a !important;
+  }
+  [data-theme="daylight"] .rb-topo-svg {
+    background: #141923 !important;
+  }

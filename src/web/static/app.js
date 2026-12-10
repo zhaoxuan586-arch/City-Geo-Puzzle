@@ -2873,7 +2873,7 @@
     };
   }
 
-  function rbSetWizardStep(step) {
+  function rbSetWizardStep(step, { scroll = false } = {}) {
     const s = Math.max(1, Math.min(3, Number(step) || 1));
     rbState.wizardStep = s;
     const labels = ["基础信息", "站点与采点", "终极关与发布"];
@@ -2900,6 +2900,9 @@
       rbEls.savePublishBtn.classList.toggle("hidden", s < 3);
     }
     if (s === 2) rbRenderTopoPreview();
+    if (scroll && rbEls.section) {
+      rbEls.section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function initRouteBuilder() {
@@ -2912,10 +2915,10 @@
       if (btn) btn.addEventListener("click", () => rbSetWizardStep(idx + 1));
     });
     if (rbEls.prevStepBtn) {
-      rbEls.prevStepBtn.addEventListener("click", () => rbSetWizardStep(rbState.wizardStep - 1));
+      rbEls.prevStepBtn.addEventListener("click", () => rbSetWizardStep(rbState.wizardStep - 1, { scroll: true }));
     }
     if (rbEls.nextStepBtn) {
-      rbEls.nextStepBtn.addEventListener("click", () => rbSetWizardStep(rbState.wizardStep + 1));
+      rbEls.nextStepBtn.addEventListener("click", () => rbSetWizardStep(rbState.wizardStep + 1, { scroll: true }));
     }
     if (rbEls.openFromLobbyBtn) {
       rbEls.openFromLobbyBtn.addEventListener("click", () => {
@@ -3042,11 +3045,15 @@
 
   // ==================== V2 DESIGN REFINEMENT: DAYLIGHT THEME & SQUAD DRAWER ====================
   function initThemeAndDrawer() {
-    // 1. Outdoor Daylight Paper Theme Toggle
+    // 1. Outdoor Daylight Paper Theme Toggle + PWA status bar theme-color sync
     const themeBtn = document.getElementById("themeToggleBtn");
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
     const applyTheme = (mode) => {
       const isDay = mode === "daylight";
       document.documentElement.setAttribute("data-theme", isDay ? "daylight" : "dark");
+      if (themeMeta) {
+        themeMeta.setAttribute("content", isDay ? "#f4efe4" : "#06080c");
+      }
       if (themeBtn) {
         themeBtn.textContent = isDay ? "🌙 暗黑测绘" : "☀️ 日光图纸";
         themeBtn.title = isDay ? "切换回暗黑测绘志主题" : "切换户外日光图纸高对比主题";
@@ -3062,7 +3069,7 @@
       });
     }
 
-    // 2. Focus-Mode Slide-Over Squad & GM Drawer
+    // 2. Focus-Mode Slide-Over Squad & GM Drawer (with scroll lock)
     const drawer = document.getElementById("campSquadDrawer");
     const backdrop = document.getElementById("campDrawerBackdrop");
     const openBtn = document.getElementById("campSquadDrawerBtn");
@@ -3071,6 +3078,7 @@
       if (!drawer || !backdrop) return;
       drawer.classList.toggle("open", open);
       backdrop.classList.toggle("hidden", !open);
+      document.body.style.overflow = open ? "hidden" : "";
     };
     if (openBtn) openBtn.addEventListener("click", () => setDrawerOpen(true));
     if (closeBtn) closeBtn.addEventListener("click", () => setDrawerOpen(false));
