@@ -1,5 +1,5 @@
 (function () {
-  // -------------------- Toast & Image Compression --------------------
+  // -------------------- Toast, Admin Token & Image Compression --------------------
   const toastBox = document.getElementById("toastBox");
   let toastTimer = null;
   function showToast(msg) {
@@ -7,6 +7,56 @@
     toastBox.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastBox.classList.remove("show"), 3600);
+  }
+
+  const ADMIN_TOKEN_STORAGE_KEY = "city_geo_admin_token";
+  function getAdminToken() {
+    try {
+      return (window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || "").trim();
+    } catch (_) {
+      return "";
+    }
+  }
+  function setAdminToken(token) {
+    const clean = String(token || "").trim();
+    try {
+      if (clean) {
+        window.localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, clean);
+      } else {
+        window.localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      }
+    } catch (_) {
+      // Ignore storage quota or private-mode errors
+    }
+    return clean;
+  }
+  function promptAdminToken(message) {
+    const current = getAdminToken();
+    const input = window.prompt(
+      message || "请输入管理员令牌（CITY_GEO_ADMIN_TOKEN），留空并确认可清除已保存令牌：",
+      current
+    );
+    if (input === null) return null;
+    const saved = setAdminToken(input);
+    showToast(saved ? "已保存管理员令牌" : "已清除管理员令牌");
+    return saved;
+  }
+  async function adminFetch(url, options = {}) {
+    const buildInit = (token) => {
+      const headers = new Headers(options.headers || {});
+      if (token && !headers.has("X-Admin-Token") && !headers.has("Authorization")) {
+        headers.set("X-Admin-Token", token);
+      }
+      return { ...options, headers };
+    };
+    let resp = await fetch(url, buildInit(getAdminToken()));
+    if (resp.status === 403) {
+      const nextToken = promptAdminToken("该管理操作需要管理员令牌（CITY_GEO_ADMIN_TOKEN），请输入后重试：");
+      if (nextToken) {
+        resp = await fetch(url, buildInit(nextToken));
+      }
+    }
+    return resp;
   }
 
   async function compressImageFile(file, { maxSide = 1600, maxBytes = 1500000, quality = 0.88 } = {}) {
@@ -273,6 +323,7 @@
     gmConsole: document.getElementById("campGmConsole"),
     broadcastInput: document.getElementById("campBroadcastInput"),
     broadcastBtn: document.getElementById("campBroadcastBtn"),
+    adminTokenBtn: document.getElementById("campAdminTokenBtn"),
     skipStageBtn: document.getElementById("campSkipStageBtn"),
     gmToggleBtn: document.getElementById("campGmToggleBtn"),
     gmPanel: document.getElementById("campGmPanel"),
@@ -1020,7 +1071,7 @@
   async function sendTeamBroadcast(sessionId, message, sender) {
     const msg = (message || "").trim();
     if (!sessionId || !msg) return;
-    const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/broadcast`, {
+    const resp = await adminFetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/broadcast`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sender: sender || "领队", message: msg }),
@@ -1035,7 +1086,7 @@
 
   async function performSkipStage(sessionId, reason) {
     if (!sessionId) return;
-    const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/skip-stage`, {
+    const resp = await adminFetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/skip-stage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reason: reason || "领队应急放行" }),
@@ -1158,6 +1209,11 @@
   if (cEls.broadcastInput) {
     cEls.broadcastInput.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && cEls.broadcastBtn) cEls.broadcastBtn.click();
+    });
+  }
+  if (cEls.adminTokenBtn) {
+    cEls.adminTokenBtn.addEventListener("click", () => {
+      promptAdminToken();
     });
   }
   if (cEls.skipStageBtn) {
@@ -2815,7 +2871,7 @@
         const payload = rbCollectPayload();
         rbEls.savePublishBtn.disabled = true;
         try {
-          const resp = await fetch("/api/campaigns/custom", {
+          const resp = await adminFetch("/api/campaigns/custom", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
@@ -2844,7 +2900,7 @@
         if (!cid || !rbState.isCustomLoaded) return;
         if (!window.confirm(`确认删除自定义路线「${cid}」？删除后将从闯关大厅移除。`)) return;
         try {
-          const resp = await fetch(`/api/campaigns/custom/${encodeURIComponent(cid)}`, { method: "DELETE" });
+          const resp = await adminFetch(`/api/campaigns/custom/${encodeURIComponent(cid)}`, { method: "DELETE" });
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "删除失败");
           if (Array.isArray(data.campaigns)) {
