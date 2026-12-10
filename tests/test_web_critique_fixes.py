@@ -15,10 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
     def test_mod2_formula_matches_implementation_and_no_mod5(self) -> None:
+        import random
         from src.ciphers.grand_synthesis import OrientalBaguaArchitectureCipher
 
         cipher = OrientalBaguaArchitectureCipher()
-        features = {
+        analysis = {
             "mode": "grid",
             "clock_hour": 7,
             "compass_dir": "东南",
@@ -26,10 +27,16 @@ class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
             "grid_cols": 5,
             "symmetry_score": 0.85,
             "vanishing_point": [0.5, 0.45],
+            "features": {
+                "clock_hour": 7,
+                "compass_dir": "东南",
+                "grid_rows": 4,
+                "grid_cols": 5,
+            },
         }
-        payload = cipher.encode("A", features)
-        joined_steps = "\n".join(payload.solution_steps)
-        joined_clues = "\n".join(payload.feature_clues)
+        payload = cipher.generate(analysis, {}, "TEST", random.Random(42))
+        joined_steps = "\n".join(payload.get("solution_steps") or [])
+        joined_clues = "\n".join(payload.get("feature_clues") or [])
 
         self.assertNotIn("mod 5", joined_steps)
         self.assertNotIn("mod 5", joined_clues)
@@ -39,7 +46,28 @@ class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
 
 class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
     def test_custom_campaign_canonical_scoring_keys_and_penalties(self) -> None:
-        from src.campaign_manager import CampaignManager
+        import sys
+        import types
+
+        injected_stub = False
+        if "fastapi" not in sys.modules:
+            try:
+                __import__("fastapi")
+            except ModuleNotFoundError:
+                stub = types.ModuleType("fastapi")
+
+                class _HTTPException(Exception):
+                    def __init__(self, status_code: int = 400, detail: str = ""):
+                        super().__init__(detail)
+                        self.status_code = status_code
+                        self.detail = detail
+
+                stub.HTTPException = _HTTPException
+                sys.modules["fastapi"] = stub
+                injected_stub = True
+
+        try:
+            from src.campaign_manager import CampaignManager
 
         with tempfile.TemporaryDirectory() as tmp:
             mgr = CampaignManager(storage_dir=Path(tmp))

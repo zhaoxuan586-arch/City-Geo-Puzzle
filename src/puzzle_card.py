@@ -6888,7 +6888,7 @@ _WIDGET_JS_BUNDLE = """
       rows.forEach(function (row, idx) {
         var inp = row.querySelector('[data-isis-word]');
         var badge = row.querySelector('[data-isis-pick]');
-        var word = (inp && inp.value || '').replace(/\s+/g, '');
+        var word = (inp && inp.value || '').replace(/\\s+/g, '');
         var d = Number(dots[idx] || 1);
         var ch = (word.length >= d) ? word.charAt(d - 1) : '·';
         if (badge) badge.textContent = ch;
