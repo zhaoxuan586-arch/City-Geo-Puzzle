@@ -310,7 +310,7 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
 
                 ver_resp = client.post("/api/verify", json={"puzzle_id": pid, "answer": real_ans})
                 self.assertEqual(ver_resp.status_code, 200)
-                self.assertTrue(ver_resp.json()["correct"])
+                self.assertTrue(ver_resp.json()["passed"])
 
 
 if __name__ == "__main__":

@@ -311,7 +311,7 @@ class WebAppTests(unittest.TestCase):
         release = threading.Event()
 
         def hold_slot(lim):
-            with lim.acquire():
+            with lim.acquire_slot():
                 entered.set()
                 release.wait(timeout=3.0)
 
@@ -320,7 +320,7 @@ class WebAppTests(unittest.TestCase):
         try:
             self.assertTrue(entered.wait(timeout=2.0))
             with self.assertRaises(HTTPException) as ctx_429:
-                with limiter_full.acquire():
+                with limiter_full.acquire_slot():
                     pass
             self.assertEqual(ctx_429.exception.status_code, 429)
         finally:
@@ -335,7 +335,7 @@ class WebAppTests(unittest.TestCase):
         try:
             self.assertTrue(entered.wait(timeout=2.0))
             with self.assertRaises(HTTPException) as ctx_503:
-                with limiter_timeout.acquire():
+                with limiter_timeout.acquire_slot():
                     pass
             self.assertEqual(ctx_503.exception.status_code, 503)
         finally:

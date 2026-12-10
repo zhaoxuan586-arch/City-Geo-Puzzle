@@ -313,16 +313,21 @@ class FrontendIntegrityTest(unittest.TestCase):
 
     def test_dom_ids_and_required_anchors(self) -> None:
         html = (ROOT_DIR / "src" / "web" / "index.html").read_text(encoding="utf-8")
+        app_js = (ROOT_DIR / "src" / "web" / "static" / "app.js").read_text(encoding="utf-8")
+        combined = html + "\n" + app_js
         for token in (
             "城隅几何眼",
             "城市定向闯关",
             "单图出题工坊",
             "寻迹交大",
+            "/static/styles.css",
+            "/static/app.js",
             "campCopyTeamBBtn",
             "campJoinCodeInput",
             "campSseStatusPill",
             "campGmConsole",
             "campGmPanel",
+            "campAdminTokenBtn",
             "routeBuilderSection",
             "rbTopoSvg",
             "rbSavePublishBtn",
@@ -332,12 +337,13 @@ class FrontendIntegrityTest(unittest.TestCase):
             "netStatusBanner",
             "pwaInstallBanner",
             "EventSource",
+            "adminFetch",
         ):
-            self.assertIn(token, html, f"Missing expected anchor token: {token}")
+            self.assertIn(token, combined, f"Missing expected anchor token: {token}")
 
-        html_ids = set(re.findall(r'\bid="([^"]+)"', html))
+        html_ids = set(re.findall(r'\bid="([^"]+)"', combined))
         scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.S)
-        js_code = "\n".join(scripts)
+        js_code = "\n".join(scripts) + "\n" + app_js
         ref_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js_code))
         missing = sorted(ref_ids - html_ids)
         self.assertEqual(missing, [], f"JS references missing DOM IDs: {missing}")
