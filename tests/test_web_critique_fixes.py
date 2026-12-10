@@ -151,7 +151,7 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                         }
 
                     def verify_answer(self, puzzle_id, answer):
-                        return {"correct": str(answer).strip().upper() == "ALPHA"}
+                        return {"passed": str(answer).strip().upper() == "ALPHA"}
 
                 svc = _FakePuzzleService()
                 dummy_img = Path(tmp) / "dummy.jpg"
@@ -173,14 +173,14 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                 wrong_res = mgr.solve_stage(
                     sid, answer="WRONG", puzzle_service=svc, stage="checkpoint", hints_used=0
                 )
-                self.assertFalse(wrong_res["correct"])
+                self.assertFalse(wrong_res["passed"])
 
                 ok_res = mgr.solve_stage(
                     sid, answer="ALPHA", puzzle_service=svc, stage="checkpoint", hints_used=1
                 )
-                self.assertTrue(ok_res["correct"])
+                self.assertTrue(ok_res["passed"])
                 # 250 base - 1*35 hint - 1*15 wrong = 200
-                self.assertEqual(ok_res["score_delta"], 200)
+                self.assertEqual(ok_res["session"]["score"], 200)
                 self.assertEqual(ok_res["session"]["time_penalty_sec"], 45)
         finally:
             if injected_stub:
