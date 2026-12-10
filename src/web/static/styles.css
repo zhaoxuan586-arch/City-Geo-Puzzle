@@ -2373,3 +2373,221 @@
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(214, 178, 110, 0.36);
   }
+
+  /* ===== V2 DESIGN REFINEMENT: READABILITY FLOOR, DECLUTTER & DAYLIGHT THEME ===== */
+  :root {
+    --muted: #98a4ba;
+    --ink-muted: #98a4ba;
+    --ink-dim: #c3ccd9;
+  }
+
+  /* Enforce outdoor legibility floor (eliminate sub-12px micro text) */
+  body { font-size: 14.5px; line-height: 1.62; }
+  .section-meta,
+  .metric-label,
+  .member-pill,
+  .replay-item-meta,
+  .rb-field label,
+  .broadcast-dispatch-meta,
+  .team-sub-display {
+    font-size: 12.5px !important;
+  }
+  .cert-kicker,
+  .blueprint-eyebrow {
+    font-size: 11.5px !important;
+    letter-spacing: 0.14em;
+    opacity: 0.72;
+  }
+
+  /* Declutter stacked card-in-card borders & heavy shadows */
+  .card, .card-subtle, .hud-bar {
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24) !important;
+  }
+  .card-subtle {
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+  .broadcast-dispatch,
+  .direction-dispatch,
+  .rb-topo-wrap,
+  .rb-meta-box {
+    border-top: none;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: none !important;
+  }
+  .theme-toggle-btn {
+    white-space: nowrap;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+  }
+
+  /* Focus-Mode Slide-Over Squad & GM Drawer */
+  .squad-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 140;
+    background: rgba(4, 6, 10, 0.62);
+    backdrop-filter: blur(4px);
+  }
+  .squad-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 92vw);
+    z-index: 150;
+    background: var(--bg-elevated, #0c0f17);
+    border-left: 1px solid var(--border-brass, rgba(214, 178, 110, 0.28));
+    box-shadow: -16px 0 48px rgba(0, 0, 0, 0.48);
+    transform: translateX(104%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .squad-drawer.open {
+    transform: translateX(0);
+  }
+  .squad-drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  }
+  .squad-drawer-body {
+    padding: 16px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .squad-drawer .squad-sync-bar {
+    margin: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+  .squad-drawer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .squad-drawer .gm-console {
+    margin-top: 0;
+    padding: 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface, #111622);
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  }
+  @media (max-width: 720px) {
+    .squad-drawer {
+      top: auto;
+      left: 0;
+      right: 0;
+      width: 100%;
+      max-height: 82vh;
+      border-left: none;
+      border-top: 1px solid var(--border-brass, rgba(214, 178, 110, 0.32));
+      border-radius: 18px 18px 0 0;
+      transform: translateY(104%);
+    }
+    .squad-drawer.open {
+      transform: translateY(0);
+    }
+  }
+
+  /* ===== OUTDOOR DAYLIGHT ARCHITECTURAL PAPER THEME ===== */
+  [data-theme="daylight"] {
+    --bg: #f4efe4;
+    --bg-deep: #eae3d4;
+    --bg-elevated: #fbf9f4;
+    --surface: #ffffff;
+    --surface-2: #f1ece1;
+    --surface-3: #e6dfd0;
+    --border: rgba(20, 25, 35, 0.12);
+    --border-hover: rgba(20, 25, 35, 0.24);
+    --border-strong: rgba(20, 25, 35, 0.34);
+    --border-brass: rgba(140, 94, 26, 0.36);
+    --border-brass-strong: rgba(140, 94, 26, 0.68);
+    --text: #141923;
+    --text-main: #141923;
+    --text-soft: #2e3748;
+    --text-dim: #3d485c;
+    --text-muted: #525f75;
+    --muted: #525f75;
+    --ink-dim: #2e3748;
+    --ink-muted: #525f75;
+    --brass: #8c5e1a;
+    --brass-light: #6e470f;
+    --gold: #8c5e1a;
+    --teal: #0f766e;
+    --emerald: #15803d;
+  }
+  [data-theme="daylight"] body {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+  }
+  [data-theme="daylight"] .topbar {
+    background: rgba(251, 249, 244, 0.94) !important;
+    border-bottom: 1px solid rgba(20, 25, 35, 0.12) !important;
+  }
+  [data-theme="daylight"] .card,
+  [data-theme="daylight"] .card-subtle,
+  [data-theme="daylight"] .hud-bar,
+  [data-theme="daylight"] .hero-dossier,
+  [data-theme="daylight"] .blueprint-card,
+  [data-theme="daylight"] .certificate-card,
+  [data-theme="daylight"] .squad-drawer {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border-color: var(--border) !important;
+    box-shadow: 0 4px 18px rgba(20, 25, 35, 0.08) !important;
+  }
+  [data-theme="daylight"] .text-input,
+  [data-theme="daylight"] .rb-textarea,
+  [data-theme="daylight"] select.text-input {
+    background: #fbf9f4 !important;
+    color: #141923 !important;
+    border-color: rgba(20, 25, 35, 0.22) !important;
+  }
+  [data-theme="daylight"] .btn-secondary {
+    background: #f1ece1 !important;
+    color: #1c2432 !important;
+    border-color: rgba(20, 25, 35, 0.18) !important;
+  }
+  [data-theme="daylight"] .btn-primary {
+    background: #8c5e1a !important;
+    color: #ffffff !important;
+    border-color: #6e470f !important;
+  }
+  [data-theme="daylight"] .metric-pill,
+  [data-theme="daylight"] .step-node,
+  [data-theme="daylight"] .squad-sync-bar,
+  [data-theme="daylight"] .replay-item,
+  [data-theme="daylight"] .rb-cp-card,
+  [data-theme="daylight"] .rb-toolbar,
+  [data-theme="daylight"] .rb-meta-box,
+  [data-theme="daylight"] .broadcast-dispatch,
+  [data-theme="daylight"] .direction-dispatch {
+    background: #f4efe4 !important;
+    color: #141923 !important;
+    border-color: rgba(140, 94, 26, 0.26) !important;
+  }
+  [data-theme="daylight"] .tag,
+  [data-theme="daylight"] .member-pill,
+  [data-theme="daylight"] .join-code-pill,
+  [data-theme="daylight"] .sse-status-pill,
+  [data-theme="daylight"] .sys-badge {
+    background: rgba(140, 94, 26, 0.1) !important;
+    color: #5c3d0e !important;
+    border-color: rgba(140, 94, 26, 0.28) !important;
+  }
+  [data-theme="daylight"] .mode-tab {
+    color: #3d485c !important;
+  }
+  [data-theme="daylight"] .mode-tab.active {
+    background: rgba(140, 94, 26, 0.14) !important;
+    color: #6e470f !important;
+  }

@@ -41,6 +41,7 @@
       </nav>
 
       <div class="status-cluster" id="statusPills" title="本地推理引擎状态">
+        <button type="button" class="btn-secondary btn-sm theme-toggle-btn" id="themeToggleBtn" title="切换户外日光图纸高对比主题">☀️ 日光图纸</button>
         <div class="sys-badge">
           <span class="sys-dot"></span>
           <span id="statDevice">检测设备中</span>
@@ -278,18 +279,8 @@
             <span class="metric-label">得分</span>
             <span class="metric-val gold" id="campScoreDisplay">0</span>
           </div>
-          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campCopyTeamBBtn" title="复制带队伍会话与角色 B 锁定的入队链接发给队友手机">复制队友 B 入队链接</button>
+          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campSquadDrawerBtn" title="打开小队邀请码、队友分屏与领队控台"><span class="sse-dot" id="campDrawerDot"></span><span>小队与领队</span></button>
           <button type="button" class="btn-secondary btn-sm" id="campNewTeamBtn">切换队伍</button>
-        </div>
-      </div>
-      <div class="squad-sync-bar" id="campSquadBar">
-        <div class="squad-sync-left">
-          <span class="join-code-pill" id="campJoinCodePill">邀请码 ------</span>
-          <button type="button" class="btn-secondary btn-sm" id="campCopyInviteBtn">复制邀请链接</button>
-          <span class="sse-status-pill" id="campSseStatusPill"><span class="sse-dot" id="campSseDot"></span><span id="campSseStatusText">同步连接中</span></span>
-        </div>
-        <div class="squad-sync-right">
-          <div class="member-pill-list" id="campMembersList"></div>
         </div>
       </div>
       <div class="node-rail" id="campNodeStepper"></div>
@@ -415,9 +406,9 @@
             <div class="section-meta" id="certReplaySummary" style="margin-top:4px;">正在汇总本次城市定向轨迹与站间得分…</div>
             <div class="replay-timeline" id="certReplayTimeline"></div>
             <div style="margin-top:26px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-              <button type="button" class="btn-secondary btn-brass-ghost" id="certGenPosterBtn">生成高清纪念海报</button>
+              <button type="button" class="btn-primary" id="certGenPosterBtn">生成高清纪念海报</button>
               <button type="button" class="btn-primary hidden" id="certDownloadPosterBtn">保存海报 PNG</button>
-              <button type="button" class="btn-primary" id="certRestartBtn">开启新一轮挑战</button>
+              <button type="button" class="btn-secondary" id="certRestartBtn">开启新一轮挑战</button>
               <button type="button" class="btn-secondary" id="certViewLbBtn">查看排行榜</button>
             </div>
             <div class="poster-preview-wrap hidden" id="certPosterWrap">
@@ -441,8 +432,35 @@
           <div class="section-meta" id="campInventoryHint">完成 4 站实景打卡与解谜，集齐残片开启终极星盘</div>
           <div class="vault-grid" id="campFragmentSlots"></div>
         </section>
+      </aside>
+    </div>
 
-        <details class="card-subtle gm-console" id="campGmConsole">
+    <!-- Focus-Mode Slide-Over Drawer: Squad Sync + Captain/GM Console -->
+    <div class="squad-drawer-backdrop hidden" id="campDrawerBackdrop"></div>
+    <aside class="squad-drawer" id="campSquadDrawer" aria-label="小队协作与领队控台">
+      <div class="squad-drawer-head">
+        <div>
+          <h3 class="section-title" style="font-size:16px;">小队协作与领队控台</h3>
+          <p class="section-meta">邀请码、双人分屏链接与领队调度集中管理</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="campSquadDrawerCloseBtn">关闭</button>
+      </div>
+      <div class="squad-drawer-body">
+        <div class="squad-sync-bar" id="campSquadBar">
+          <div class="squad-sync-left">
+            <span class="join-code-pill" id="campJoinCodePill">邀请码 ------</span>
+            <span class="sse-status-pill" id="campSseStatusPill"><span class="sse-dot" id="campSseDot"></span><span id="campSseStatusText">同步连接中</span></span>
+          </div>
+          <div class="squad-drawer-links">
+            <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campCopyInviteBtn">复制 6 位邀请链接</button>
+            <button type="button" class="btn-secondary btn-sm" id="campCopyTeamBBtn" title="复制带队伍会话与角色 B 锁定的入队链接发给队友手机">复制队友 B 分屏链接</button>
+          </div>
+          <div class="squad-sync-right">
+            <div class="member-pill-list" id="campMembersList"></div>
+          </div>
+        </div>
+
+        <details class="gm-console" id="campGmConsole" open>
           <summary>
             <span>领队 / 房主控台</span>
             <span class="tag tag-brass">GM</span>
@@ -461,8 +479,8 @@
             </div>
           </div>
         </details>
-      </aside>
-    </div>
+      </div>
+    </aside>
   </main>
 
   <!-- ==================== LAYER 1B: STUDIO MODE (2-STEP LAYERED) ==================== -->

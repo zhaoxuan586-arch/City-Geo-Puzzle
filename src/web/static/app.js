@@ -2966,6 +2966,55 @@
     });
   }
 
+  // ==================== V2 DESIGN REFINEMENT: DAYLIGHT THEME & SQUAD DRAWER ====================
+  function initThemeAndDrawer() {
+    // 1. Outdoor Daylight Paper Theme Toggle
+    const themeBtn = document.getElementById("themeToggleBtn");
+    const applyTheme = (mode) => {
+      const isDay = mode === "daylight";
+      document.documentElement.setAttribute("data-theme", isDay ? "daylight" : "dark");
+      if (themeBtn) {
+        themeBtn.textContent = isDay ? "🌙 暗黑测绘" : "☀️ 日光图纸";
+        themeBtn.title = isDay ? "切换回暗黑测绘志主题" : "切换户外日光图纸高对比主题";
+      }
+    };
+    applyTheme(localStorage.getItem("city_geo_theme") || "dark");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "daylight" ? "dark" : "daylight";
+        localStorage.setItem("city_geo_theme", next);
+        applyTheme(next);
+        showToast(next === "daylight" ? "已切换为户外日光高对比图纸主题" : "已切换回暗黑测绘志主题");
+      });
+    }
+
+    // 2. Focus-Mode Slide-Over Squad & GM Drawer
+    const drawer = document.getElementById("campSquadDrawer");
+    const backdrop = document.getElementById("campDrawerBackdrop");
+    const openBtn = document.getElementById("campSquadDrawerBtn");
+    const closeBtn = document.getElementById("campSquadDrawerCloseBtn");
+    const setDrawerOpen = (open) => {
+      if (!drawer || !backdrop) return;
+      drawer.classList.toggle("open", open);
+      backdrop.classList.toggle("hidden", !open);
+    };
+    if (openBtn) openBtn.addEventListener("click", () => setDrawerOpen(true));
+    if (closeBtn) closeBtn.addEventListener("click", () => setDrawerOpen(false));
+    if (backdrop) backdrop.addEventListener("click", () => setDrawerOpen(false));
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") setDrawerOpen(false);
+    });
+
+    // Mirror SSE dot status onto compact HUD drawer button dot
+    const sseDot = document.getElementById("campSseDot");
+    const drawerDot = document.getElementById("campDrawerDot");
+    if (sseDot && drawerDot && typeof MutationObserver !== "undefined") {
+      const syncDot = () => { drawerDot.className = sseDot.className; };
+      syncDot();
+      new MutationObserver(syncDot).observe(sseDot, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+
   // Register PWA Service Worker for offline shell & unlocked puzzle cards
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -2973,5 +3022,6 @@
     });
   }
 
+  initThemeAndDrawer();
   bootstrap();
 })();
