@@ -3,39 +3,38 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="theme-color" content="#07090d" />
+<meta name="theme-color" content="#06080c" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <title>城隅几何眼 · 城市定向闯关与实景出题工坊</title>
 <style>
   :root {
-    /* Layered Obsidian Palette (Linear / Raycast / Architectural Observatory) */
-    --bg: #07090d;
-    --bg-deep: #050609;
-    --bg-elevated: #0d1017;
-    --surface: #111520;
-    --surface-2: #171c2a;
-    --surface-3: #1f2638;
-    --surface-glass: rgba(17, 21, 32, 0.78);
+    /* Layered Obsidian Palette */
+    --bg: #06080c;
+    --bg-deep: #040508;
+    --bg-elevated: #0c0f17;
+    --surface: #111622;
+    --surface-2: #171d2c;
+    --surface-3: #1f273b;
 
     /* Borders & Specular Highlights */
-    --border: rgba(255, 255, 255, 0.075);
+    --border: rgba(255, 255, 255, 0.072);
     --border-hover: rgba(255, 255, 255, 0.16);
-    --border-strong: rgba(255, 255, 255, 0.22);
+    --border-strong: rgba(255, 255, 255, 0.24);
     --border-brass: rgba(214, 178, 110, 0.34);
-    --border-brass-strong: rgba(235, 200, 134, 0.68);
-    --specular: inset 0 1px 0 rgba(255, 255, 255, 0.065);
+    --border-brass-strong: rgba(238, 204, 138, 0.68);
+    --specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     --specular-brass: inset 0 1px 0 rgba(246, 223, 173, 0.22);
 
-    /* Ink & Typography Colors */
-    --text: #f3f5f8;
-    --text-soft: #c5ccd8;
-    --muted: #7f899d;
+    /* Ink & Typography */
+    --text: #f3f5f9;
+    --text-soft: #c4ccd9;
+    --muted: #7c879c;
     --ink-dim: #b4bdcd;
     --ink-muted: #848fa4;
 
-    /* Accents: Brushed Brass, Optical Cyan, Emerald, Crimson */
+    /* Accents */
     --brass: #d6b26e;
-    --brass-bright: #f2d9a2;
+    --brass-bright: #f3dba6;
     --brass-deep: #9d7939;
     --brass-dim: rgba(214, 178, 110, 0.11);
     --brass-glow: rgba(214, 178, 110, 0.24);
@@ -46,18 +45,17 @@
     --danger: #f87171;
     --danger-dim: rgba(248, 113, 113, 0.10);
 
-    /* Typography */
     --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
     --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
-    /* Geometry & Motion */
-    --radius-xl: 22px;
+    --radius-2xl: 26px;
+    --radius-xl: 20px;
     --radius-lg: 16px;
     --radius-md: 12px;
     --radius-sm: 8px;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --shadow-card: 0 20px 52px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
+    --shadow-card: 0 22px 56px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.32);
     --shadow-brass: 0 10px 30px rgba(214, 178, 110, 0.22), 0 2px 6px rgba(0, 0, 0, 0.35);
   }
 
@@ -78,16 +76,16 @@
     position: relative;
   }
 
-  /* Ambient Observatory Backdrop (Vignetted Drafting Grid + Soft Zenith Light) */
+  /* Ambient Observatory Backdrop */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -2;
     background:
-      radial-gradient(ellipse 68% 42% at 50% -10%, rgba(214, 178, 110, 0.12), transparent 68%),
-      radial-gradient(ellipse 46% 36% at 88% 12%, rgba(94, 234, 212, 0.055), transparent 64%),
-      radial-gradient(ellipse 48% 38% at 10% 85%, rgba(214, 178, 110, 0.045), transparent 65%);
+      radial-gradient(ellipse 65% 44% at 50% -12%, rgba(214, 178, 110, 0.13), transparent 68%),
+      radial-gradient(ellipse 42% 34% at 90% 10%, rgba(94, 234, 212, 0.05), transparent 64%),
+      radial-gradient(ellipse 46% 36% at 8% 88%, rgba(214, 178, 110, 0.045), transparent 65%);
     pointer-events: none;
   }
   body::after {
@@ -96,32 +94,29 @@
     inset: 0;
     z-index: -1;
     background-image:
-      linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
-    background-size: 48px 48px;
+      linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+    background-size: 52px 52px;
     background-position: center top;
-    mask-image: radial-gradient(ellipse 85% 70% at 50% 20%, rgba(0, 0, 0, 0.9), transparent 85%);
-    -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 20%, rgba(0, 0, 0, 0.9), transparent 85%);
+    mask-image: radial-gradient(ellipse 84% 68% at 50% 18%, rgba(0, 0, 0, 0.9), transparent 84%);
+    -webkit-mask-image: radial-gradient(ellipse 84% 68% at 50% 18%, rgba(0, 0, 0, 0.9), transparent 84%);
     pointer-events: none;
   }
 
-  /* Custom Scrollbar */
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track { background: var(--bg); }
-  ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.13); border-radius: 999px; }
   ::-webkit-scrollbar-thumb:hover { background: rgba(214, 178, 110, 0.42); }
 
-  :focus-visible {
-    outline: 2px solid var(--brass);
-    outline-offset: 2px;
-  }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  .hidden { display: none !important; }
 
   /* ==================== Top Command Header ==================== */
   .topbar {
     position: sticky;
     top: 0;
     z-index: 60;
-    background: rgba(7, 9, 13, 0.76);
+    background: rgba(6, 8, 12, 0.78);
     backdrop-filter: blur(22px) saturate(150%);
     -webkit-backdrop-filter: blur(22px) saturate(150%);
     border-bottom: 1px solid var(--border);
@@ -133,14 +128,14 @@
     right: 0;
     bottom: -1px;
     height: 1px;
-    background: linear-gradient(90deg, transparent 5%, rgba(214, 178, 110, 0.24) 50%, transparent 95%);
+    background: linear-gradient(90deg, transparent 6%, rgba(214, 178, 110, 0.24) 50%, transparent 94%);
     pointer-events: none;
   }
   .topbar-inner {
-    max-width: 1260px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 0 24px;
-    height: 66px;
+    height: 64px;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
@@ -148,24 +143,33 @@
   }
 
   .brand {
-    display: flex;
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    display: inline-flex;
     align-items: center;
-    gap: 13px;
+    gap: 12px;
     min-width: 0;
+    width: fit-content;
+    transition: opacity 0.18s ease;
   }
+  .brand:hover { opacity: 0.9; }
   .brand-mark {
     position: relative;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    background: linear-gradient(145deg, rgba(214, 178, 110, 0.22), rgba(214, 178, 110, 0.04));
+    background: linear-gradient(145deg, rgba(214, 178, 110, 0.24), rgba(214, 178, 110, 0.04));
     border: 1px solid var(--border-brass);
     color: var(--brass-bright);
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 700;
     box-shadow: 0 4px 16px rgba(214, 178, 110, 0.14), var(--specular-brass);
   }
@@ -181,7 +185,7 @@
   .brand-title {
     margin: 0;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 700;
     letter-spacing: 0.08em;
     color: #faf6eb;
@@ -189,7 +193,7 @@
     line-height: 1.25;
   }
   .brand-sub {
-    font-size: 9.5px;
+    font-size: 9px;
     color: var(--muted);
     letter-spacing: 0.16em;
     font-family: var(--mono);
@@ -197,18 +201,19 @@
     white-space: nowrap;
   }
 
-  /* Centered Floating Segmented Switcher */
+  /* Centered 4-Item Floating Navigation Pill */
   .mode-tabs {
     display: inline-flex;
     align-items: center;
     padding: 4px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.035);
+    background: rgba(255, 255, 255, 0.032);
     border: 1px solid var(--border);
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
-    gap: 4px;
+    gap: 3px;
   }
   .mode-tab {
+    position: relative;
     appearance: none;
     border: none;
     background: transparent;
@@ -216,24 +221,33 @@
     font-family: var(--sans);
     font-size: 13px;
     font-weight: 500;
-    padding: 7px 18px;
+    padding: 7px 15px;
     border-radius: 999px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     white-space: nowrap;
     transition: color 0.2s var(--ease-out), background 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
   }
-  .mode-tab svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.2s ease, color 0.2s ease; }
+  .mode-tab svg { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.2s ease, color 0.2s ease; }
   .mode-tab:hover { color: var(--text); }
   .mode-tab.active {
-    background: linear-gradient(180deg, #252c3f 0%, #1a2030 100%);
+    background: linear-gradient(180deg, #252d42 0%, #192031 100%);
     color: var(--brass-bright);
     font-weight: 600;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42), inset 0 0 0 1px var(--border-brass), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44), inset 0 0 0 1px var(--border-brass), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   .mode-tab.active svg { opacity: 1; color: var(--brass); }
+  .nav-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--brass-bright);
+    box-shadow: 0 0 8px var(--brass);
+    display: none;
+  }
+  .nav-live-dot.visible { display: inline-block; }
 
   /* Right System Telemetry Pill */
   .status-cluster {
@@ -248,7 +262,7 @@
     gap: 8px;
     padding: 5px 12px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.028);
+    background: rgba(255, 255, 255, 0.025);
     border: 1px solid var(--border);
     font-family: var(--mono);
     font-size: 11px;
@@ -257,8 +271,8 @@
     box-shadow: var(--specular);
   }
   .sys-dot {
-    width: 7px;
-    height: 7px;
+    width: 6.5px;
+    height: 6.5px;
     border-radius: 50%;
     background: var(--emerald);
     box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.2), 0 0 10px rgba(74, 222, 128, 0.75);
@@ -266,34 +280,133 @@
   }
   @keyframes pulseBeacon {
     0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.65; transform: scale(0.92); }
+    50% { opacity: 0.6; transform: scale(0.9); }
   }
-  .sys-divider {
-    width: 1px;
-    height: 11px;
-    background: var(--border-hover);
-  }
+  .sys-divider { width: 1px; height: 10px; background: var(--border-hover); }
 
-  /* ==================== Layout & Surface Primitives ==================== */
+  /* ==================== Page Views & Transitions ==================== */
   .tab-pane { display: none; }
-  .tab-pane.active { display: block; animation: paneReveal 0.32s var(--ease-out); }
+  .tab-pane.active { display: block; animation: paneReveal 0.34s var(--ease-out); }
   @keyframes paneReveal {
-    from { opacity: 0; transform: translateY(6px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
   .container {
-    max-width: 1260px;
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 30px 24px 88px;
+    padding: 28px 24px 88px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 22px;
   }
 
+  /* Page Sub-Header & Breadcrumb Bar (Inner Layers) */
+  .page-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .page-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .back-chip {
+    appearance: none;
+    border: 1px solid var(--border-hover);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text-soft);
+    border-radius: 999px;
+    padding: 6px 13px 6px 10px;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s var(--ease-out);
+  }
+  .back-chip svg { width: 14px; height: 14px; }
+  .back-chip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--border-brass);
+    color: var(--brass-bright);
+    transform: translateX(-2px);
+  }
+  .crumb-sep { color: var(--muted); font-size: 12px; opacity: 0.6; }
+  .page-bar-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+    color: #faf6eb;
+    letter-spacing: 0.04em;
+  }
+  .page-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Sub-View Segmented Pill (used inside Studio & Archive) */
+  .sub-nav-pills {
+    display: inline-flex;
+    align-items: center;
+    padding: 3.5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    gap: 3px;
+  }
+  .sub-nav-pill {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+  }
+  .sub-nav-pill:hover { color: var(--text); }
+  .sub-nav-pill.active {
+    background: var(--surface-2);
+    color: var(--brass-bright);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--border-brass);
+  }
+  .sub-nav-pill:disabled { opacity: 0.36; cursor: not-allowed; }
+  .pill-badge {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-soft);
+  }
+  .sub-nav-pill.active .pill-badge {
+    background: var(--brass-dim);
+    color: var(--brass-bright);
+  }
+
+  /* ==================== Surface Primitives ==================== */
   .card {
     position: relative;
-    background: linear-gradient(180deg, rgba(22, 27, 40, 0.92) 0%, rgba(16, 20, 30, 0.96) 100%);
+    background: linear-gradient(180deg, rgba(20, 25, 38, 0.92) 0%, rgba(14, 18, 28, 0.96) 100%);
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
     padding: 26px 28px;
@@ -306,13 +419,12 @@
     right: 24px;
     top: -1px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13), transparent);
     pointer-events: none;
   }
-
   .card-subtle {
     position: relative;
-    background: rgba(13, 16, 23, 0.86);
+    background: rgba(12, 15, 23, 0.86);
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
     padding: 22px 24px;
@@ -338,10 +450,7 @@
     gap: 9px;
   }
   .section-title svg { width: 17px; height: 17px; color: var(--brass); }
-  .section-meta {
-    font-size: 12px;
-    color: var(--muted);
-  }
+  .section-meta { font-size: 12px; color: var(--muted); }
 
   .tag {
     display: inline-flex;
@@ -356,21 +465,9 @@
     background: rgba(255, 255, 255, 0.035);
     color: var(--text-soft);
   }
-  .tag-brass {
-    color: var(--brass-bright);
-    border-color: var(--border-brass);
-    background: var(--brass-dim);
-  }
-  .tag-teal {
-    color: var(--teal);
-    border-color: rgba(94, 234, 212, 0.32);
-    background: var(--teal-dim);
-  }
-  .tag-emerald {
-    color: var(--emerald);
-    border-color: rgba(74, 222, 128, 0.32);
-    background: var(--emerald-dim);
-  }
+  .tag-brass { color: var(--brass-bright); border-color: var(--border-brass); background: var(--brass-dim); }
+  .tag-teal { color: var(--teal); border-color: rgba(94, 234, 212, 0.32); background: var(--teal-dim); }
+  .tag-emerald { color: var(--emerald); border-color: rgba(74, 222, 128, 0.32); background: var(--emerald-dim); }
 
   /* ==================== Buttons & Controls ==================== */
   .btn-primary {
@@ -449,19 +546,14 @@
     background: rgba(214, 178, 110, 0.20);
     border-color: var(--border-brass-strong);
   }
-
-  .btn-sm {
-    padding: 6px 12px;
-    font-size: 12px;
-    border-radius: var(--radius-sm);
-  }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: var(--radius-sm); }
 
   .input-base {
     width: 100%;
     padding: 12px 16px;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-hover);
-    background: rgba(8, 10, 15, 0.85);
+    background: rgba(7, 9, 14, 0.86);
     color: var(--text);
     font-family: var(--sans);
     font-size: 14px;
@@ -472,7 +564,7 @@
   .input-base::placeholder { color: #5b6578; }
   .input-base:focus {
     border-color: var(--brass);
-    background: #0a0d14;
+    background: #090c13;
     box-shadow: 0 0 0 3px rgba(214, 178, 110, 0.15), inset 0 2px 6px rgba(0, 0, 0, 0.35);
   }
 
@@ -485,18 +577,303 @@
     line-height: 1.6;
   }
   .alert-banner.visible { display: block; animation: paneReveal 0.2s ease; }
-  .alert-banner.ok {
-    background: var(--emerald-dim);
-    border: 1px solid rgba(74, 222, 128, 0.34);
-    color: #bbf7d0;
+  .alert-banner.ok { background: var(--emerald-dim); border: 1px solid rgba(74, 222, 128, 0.34); color: #bbf7d0; }
+  .alert-banner.fail { background: var(--danger-dim); border: 1px solid rgba(248, 113, 113, 0.38); color: #fecaca; }
+
+  /* ==================== LAYER 0: HOME OBSERVATORY ==================== */
+  .home-shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 52px 24px 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 36px;
   }
-  .alert-banner.fail {
-    background: var(--danger-dim);
-    border: 1px solid rgba(248, 113, 113, 0.38);
-    color: #fecaca;
+  .home-hero {
+    position: relative;
+    width: 100%;
+    text-align: center;
+    padding: 26px 16px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .home-emblem {
+    position: relative;
+    width: 78px;
+    height: 78px;
+    margin-bottom: 22px;
+    display: grid;
+    place-items: center;
+  }
+  .home-emblem svg {
+    position: absolute;
+    inset: -14px;
+    width: 106px;
+    height: 106px;
+    color: var(--brass);
+    opacity: 0.42;
+    animation: slowOrbit 75s linear infinite;
+  }
+  .home-emblem-core {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(145deg, rgba(214, 178, 110, 0.26), rgba(214, 178, 110, 0.05));
+    border: 1px solid var(--border-brass-strong);
+    color: var(--brass-bright);
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 700;
+    box-shadow: 0 12px 32px rgba(214, 178, 110, 0.18), var(--specular-brass);
+  }
+  .home-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(214, 178, 110, 0.09);
+    border: 1px solid rgba(214, 178, 110, 0.26);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--brass-bright);
+    margin-bottom: 16px;
+  }
+  .home-title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(36px, 5vw, 54px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.18;
+    background: linear-gradient(180deg, #fffbf2 0%, #e7cf9a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .home-lead {
+    margin: 0 auto;
+    max-width: 620px;
+    font-size: 15.5px;
+    line-height: 1.85;
+    color: var(--text-soft);
   }
 
-  .hidden { display: none !important; }
+  /* Contextual Active Expedition Resume Bar */
+  .resume-banner {
+    width: 100%;
+    max-width: 780px;
+    padding: 14px 18px 14px 20px;
+    border-radius: 16px;
+    background: linear-gradient(90deg, rgba(214, 178, 110, 0.14), rgba(20, 25, 38, 0.92));
+    border: 1px solid var(--border-brass);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), var(--specular-brass);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .resume-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .resume-pulse {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--brass-bright);
+    box-shadow: 0 0 0 4px rgba(214, 178, 110, 0.22);
+    animation: pulseBeacon 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .resume-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fdf6e3;
+  }
+  .resume-sub {
+    font-size: 12px;
+    color: var(--text-soft);
+    font-family: var(--mono);
+  }
+
+  /* 3 Editorial Portal Cards (Bento Grid) */
+  .portal-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+  .portal-card {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    text-align: left;
+    cursor: pointer;
+    padding: 30px 28px 26px;
+    border-radius: var(--radius-2xl);
+    background: linear-gradient(165deg, rgba(22, 28, 42, 0.92) 0%, rgba(13, 17, 26, 0.96) 100%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card), var(--specular);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    color: inherit;
+    font-family: inherit;
+    transition: transform 0.26s var(--ease-out), border-color 0.24s ease, box-shadow 0.26s ease;
+  }
+  .portal-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 90% 0%, rgba(214, 178, 110, 0.11), transparent 65%);
+    opacity: 0;
+    transition: opacity 0.28s ease;
+    pointer-events: none;
+  }
+  .portal-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--border-brass);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(214, 178, 110, 0.18), var(--specular-brass);
+  }
+  .portal-card:hover::before { opacity: 1; }
+
+  .portal-card.featured {
+    background:
+      radial-gradient(ellipse 85% 65% at 100% 0%, rgba(214, 178, 110, 0.16), transparent 65%),
+      linear-gradient(165deg, #181f30 0%, #0f131f 100%);
+    border-color: rgba(214, 178, 110, 0.30);
+  }
+  .portal-card.featured::before { opacity: 0.7; }
+
+  .portal-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .portal-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--border-hover);
+    color: var(--brass-bright);
+    transition: border-color 0.22s ease, background 0.22s ease;
+  }
+  .portal-card.featured .portal-icon,
+  .portal-card:hover .portal-icon {
+    background: linear-gradient(145deg, rgba(214, 178, 110, 0.24), rgba(214, 178, 110, 0.06));
+    border-color: var(--border-brass);
+  }
+  .portal-icon svg { width: 22px; height: 22px; }
+  .portal-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .portal-body { position: relative; z-index: 1; }
+  .portal-eyebrow {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--brass);
+    margin-bottom: 8px;
+  }
+  .portal-title {
+    margin: 0 0 10px;
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 700;
+    color: #faf6eb;
+    letter-spacing: 0.04em;
+  }
+  .portal-desc {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: var(--text-soft);
+  }
+
+  .portal-footer {
+    position: relative;
+    z-index: 1;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .portal-meta {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .portal-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--brass-bright);
+  }
+  .portal-cta svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.2s var(--ease-out);
+  }
+  .portal-card:hover .portal-cta svg { transform: translateX(4px); }
+
+  /* Subtle Home Capabilities Footer Strip */
+  .home-metrics-strip {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 28px;
+    padding: 16px 24px;
+    border-radius: 999px;
+    background: rgba(12, 15, 23, 0.72);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .home-metric-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .home-metric-item strong {
+    color: var(--text);
+    font-family: var(--mono);
+    font-weight: 600;
+  }
+  .home-metric-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--brass);
+    opacity: 0.7;
+  }
 
   /* ==================== CAMPAIGN: EDITORIAL LOBBY HERO ==================== */
   .lobby-grid {
@@ -520,7 +897,6 @@
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-card), var(--specular-brass);
   }
-  /* Fine drafting inner border + corner ticks */
   .hero-dossier::before {
     content: "";
     position: absolute;
@@ -565,7 +941,7 @@
   .hero-title {
     margin: 0 0 10px;
     font-family: var(--serif);
-    font-size: clamp(28px, 3.4vw, 40px);
+    font-size: clamp(26px, 3.2vw, 38px);
     font-weight: 700;
     line-height: 1.22;
     letter-spacing: 0.04em;
@@ -574,17 +950,12 @@
     background-clip: text;
     color: transparent;
   }
-  .hero-sub {
-    margin: 0 0 24px;
-    font-size: 14px;
-    color: var(--brass);
-    letter-spacing: 0.03em;
-  }
+  .hero-sub { margin: 0 0 24px; font-size: 14px; color: var(--brass); letter-spacing: 0.03em; }
   .hero-story {
     margin: 0 0 28px;
     padding: 18px 22px;
     border-radius: var(--radius-md);
-    background: rgba(7, 9, 13, 0.56);
+    background: rgba(6, 8, 12, 0.56);
     border: 1px solid rgba(214, 178, 110, 0.14);
     border-left: 3px solid var(--brass);
     font-family: var(--serif);
@@ -601,7 +972,7 @@
     align-items: stretch;
     padding: 8px;
     border-radius: 15px;
-    background: rgba(7, 9, 13, 0.62);
+    background: rgba(6, 8, 12, 0.65);
     border: 1px solid var(--border-hover);
     box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
   }
@@ -613,21 +984,14 @@
     border: none;
     box-shadow: none;
   }
-  .team-start-form .input-base:focus {
-    background: transparent;
-    box-shadow: none;
-  }
+  .team-start-form .input-base:focus { background: transparent; box-shadow: none; }
   .team-start-form:focus-within {
     border-color: var(--brass);
     box-shadow: 0 0 0 3px rgba(214, 178, 110, 0.14), inset 0 2px 8px rgba(0, 0, 0, 0.4);
   }
-  .team-start-form .btn-primary {
-    flex: 0 0 auto;
-    padding: 12px 26px;
-    border-radius: 10px;
-  }
+  .team-start-form .btn-primary { flex: 0 0 auto; padding: 12px 26px; border-radius: 10px; }
 
-  /* Route Blueprint Card (Right Side of Lobby) */
+  /* Route Blueprint Card */
   .blueprint-card {
     position: relative;
     background: linear-gradient(180deg, #131825 0%, #0e121c 100%);
@@ -664,12 +1028,7 @@
     color: var(--brass);
     margin-bottom: 4px;
   }
-  .blueprint-heading {
-    margin: 0;
-    font-size: 15.5px;
-    font-weight: 600;
-    color: var(--text);
-  }
+  .blueprint-heading { margin: 0; font-size: 15.5px; font-weight: 600; color: var(--text); }
   .blueprint-badge {
     font-family: var(--mono);
     font-size: 10.5px;
@@ -706,10 +1065,7 @@
     border-radius: var(--radius-md);
     transition: background 0.18s ease, transform 0.18s var(--ease-out);
   }
-  .route-stop:hover {
-    background: rgba(255, 255, 255, 0.03);
-    transform: translateX(2px);
-  }
+  .route-stop:hover { background: rgba(255, 255, 255, 0.03); transform: translateX(2px); }
   .route-dot {
     width: 33px;
     height: 33px;
@@ -726,27 +1082,15 @@
     box-shadow: 0 0 0 4px #111520;
     transition: border-color 0.18s ease, color 0.18s ease;
   }
-  .route-stop:hover .route-dot {
-    border-color: var(--brass);
-    color: var(--brass-bright);
-  }
+  .route-stop:hover .route-dot { border-color: var(--brass); color: var(--brass-bright); }
   .route-stop.meta .route-dot {
     border-color: var(--brass);
     background: linear-gradient(145deg, rgba(214, 178, 110, 0.28), rgba(145, 102, 34, 0.14));
     color: var(--brass-bright);
     box-shadow: 0 0 0 4px #111520, 0 0 16px rgba(214, 178, 110, 0.28);
   }
-  .route-stop-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .route-stop-name {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--text);
-  }
+  .route-stop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .route-stop-name { font-size: 13.5px; font-weight: 600; color: var(--text); }
   .route-stop-mode {
     font-family: var(--mono);
     font-size: 10.5px;
@@ -757,13 +1101,9 @@
     border-radius: 999px;
     white-space: nowrap;
   }
-  .route-stop-loc {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 3px;
-  }
+  .route-stop-loc { font-size: 12px; color: var(--muted); margin-top: 3px; }
 
-  /* ==================== CAMPAIGN: PRECISION TELEMETRY HUD ==================== */
+  /* ==================== CAMPAIGN: ACTIVE EXPEDITION HUD ==================== */
   .hud-bar {
     position: relative;
     background: linear-gradient(180deg, #141926 0%, #0f131d 100%);
@@ -782,11 +1122,7 @@
     border-bottom: 1px solid var(--border);
     margin-bottom: 18px;
   }
-  .team-ident {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
+  .team-ident { display: flex; align-items: center; gap: 14px; }
   .team-crest {
     width: 44px;
     height: 44px;
@@ -799,65 +1135,34 @@
     box-shadow: 0 6px 18px rgba(214, 178, 110, 0.14), var(--specular-brass);
   }
   .team-crest svg { width: 22px; height: 22px; }
-  .team-name-display {
-    font-size: 17px;
-    font-weight: 700;
-    color: #faf6eb;
-    line-height: 1.3;
-    letter-spacing: 0.02em;
-  }
-  .team-sub-display {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--muted);
-  }
-  .hud-metrics {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
+  .team-name-display { font-size: 17px; font-weight: 700; color: #faf6eb; line-height: 1.3; letter-spacing: 0.02em; }
+  .team-sub-display { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .hud-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .metric-pill {
     display: flex;
     align-items: baseline;
     gap: 9px;
-    padding: 9px 15px;
+    padding: 8px 14px;
     border-radius: var(--radius-md);
-    background: rgba(7, 9, 13, 0.65);
+    background: rgba(6, 8, 12, 0.65);
     border: 1px solid var(--border);
     box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35);
   }
-  .metric-label {
-    font-size: 11px;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-  }
-  .metric-val {
-    font-family: var(--mono);
-    font-size: 16.5px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-  }
+  .metric-label { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .metric-val { font-family: var(--mono); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
   .metric-val.gold { color: var(--brass-bright); }
 
-  /* Connected 4+1 Node Progress Rail */
-  .node-rail {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-  }
+  .node-rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
   .step-node {
     position: relative;
-    padding: 12px 13px;
+    padding: 11px 13px;
     border-radius: var(--radius-md);
     background: rgba(255, 255, 255, 0.022);
     border: 1px solid var(--border);
     display: flex;
     align-items: center;
     gap: 11px;
-    transition: border-color 0.22s ease, background 0.22s ease, transform 0.2s var(--ease-out);
+    transition: border-color 0.22s ease, background 0.22s ease;
   }
   .step-node.completed {
     background: linear-gradient(145deg, rgba(214, 178, 110, 0.12), rgba(214, 178, 110, 0.03));
@@ -870,66 +1175,37 @@
   }
   .step-node.locked { opacity: 0.44; }
   .step-icon {
-    width: 30px;
-    height: 30px;
+    width: 29px;
+    height: 29px;
     flex-shrink: 0;
     border-radius: 50%;
     display: grid;
     place-items: center;
     font-family: var(--mono);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     background: rgba(255, 255, 255, 0.06);
     color: var(--muted);
   }
-  .step-node.completed .step-icon {
-    background: linear-gradient(180deg, #e7c989, #c4984a);
-    color: #141007;
-  }
+  .step-node.completed .step-icon { background: linear-gradient(180deg, #e7c989, #c4984a); color: #141007; }
   .step-node.current .step-icon {
     background: #fff8e7;
     color: #120e07;
     box-shadow: 0 0 0 4px rgba(214, 178, 110, 0.22), 0 0 14px rgba(214, 178, 110, 0.55);
   }
   .step-meta { min-width: 0; }
-  .step-name {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .step-mode {
-    font-size: 11px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .step-name { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .step-mode { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Active 2-Column Expedition Layout */
   .expedition-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 316px;
+    grid-template-columns: minmax(0, 1fr) 308px;
     gap: 24px;
     align-items: start;
   }
-  .expedition-main {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    min-width: 0;
-  }
-  .expedition-aside {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    position: sticky;
-    top: 86px;
-  }
+  .expedition-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .expedition-aside { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 84px; }
 
-  /* Mission Field Card */
   .direction-dispatch {
     margin-bottom: 18px;
     padding: 13px 16px;
@@ -942,54 +1218,21 @@
     align-items: flex-start;
     gap: 10px;
   }
-  .mission-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 18px;
-  }
-  .mission-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .mission-title {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 26px;
-    font-weight: 700;
-    color: #faf5e8;
-    letter-spacing: 0.03em;
-  }
-  .mission-loc {
-    font-size: 12.5px;
-    color: var(--muted);
-    padding: 5px 11px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--border);
-  }
+  .mission-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .mission-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .mission-title { margin: 0; font-family: var(--serif); font-size: 25px; font-weight: 700; color: #faf5e8; letter-spacing: 0.03em; }
+  .mission-loc { font-size: 12.5px; color: var(--muted); padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); }
 
   .clue-folio {
     position: relative;
     padding: 22px 24px;
     border-radius: var(--radius-lg);
-    background:
-      radial-gradient(ellipse 65% 60% at 100% 0%, rgba(214, 178, 110, 0.09), transparent 65%),
-      #0b0e15;
+    background: radial-gradient(ellipse 65% 60% at 100% 0%, rgba(214, 178, 110, 0.09), transparent 65%), #0a0d14;
     border: 1px solid var(--border-brass);
     margin-bottom: 22px;
     box-shadow: inset 0 1px 0 rgba(255, 245, 214, 0.08);
   }
-  .mission-story {
-    margin: 0 0 14px;
-    font-size: 13.5px;
-    color: var(--text-soft);
-    line-height: 1.8;
-  }
+  .mission-story { margin: 0 0 14px; font-size: 13.5px; color: var(--text-soft); line-height: 1.8; }
   .mission-nav {
     margin: 0;
     padding-top: 14px;
@@ -1000,15 +1243,9 @@
     line-height: 1.85;
   }
 
-  .checkin-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
+  .checkin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .checkin-bar .btn-primary { flex: 1 1 240px; }
 
-  /* Tactile Toggle Switch */
   .toggle-switch {
     display: inline-flex;
     align-items: center;
@@ -1047,10 +1284,7 @@
     transition: transform 0.2s var(--ease-out), background 0.18s ease;
   }
   .toggle-switch input:checked { background: var(--brass); }
-  .toggle-switch input:checked::after {
-    transform: translateX(14px);
-    background: #141007;
-  }
+  .toggle-switch input:checked::after { transform: translateX(14px); background: #141007; }
 
   /* Embedded Puzzle Window Chrome */
   .puzzle-stage-box {
@@ -1071,29 +1305,10 @@
     background: linear-gradient(180deg, #161b28 0%, #111520 100%);
     border-bottom: 1px solid var(--border);
   }
-  .stage-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 9px;
-  }
-  .stage-title {
-    font-size: 14.5px;
-    font-weight: 600;
-    color: #faf6eb;
-  }
-  .stage-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .puzzle-frame {
-    width: 100%;
-    min-height: 720px;
-    border: none;
-    display: block;
-    background: #101318;
-  }
+  .stage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+  .stage-title { font-size: 14.5px; font-weight: 600; color: #faf6eb; }
+  .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .puzzle-frame { width: 100%; min-height: 720px; border: none; display: block; background: #101318; }
   .camp-solve-bar {
     padding: 14px 20px;
     background: #111520;
@@ -1103,18 +1318,10 @@
     gap: 10px;
     align-items: center;
   }
-  .camp-solve-bar .input-base {
-    flex: 1 1 200px;
-    padding: 9px 13px;
-  }
+  .camp-solve-bar .input-base { flex: 1 1 200px; padding: 9px 13px; }
 
-  /* Engraved Seal Vault (Sidebar) */
-  .vault-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 11px;
-    margin-top: 16px;
-  }
+  /* Engraved Seal Vault */
+  .vault-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-top: 16px; }
   .frag-slot {
     position: relative;
     aspect-ratio: 1 / 0.94;
@@ -1124,7 +1331,7 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    background: rgba(7, 9, 13, 0.55);
+    background: rgba(6, 8, 12, 0.55);
     border: 1px dashed rgba(255, 255, 255, 0.14);
     color: var(--muted);
     transition: all 0.28s var(--ease-out);
@@ -1146,38 +1353,18 @@
     border: 1px solid rgba(242, 217, 162, 0.22);
     pointer-events: none;
   }
-  .frag-char {
-    font-family: var(--serif);
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-  .frag-char.is-word {
-    font-size: 15px;
-    letter-spacing: 1px;
-    line-height: 1.25;
-  }
-  .frag-sub {
-    font-size: 10px;
-    opacity: 0.78;
-    font-family: var(--mono);
-    letter-spacing: 0.06em;
-  }
+  .frag-char { font-family: var(--serif); font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .frag-char.is-word { font-size: 15px; letter-spacing: 1px; line-height: 1.25; }
+  .frag-sub { font-size: 10px; opacity: 0.78; font-family: var(--mono); letter-spacing: 0.06em; }
 
-  /* ==================== META PUZZLE & ARCHIVAL CERTIFICATE ==================== */
+  /* ==================== META PUZZLE & CERTIFICATE ==================== */
   .meta-card {
     background:
       radial-gradient(ellipse 75% 60% at 50% 0%, rgba(214, 178, 110, 0.18), transparent 65%),
       linear-gradient(180deg, #151a28 0%, #0f131e 100%);
     border: 1px solid var(--border-brass-strong);
   }
-  .meta-frags-showcase {
-    display: flex;
-    justify-content: center;
-    gap: 14px;
-    margin: 22px 0;
-    flex-wrap: wrap;
-  }
+  .meta-frags-showcase { display: flex; justify-content: center; gap: 14px; margin: 22px 0; flex-wrap: wrap; }
   .meta-frag-big {
     min-width: 74px;
     height: 74px;
@@ -1200,10 +1387,7 @@
     cursor: pointer;
     transition: transform 0.16s var(--ease-out), box-shadow 0.16s ease;
   }
-  .meta-frag-big.is-word:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 14px 32px rgba(214, 178, 110, 0.32);
-  }
+  .meta-frag-big.is-word:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(214, 178, 110, 0.32); }
   .meta-shell-box {
     margin: 18px 0;
     padding: 20px 18px;
@@ -1212,51 +1396,14 @@
     border: 1px solid var(--border-brass);
     box-shadow: inset 0 1px 0 rgba(255, 245, 214, 0.08);
   }
-  .meta-shell-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-  .meta-shell-title {
-    font-family: var(--serif);
-    font-size: 16.5px;
-    font-weight: 700;
-    color: var(--brass-bright);
-  }
-  .meta-shell-note {
-    font-size: 12.5px;
-    color: var(--ink-muted);
-    margin: 0 0 16px;
-  }
-  .meta-shell-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .meta-shell-row {
-    display: grid;
-    grid-template-columns: 190px 1fr;
-    align-items: center;
-    gap: 12px;
-  }
-  .meta-shell-axis {
-    font-size: 12.5px;
-    color: var(--ink-dim);
-  }
-  .meta-shell-axis strong {
-    color: var(--brass-bright);
-    display: block;
-    font-size: 13px;
-  }
-  .meta-shell-cells {
-    display: grid;
-    grid-template-columns: repeat(7, 44px);
-    gap: 6px;
-    justify-content: center;
-  }
+  .meta-shell-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .meta-shell-title { font-family: var(--serif); font-size: 16.5px; font-weight: 700; color: var(--brass-bright); }
+  .meta-shell-note { font-size: 12.5px; color: var(--ink-muted); margin: 0 0 16px; }
+  .meta-shell-grid { display: flex; flex-direction: column; gap: 10px; }
+  .meta-shell-row { display: grid; grid-template-columns: 190px 1fr; align-items: center; gap: 12px; }
+  .meta-shell-axis { font-size: 12.5px; color: var(--ink-dim); }
+  .meta-shell-axis strong { color: var(--brass-bright); display: block; font-size: 13px; }
+  .meta-shell-cells { display: grid; grid-template-columns: repeat(7, 44px); gap: 6px; justify-content: center; }
   .meta-shell-cell {
     width: 44px;
     height: 44px;
@@ -1270,10 +1417,7 @@
     background: rgba(255, 255, 255, 0.045);
     border: 1px solid rgba(255, 255, 255, 0.12);
   }
-  .meta-shell-cell.is-empty {
-    background: transparent;
-    border-color: transparent;
-  }
+  .meta-shell-cell.is-empty { background: transparent; border-color: transparent; }
   .meta-shell-cell.is-meridian {
     background: linear-gradient(145deg, rgba(214, 178, 110, 0.36), rgba(140, 96, 26, 0.24));
     border: 1.5px solid #ffd773;
@@ -1292,12 +1436,7 @@
     font-size: 13px;
     color: var(--ink-muted);
   }
-  .meta-shell-readout strong {
-    font-family: var(--serif);
-    font-size: 20px;
-    letter-spacing: 5px;
-    color: #ffd773;
-  }
+  .meta-shell-readout strong { font-family: var(--serif); font-size: 20px; letter-spacing: 5px; color: #ffd773; }
   .meta-hint-item {
     margin-top: 8px;
     padding: 11px 15px;
@@ -1307,13 +1446,7 @@
     color: var(--brass-bright);
     font-size: 13px;
   }
-  .meta-action-row {
-    margin-top: 18px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: stretch;
-  }
+  .meta-action-row { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
   .meta-action-row .input-base { flex: 1 1 220px; }
 
   .certificate-card {
@@ -1335,129 +1468,17 @@
     border-radius: 14px;
     pointer-events: none;
   }
-  .cert-kicker {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.2em;
-    color: var(--brass);
-    text-transform: uppercase;
-  }
-  .cert-title {
-    margin: 10px 0 8px;
-    font-family: var(--serif);
-    font-size: 29px;
-    color: #fff9ec;
-  }
-  .cert-team {
-    font-size: 18.5px;
-    font-weight: 700;
-    color: var(--brass-bright);
-    margin: 6px 0 12px;
-  }
-  .cert-quote {
-    font-family: var(--serif);
-    font-size: 15px;
-    color: var(--text-soft);
-    margin: 0 auto 22px;
-    max-width: 600px;
-  }
-  .cert-stats {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-    margin-bottom: 22px;
-  }
-  .trophy-wall {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 14px;
-    text-align: left;
-  }
-  .trophy-item {
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    background: #0b0e14;
-    border: 1px solid var(--border-brass);
-    transition: transform 0.18s var(--ease-out);
-  }
+  .cert-kicker { font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; color: var(--brass); text-transform: uppercase; }
+  .cert-title { margin: 10px 0 8px; font-family: var(--serif); font-size: 29px; color: #fff9ec; }
+  .cert-team { font-size: 18.5px; font-weight: 700; color: var(--brass-bright); margin: 6px 0 12px; }
+  .cert-quote { font-family: var(--serif); font-size: 15px; color: var(--text-soft); margin: 0 auto 22px; max-width: 600px; }
+  .cert-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 22px; }
+  .trophy-wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; text-align: left; }
+  .trophy-item { border-radius: var(--radius-md); overflow: hidden; background: #0b0e14; border: 1px solid var(--border-brass); transition: transform 0.18s var(--ease-out); }
   .trophy-item:hover { transform: translateY(-2px); }
-  .trophy-item img {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    display: block;
-  }
-  .trophy-cap {
-    padding: 10px 12px;
-    font-size: 12px;
-  }
+  .trophy-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+  .trophy-cap { padding: 10px 12px; font-size: 12px; }
   .trophy-cap strong { color: var(--brass-bright); }
-
-  /* ==================== LEADERBOARD ==================== */
-  .lb-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .lb-table th, .lb-table td {
-    padding: 12px 14px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  .lb-table th {
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 11px;
-    font-family: var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .lb-table tbody tr { transition: background 0.15s ease; }
-  .lb-table tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
-  .lb-table tbody tr:last-child td { border-bottom: none; }
-  .lb-table tr.me { background: rgba(214, 178, 110, 0.09); }
-  .lb-rank {
-    font-family: var(--mono);
-    font-weight: 700;
-    color: var(--text-soft);
-  }
-  .lb-rank-badge {
-    display: inline-grid;
-    place-items: center;
-    min-width: 28px;
-    height: 24px;
-    padding: 0 7px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--border);
-  }
-  .lb-rank-badge.rank-1 {
-    background: linear-gradient(145deg, rgba(242, 217, 162, 0.28), rgba(214, 178, 110, 0.14));
-    border-color: var(--brass);
-    color: var(--brass-bright);
-  }
-  .lb-rank-badge.rank-2 {
-    background: rgba(203, 213, 225, 0.14);
-    border-color: rgba(203, 213, 225, 0.35);
-    color: #e2e8f0;
-  }
-  .lb-rank-badge.rank-3 {
-    background: rgba(217, 119, 6, 0.15);
-    border-color: rgba(217, 119, 6, 0.38);
-    color: #fdba74;
-  }
-  .empty-state {
-    padding: 30px 18px;
-    text-align: center;
-    color: var(--muted);
-    font-size: 13px;
-    border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.015);
-    border: 1px dashed var(--border-hover);
-  }
 
   /* ==================== STUDIO WORKBENCH ==================== */
   .studio-workbench {
@@ -1466,15 +1487,11 @@
     gap: 26px;
     align-items: start;
   }
-
-  /* Optical Viewfinder Dropzone */
   .dropzone {
     position: relative;
     border: 1.5px dashed rgba(214, 178, 110, 0.34);
     border-radius: var(--radius-lg);
-    background:
-      radial-gradient(circle at 50% 45%, rgba(214, 178, 110, 0.05), transparent 70%),
-      #090c12;
+    background: radial-gradient(circle at 50% 45%, rgba(214, 178, 110, 0.05), transparent 70%), #090c12;
     min-height: 256px;
     display: flex;
     flex-direction: column;
@@ -1486,7 +1503,6 @@
     transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     overflow: hidden;
   }
-  /* Viewfinder corner brackets */
   .dropzone::before, .dropzone::after {
     content: "";
     position: absolute;
@@ -1497,31 +1513,15 @@
     border-style: solid;
     transition: border-color 0.2s ease;
   }
-  .dropzone::before {
-    top: 12px;
-    left: 12px;
-    border-width: 2px 0 0 2px;
-    border-top-left-radius: 4px;
-  }
-  .dropzone::after {
-    bottom: 12px;
-    right: 12px;
-    border-width: 0 2px 2px 0;
-    border-bottom-right-radius: 4px;
-  }
+  .dropzone::before { top: 12px; left: 12px; border-width: 2px 0 0 2px; border-top-left-radius: 4px; }
+  .dropzone::after { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; border-bottom-right-radius: 4px; }
   .dropzone:hover, .dropzone.dragover {
     border-color: var(--brass);
-    background:
-      radial-gradient(circle at 50% 45%, rgba(214, 178, 110, 0.10), transparent 72%),
-      #0b0e16;
+    background: radial-gradient(circle at 50% 45%, rgba(214, 178, 110, 0.10), transparent 72%), #0b0e16;
     box-shadow: 0 0 0 3px rgba(214, 178, 110, 0.08);
   }
   .dropzone:hover::before, .dropzone:hover::after { border-color: var(--brass-bright); }
-  .dropzone.has-preview {
-    border-style: solid;
-    border-color: var(--border-brass);
-    padding: 12px;
-  }
+  .dropzone.has-preview { border-style: solid; border-color: var(--border-brass); padding: 12px; }
   .dropzone-icon {
     width: 48px;
     height: 48px;
@@ -1535,32 +1535,12 @@
     box-shadow: 0 6px 20px rgba(214, 178, 110, 0.14);
   }
   .dropzone-icon svg { width: 22px; height: 22px; }
-  .dropzone-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text);
-    margin: 0 0 5px;
-  }
-  .dropzone-sub {
-    font-size: 12px;
-    color: var(--muted);
-    margin: 0;
-  }
-  .preview-wrap {
-    width: 100%;
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-  }
+  .dropzone-title { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 5px; }
+  .dropzone-sub { font-size: 12px; color: var(--muted); margin: 0; }
+  .preview-wrap { width: 100%; display: none; flex-direction: column; align-items: center; gap: 10px; }
   .dropzone.has-preview .dropzone-empty { display: none; }
   .dropzone.has-preview .preview-wrap { display: flex; }
-  .preview-img {
-    max-width: 100%;
-    max-height: 270px;
-    border-radius: var(--radius-sm);
-    object-fit: contain;
-  }
+  .preview-img { max-width: 100%; max-height: 270px; border-radius: var(--radius-sm); object-fit: contain; }
   .preview-bar {
     width: 100%;
     display: flex;
@@ -1569,32 +1549,15 @@
     gap: 8px;
     padding: 7px 11px;
     border-radius: var(--radius-sm);
-    background: rgba(7, 9, 13, 0.88);
+    background: rgba(6, 8, 12, 0.88);
     border: 1px solid var(--border);
     font-size: 12px;
   }
-  .preview-name {
-    font-family: var(--mono);
-    color: var(--brass-bright);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .preview-name { font-family: var(--mono); color: var(--brass-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .samples-section { margin-top: 18px; }
-  .samples-label {
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .samples-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 9px;
-  }
+  .samples-label { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .samples-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
   .sample-card {
     position: relative;
     border-radius: 10px;
@@ -1606,29 +1569,11 @@
     aspect-ratio: 4 / 3;
     transition: transform 0.18s var(--ease-out), border-color 0.18s ease, box-shadow 0.18s ease;
   }
-  .sample-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-brass);
-  }
-  .sample-card.active {
-    border-color: var(--brass);
-    box-shadow: 0 0 0 2px rgba(214, 178, 110, 0.28), 0 8px 20px rgba(0, 0, 0, 0.45);
-  }
-  .sample-card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.32s var(--ease-out);
-  }
+  .sample-card:hover { transform: translateY(-2px); border-color: var(--border-brass); }
+  .sample-card.active { border-color: var(--brass); box-shadow: 0 0 0 2px rgba(214, 178, 110, 0.28), 0 8px 20px rgba(0, 0, 0, 0.45); }
+  .sample-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.32s var(--ease-out); }
   .sample-card:hover img { transform: scale(1.06); }
-  .sample-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, transparent 45%, rgba(7, 9, 13, 0.82) 100%);
-    pointer-events: none;
-  }
+  .sample-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(6, 8, 12, 0.82) 100%); pointer-events: none; }
   .sample-tag {
     position: absolute;
     left: 7px;
@@ -1636,7 +1581,7 @@
     z-index: 1;
     padding: 2px 7px;
     border-radius: 5px;
-    background: rgba(7, 9, 13, 0.72);
+    background: rgba(6, 8, 12, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: #f6ebd1;
     font-size: 10.5px;
@@ -1644,14 +1589,13 @@
     backdrop-filter: blur(6px);
   }
 
-  /* Studio Preset Deck with Clean Segmented Switcher (Figma / Raycast Style) */
   .preset-deck-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
     padding: 4px;
     border-radius: var(--radius-md);
-    background: rgba(7, 9, 13, 0.72);
+    background: rgba(6, 8, 12, 0.72);
     border: 1px solid var(--border);
     margin-bottom: 14px;
   }
@@ -1686,10 +1630,7 @@
     background: rgba(255, 255, 255, 0.06);
     color: var(--muted);
   }
-  .preset-deck-tab.active .deck-count {
-    background: var(--brass-dim);
-    color: var(--brass-bright);
-  }
+  .preset-deck-tab.active .deck-count { background: var(--brass-dim); color: var(--brass-bright); }
 
   .preset-block {
     padding: 16px 18px;
@@ -1698,28 +1639,10 @@
     border: 1px solid var(--border);
   }
   .preset-block.deck-hidden { display: none; }
-  .preset-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-  .preset-title {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--brass-bright);
-  }
-  .preset-sub {
-    font-size: 11.5px;
-    color: var(--muted);
-  }
-  .pn-pill-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-  }
+  .preset-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+  .preset-title { font-size: 13.5px; font-weight: 600; color: var(--brass-bright); }
+  .preset-sub { font-size: 11.5px; color: var(--muted); }
+  .pn-pill-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .pn-pill {
     appearance: none;
     border: 1px solid var(--border);
@@ -1737,11 +1660,7 @@
   .pn-pill:first-child { grid-column: 1 / -1; }
   .pn-pill strong { font-size: 13px; font-weight: 600; color: var(--text); }
   .pn-pill span { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
-  .pn-pill:hover {
-    border-color: var(--border-brass);
-    background: rgba(255, 255, 255, 0.04);
-    transform: translateY(-1px);
-  }
+  .pn-pill:hover { border-color: var(--border-brass); background: rgba(255, 255, 255, 0.04); transform: translateY(-1px); }
   .pn-pill.active {
     background: linear-gradient(145deg, rgba(214, 178, 110, 0.16), rgba(214, 178, 110, 0.05));
     border-color: var(--brass);
@@ -1803,9 +1722,7 @@
     outline: none;
     transition: border-color 0.16s ease;
   }
-  .field select:focus, .field input[type="text"]:focus {
-    border-color: var(--brass);
-  }
+  .field select:focus, .field input[type="text"]:focus { border-color: var(--brass); }
   .checkbox-field {
     grid-column: 1 / -1;
     display: flex;
@@ -1818,14 +1735,9 @@
   }
   .checkbox-field input { accent-color: var(--brass); width: 15px; height: 15px; }
 
-  .studio-cta-row {
-    margin-top: 16px;
-    display: flex;
-    gap: 10px;
-  }
+  .studio-cta-row { margin-top: 16px; display: flex; gap: 10px; }
   .studio-cta-row .btn-primary { width: 100%; padding: 14px 20px; font-size: 14.5px; }
 
-  /* Telemetry Loading Pipeline */
   .loading-panel {
     display: none;
     margin-top: 14px;
@@ -1846,26 +1758,10 @@
     background: linear-gradient(90deg, transparent, var(--brass-bright), transparent);
     animation: scanBar 1.6s ease-in-out infinite;
   }
-  @keyframes scanBar {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(350%); }
-  }
+  @keyframes scanBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
   .loading-panel.visible { display: block; }
-  .loading-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 11px;
-  }
-  .loading-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-  }
+  .loading-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+  .loading-title { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text); }
   .spinner {
     width: 16px;
     height: 16px;
@@ -1889,9 +1785,8 @@
   .load-step.active { color: var(--brass-bright); border-color: var(--border-brass); background: var(--brass-dim); }
   .load-step.done { color: var(--emerald); border-color: rgba(74, 222, 128, 0.35); background: var(--emerald-dim); }
 
-  /* Studio Stage */
-  .stage-panel { display: none; padding: 0; overflow: hidden; }
-  .stage-panel.visible { display: block; animation: paneReveal 0.32s var(--ease-out); }
+  /* Studio Stage (Dedicated Full-Width Sub-View) */
+  .stage-panel { padding: 0; overflow: hidden; }
   .composite-bar {
     display: flex;
     flex-wrap: wrap;
@@ -1922,28 +1817,22 @@
     transition: all 0.16s ease;
   }
   .composite-chip:hover:not(.active) { border-color: var(--brass); color: var(--text); transform: translateY(-1px); }
-  .composite-chip.active {
-    border-color: var(--brass);
-    background: var(--brass-dim);
-    color: var(--brass-bright);
-    font-weight: 600;
-    cursor: default;
-  }
+  .composite-chip.active { border-color: var(--brass); background: var(--brass-dim); color: var(--brass-bright); font-weight: 600; cursor: default; }
   .composite-chip .chip-pct { font-family: var(--mono); font-size: 11px; opacity: 0.82; }
   .composite-note { color: var(--muted); font-size: 11.5px; }
 
-  /* History Editorial Gallery */
+  /* ==================== ARCHIVE & LEADERBOARD HUB ==================== */
   .history-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
-    gap: 15px;
+    grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+    gap: 16px;
   }
   .history-card {
     display: flex;
     flex-direction: column;
     border-radius: var(--radius-md);
     overflow: hidden;
-    background: rgba(15, 19, 29, 0.9);
+    background: rgba(15, 19, 29, 0.92);
     border: 1px solid var(--border);
     cursor: pointer;
     text-align: left;
@@ -1951,29 +1840,16 @@
     color: inherit;
     transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease;
   }
-  .history-card:hover {
-    transform: translateY(-3px);
-    border-color: var(--border-brass);
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
-  }
-  .history-card.active {
-    border-color: var(--brass);
-    box-shadow: 0 0 0 2px rgba(214, 178, 110, 0.22);
-  }
+  .history-card:hover { transform: translateY(-3px); border-color: var(--border-brass); box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45); }
+  .history-card.active { border-color: var(--brass); box-shadow: 0 0 0 2px rgba(214, 178, 110, 0.22); }
   .history-thumb-wrap { position: relative; aspect-ratio: 16 / 10; background: #080a0f; overflow: hidden; }
-  .history-thumb {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.35s var(--ease-out);
-  }
+  .history-thumb { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s var(--ease-out); }
   .history-card:hover .history-thumb { transform: scale(1.05); }
   .history-thumb-wrap::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(7, 9, 13, 0.25) 0%, transparent 40%, rgba(7, 9, 13, 0.6) 100%);
+    background: linear-gradient(180deg, rgba(6, 8, 12, 0.25) 0%, transparent 40%, rgba(6, 8, 12, 0.62) 100%);
     pointer-events: none;
   }
   .history-badge {
@@ -1985,28 +1861,46 @@
     border-radius: 999px;
     font-size: 10.5px;
     font-weight: 600;
-    background: rgba(7, 9, 13, 0.82);
+    background: rgba(6, 8, 12, 0.82);
     color: var(--brass-bright);
     border: 1px solid var(--border-brass);
     backdrop-filter: blur(6px);
   }
-  .history-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
-  .history-title {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .history-body { padding: 13px 15px; display: flex; flex-direction: column; gap: 5px; }
+  .history-title { font-size: 13.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; font-family: var(--mono); }
+
+  .lb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .lb-table th, .lb-table td { padding: 13px 15px; text-align: left; border-bottom: 1px solid var(--border); }
+  .lb-table th { color: var(--muted); font-weight: 500; font-size: 11px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  .lb-table tbody tr { transition: background 0.15s ease; }
+  .lb-table tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+  .lb-table tbody tr:last-child td { border-bottom: none; }
+  .lb-table tr.me { background: rgba(214, 178, 110, 0.09); }
+  .lb-rank { font-family: var(--mono); font-weight: 700; color: var(--text-soft); }
+  .lb-rank-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
   }
-  .history-sub {
-    font-size: 11px;
+  .lb-rank-badge.rank-1 { background: linear-gradient(145deg, rgba(242, 217, 162, 0.28), rgba(214, 178, 110, 0.14)); border-color: var(--brass); color: var(--brass-bright); }
+  .lb-rank-badge.rank-2 { background: rgba(203, 213, 225, 0.14); border-color: rgba(203, 213, 225, 0.35); color: #e2e8f0; }
+  .lb-rank-badge.rank-3 { background: rgba(217, 119, 6, 0.15); border-color: rgba(217, 119, 6, 0.38); color: #fdba74; }
+
+  .empty-state {
+    padding: 40px 20px;
+    text-align: center;
     color: var(--muted);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    font-family: var(--mono);
+    font-size: 13.5px;
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.015);
+    border: 1px dashed var(--border-hover);
   }
 
   /* Toast */
@@ -2036,6 +1930,7 @@
     .topbar-inner { grid-template-columns: auto 1fr; height: auto; padding: 12px 18px; }
     .status-cluster { display: none; }
     .mode-tabs { justify-self: end; }
+    .portal-grid { grid-template-columns: 1fr; }
     .lobby-grid, .expedition-grid, .studio-workbench { grid-template-columns: 1fr; }
     .expedition-aside { position: static; }
     .vault-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -2049,10 +1944,12 @@
   }
   @media (max-width: 640px) {
     .topbar-inner { grid-template-columns: 1fr; gap: 10px; padding: 10px 14px; }
-    .mode-tabs { width: 100%; justify-self: stretch; }
-    .mode-tab { flex: 1; justify-content: center; padding: 8px 10px; font-size: 12.5px; }
+    .mode-tabs { width: 100%; justify-self: stretch; overflow-x: auto; }
+    .mode-tab { flex: 1; justify-content: center; padding: 8px 8px; font-size: 12px; gap: 5px; }
+    .home-shell { padding: 30px 16px 64px; gap: 24px; }
+    .home-metrics-strip { border-radius: var(--radius-lg); justify-content: flex-start; gap: 8px 16px; }
     .container { padding: 18px 14px 60px; gap: 18px; }
-    .card, .hero-dossier, .blueprint-card { padding: 20px 16px; border-radius: var(--radius-lg); }
+    .card, .hero-dossier, .blueprint-card, .portal-card { padding: 20px 16px; border-radius: var(--radius-lg); }
     .hero-astrolabe { width: 210px; height: 210px; right: -55px; top: -45px; opacity: 0.16; }
     .hero-coord { display: none; }
     .node-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2061,231 +1958,37 @@
     .adv-grid, .pn-pill-row { grid-template-columns: 1fr; }
     .samples-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .certificate-card { padding: 26px 18px; }
-    .team-join-form { grid-template-columns: 1fr; }
-    .squad-sync-bar { flex-direction: column; align-items: flex-start; }
-    .gm-form-row { flex-direction: column; }
-  }
-
-  /* ===== P1: TEAM MULTIPLAYER SSE & CAPTAIN/GM CONSOLE ===== */
-  .join-divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 14px 0 12px;
-    color: var(--text-muted);
-    font-size: 12px;
-    letter-spacing: 0.08em;
-  }
-  .join-divider::before,
-  .join-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: rgba(214, 178, 110, 0.16);
-  }
-  .team-join-form {
-    display: grid;
-    grid-template-columns: 148px 1fr auto;
-    gap: 10px;
-    align-items: center;
-  }
-  .join-code-input {
-    text-transform: uppercase;
-    font-family: var(--font-mono);
-    letter-spacing: 0.22em;
-    font-weight: 700;
-    text-align: center;
-  }
-  .squad-sync-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 14px 0 16px;
-    padding: 10px 14px;
-    border-radius: var(--radius-md);
-    background: rgba(11, 15, 23, 0.78);
-    border: 1px solid rgba(214, 178, 110, 0.2);
-  }
-  .squad-sync-left,
-  .squad-sync-right {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .join-code-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(214, 178, 110, 0.12);
-    border: 1px solid rgba(214, 178, 110, 0.36);
-    color: var(--brass-light);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.14em;
-    font-weight: 700;
-  }
-  .sse-status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(94, 234, 212, 0.08);
-    border: 1px solid rgba(94, 234, 212, 0.26);
-    color: var(--teal);
-    font-size: 12px;
-  }
-  .sse-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--text-muted);
-  }
-  .sse-dot.live {
-    background: var(--emerald);
-    box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
-  }
-  .sse-dot.reconnecting {
-    background: var(--brass);
-    box-shadow: 0 0 8px rgba(214, 178, 110, 0.7);
-  }
-  .member-pill-list {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .member-pill {
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    color: var(--text-dim);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  .broadcast-dispatch {
-    margin-bottom: 14px;
-    padding: 12px 14px;
-    border-radius: var(--radius-md);
-    background: linear-gradient(135deg, rgba(214, 178, 110, 0.13), rgba(17, 21, 32, 0.92));
-    border: 1px solid rgba(214, 178, 110, 0.38);
-    border-left: 3px solid var(--brass);
-  }
-  .broadcast-dispatch-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 4px;
-    font-size: 12px;
-    color: var(--brass-light);
-    font-weight: 600;
-  }
-  .broadcast-dispatch-body {
-    font-size: 13.5px;
-    color: var(--text-main);
-    line-height: 1.55;
-  }
-  .broadcast-dispatch-meta {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-  .gm-console {
-    margin-top: 14px;
-    padding: 14px 16px;
-  }
-  .gm-console summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    list-style: none;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--brass-light);
-    user-select: none;
-  }
-  .gm-console summary::-webkit-details-marker { display: none; }
-  .gm-console-body {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(214, 178, 110, 0.15);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .gm-form-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .gm-form-row input {
-    flex: 1;
-  }
-  .gm-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .gm-monitor-wrap {
-    margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px dashed rgba(214, 178, 110, 0.24);
-  }
-  .gm-monitor-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-  }
-  .gm-row-actions {
-    display: inline-flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .gm-status-dot {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    margin-right: 6px;
-    background: var(--text-muted);
-  }
-  .gm-status-dot.online {
-    background: var(--emerald);
-    box-shadow: 0 0 6px rgba(74, 222, 128, 0.7);
   }
 </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <button type="button" class="brand" id="brandHomeBtn" title="返回主页">
         <div class="brand-mark" aria-hidden="true">眼</div>
         <div class="brand-text">
           <h1 class="brand-title">城隅几何眼</h1>
           <div class="brand-sub">City Geo Observatory</div>
         </div>
-      </div>
+      </button>
 
-      <nav class="mode-tabs" aria-label="工作台模式切换">
-        <button type="button" class="mode-tab active" id="tabBtnCampaign" data-tab="campaign">
+      <nav class="mode-tabs" aria-label="主导航">
+        <button type="button" class="mode-tab active" id="tabBtnHome" data-tab="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          <span>主页</span>
+        </button>
+        <button type="button" class="mode-tab" id="tabBtnCampaign" data-tab="campaign">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-          <span>城市定向闯关</span>
+          <span>定向闯关</span>
+          <span class="nav-live-dot" id="navCampaignLiveDot" title="有进行中的闯关队伍"></span>
         </button>
         <button type="button" class="mode-tab" id="tabBtnStudio" data-tab="studio">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="3.5"/><path d="M3 9h2M19 9h2M9 3v2M15 19v2"/></svg>
-          <span>单图出题工坊</span>
+          <span>出题工坊</span>
+        </button>
+        <button type="button" class="mode-tab" id="tabBtnArchive" data-tab="archive">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>档案与榜单</span>
         </button>
       </nav>
 
@@ -2302,12 +2005,139 @@
     </div>
   </header>
 
-  <!-- ==================== TAB 1: CAMPAIGN MODE ==================== -->
-  <main class="container tab-pane active" id="paneCampaign">
+  <!-- ==================== LAYER 0: HOME PAGE ==================== -->
+  <main class="tab-pane active" id="paneHome">
+    <div class="home-shell">
+      <section class="home-hero">
+        <div class="home-emblem" aria-hidden="true">
+          <svg viewBox="0 0 120 120" fill="none">
+            <circle cx="60" cy="60" r="54" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 5"/>
+            <circle cx="60" cy="60" r="42" stroke="currentColor" stroke-width="0.7"/>
+            <line x1="60" y1="2" x2="60" y2="118" stroke="currentColor" stroke-width="0.6"/>
+            <line x1="2" y1="60" x2="118" y2="60" stroke="currentColor" stroke-width="0.6"/>
+          </svg>
+          <div class="home-emblem-core">眼</div>
+        </div>
+        <div class="home-kicker">CITY GEO OBSERVATORY · 31.025° N 121.437° E</div>
+        <h2 class="home-title">城隅几何眼</h2>
+        <p class="home-lead">
+          以建筑几何结构为密钥，将城市实景转化为沉浸式定向越野与跨学科交互谜题。选择下方空间进入对应工作流。
+        </p>
+      </section>
+
+      <!-- Contextual Resume Banner (Only visible when a team session is active) -->
+      <section class="resume-banner hidden" id="homeResumeBanner">
+        <div class="resume-left">
+          <span class="resume-pulse"></span>
+          <div>
+            <div class="resume-title" id="homeResumeTitle">正在进行定向闯关</div>
+            <div class="resume-sub" id="homeResumeSub">继续当前队伍进度</div>
+          </div>
+        </div>
+        <button type="button" class="btn-primary btn-sm" id="homeResumeBtn">继续闯关 →</button>
+      </section>
+
+      <!-- Three Focused Portal Cards -->
+      <section class="portal-grid" aria-label="核心功能入口">
+        <button type="button" class="portal-card featured" data-goto-tab="campaign">
+          <div class="portal-top">
+            <div class="portal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            </div>
+            <span class="portal-num">01 / FIELD</span>
+          </div>
+          <div class="portal-body">
+            <div class="portal-eyebrow">ORIENTEERING CAMPAIGN</div>
+            <h3 class="portal-title">城市定向闯关</h3>
+            <p class="portal-desc">组建小队沿实景路线逐站拍照打卡、破解专属建筑几何谜题，集齐四枚残片点亮终极星盘。</p>
+          </div>
+          <div class="portal-footer">
+            <span class="portal-meta" id="homeCampMeta">4 站实景 + 终极汇合</span>
+            <span class="portal-cta">
+              <span>进入定向大厅</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </span>
+          </div>
+        </button>
+
+        <button type="button" class="portal-card" data-goto-tab="studio">
+          <div class="portal-top">
+            <div class="portal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="3.5"/><path d="M3 9h2M19 9h2M9 3v2M15 19v2"/></svg>
+            </div>
+            <span class="portal-num">02 / STUDIO</span>
+          </div>
+          <div class="portal-body">
+            <div class="portal-eyebrow">PUZZLE WORKBENCH</div>
+            <h3 class="portal-title">单图出题工坊</h3>
+            <p class="portal-desc">上传任意建筑实景照片或选用样例，自动解析立面、穹顶与对称几何，编织全维档案与纯逻辑谜题卡。</p>
+          </div>
+          <div class="portal-footer">
+            <span class="portal-meta" id="homeStudioMeta">全维综合 × PuzzleCat</span>
+            <span class="portal-cta">
+              <span>进入出题工坊</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </span>
+          </div>
+        </button>
+
+        <button type="button" class="portal-card" data-goto-tab="archive">
+          <div class="portal-top">
+            <div class="portal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </div>
+            <span class="portal-num">03 / ARCHIVE</span>
+          </div>
+          <div class="portal-body">
+            <div class="portal-eyebrow">GALLERY &amp; LEADERBOARD</div>
+            <h3 class="portal-title">档案与荣誉榜</h3>
+            <p class="portal-desc">集中收纳历史生成的实景谜题画廊与定向完赛队伍排行榜，随时重温往期谜题或查看实时战绩。</p>
+          </div>
+          <div class="portal-footer">
+            <span class="portal-meta" id="homeArchiveMeta">历史画廊 · 实时排名</span>
+            <span class="portal-cta">
+              <span>浏览档案与榜单</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </span>
+          </div>
+        </button>
+      </section>
+
+      <!-- Minimal Telemetry Strip -->
+      <section class="home-metrics-strip" aria-label="观测台状态概览">
+        <div class="home-metric-item"><span>推理引擎</span><strong id="homeMetricDevice">检测中</strong></div>
+        <span class="home-metric-dot"></span>
+        <div class="home-metric-item"><span>典籍与密码库</span><strong id="homeMetricKb">加载中</strong></div>
+        <span class="home-metric-dot"></span>
+        <div class="home-metric-item"><span>历史谜题档案</span><strong id="homeMetricHistory">0 道</strong></div>
+        <span class="home-metric-dot"></span>
+        <div class="home-metric-item"><span>定向完赛队伍</span><strong id="homeMetricTeams">0 队</strong></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== LAYER 1A: CAMPAIGN MODE ==================== -->
+  <main class="container tab-pane" id="paneCampaign">
+    <div class="page-bar">
+      <div class="page-bar-left">
+        <button type="button" class="back-chip" data-goto-tab="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>主页</span>
+        </button>
+        <span class="crumb-sep">/</span>
+        <h2 class="page-bar-title">城市定向闯关</h2>
+      </div>
+      <div class="page-bar-actions">
+        <button type="button" class="btn-secondary btn-sm" id="campGoLeaderboardBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
+          <span>查看队伍排行榜</span>
+        </button>
+      </div>
+    </div>
+
     <!-- STATE A: LOBBY -->
     <section class="lobby-grid" id="campLobbySection">
       <div class="hero-dossier">
-        <!-- Decorative Architectural Astrolabe SVG -->
         <svg class="hero-astrolabe" viewBox="0 0 300 300" fill="none" aria-hidden="true">
           <g class="astro-spin">
             <circle cx="150" cy="150" r="136" stroke="currentColor" stroke-width="0.9" stroke-dasharray="4 6"/>
@@ -2321,7 +2151,7 @@
         </svg>
 
         <div class="hero-content">
-          <div class="hidden" id="campRouteTabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
+          <div class="hidden" id="campRouteTabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
           <div class="hero-kicker-row">
             <span class="tag tag-brass" id="campCampusPill">上海交通大学</span>
             <span class="tag" id="campStatsPill">加载路线中...</span>
@@ -2345,12 +2175,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>启程闯关</span>
             </button>
-          </div>
-          <div class="join-divider"><span>或凭 6 位邀请码加入已有队伍</span></div>
-          <div class="team-join-form">
-            <input type="text" class="text-input join-code-input" id="campJoinCodeInput" placeholder="6位邀请码" maxlength="6" autocomplete="off" />
-            <input type="text" class="text-input" id="campJoinNameInput" placeholder="队友昵称（可选，如：观测员小陈）" maxlength="20" />
-            <button type="button" class="btn-secondary btn-brass-ghost" id="campJoinBtn">加入已有队伍</button>
           </div>
           <div class="alert-banner fail" id="campLobbyError"></div>
         </div>
@@ -2396,16 +2220,6 @@
           <button type="button" class="btn-secondary btn-sm" id="campNewTeamBtn">切换队伍</button>
         </div>
       </div>
-      <div class="squad-sync-bar" id="campSquadBar">
-        <div class="squad-sync-left">
-          <span class="join-code-pill" id="campJoinCodePill">邀请码 ------</span>
-          <button type="button" class="btn-secondary btn-sm" id="campCopyInviteBtn">复制邀请链接</button>
-          <span class="sse-status-pill" id="campSseStatusPill"><span class="sse-dot" id="campSseDot"></span><span id="campSseStatusText">同步连接中</span></span>
-        </div>
-        <div class="squad-sync-right">
-          <div class="member-pill-list" id="campMembersList"></div>
-        </div>
-      </div>
       <div class="node-rail" id="campNodeStepper"></div>
     </section>
 
@@ -2414,7 +2228,6 @@
       <div class="expedition-main">
         <!-- Current Checkpoint Mission Card -->
         <section class="card hidden" id="campMissionSection">
-          <div class="broadcast-dispatch hidden" id="campBroadcastBanner"></div>
           <div class="direction-dispatch hidden" id="campDirectionBanner"></div>
 
           <div class="mission-header">
@@ -2525,8 +2338,9 @@
             <div class="meta-frags-showcase" id="certFrags" style="margin:14px 0;"></div>
             <div class="blueprint-eyebrow" style="margin-top:24px;">FIELD TROPHY WALL · 四站实景战利品墙</div>
             <div class="trophy-wall" id="certTrophyWall"></div>
-            <div style="margin-top:26px;">
+            <div style="margin-top:26px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" id="certRestartBtn">开启新一轮挑战</button>
+              <button type="button" class="btn-secondary" id="certViewLbBtn">查看排行榜</button>
             </div>
           </div>
         </section>
@@ -2545,59 +2359,44 @@
           <div class="section-meta" id="campInventoryHint">完成 4 站实景打卡与解谜，集齐残片开启终极星盘</div>
           <div class="vault-grid" id="campFragmentSlots"></div>
         </section>
-
-        <details class="card-subtle gm-console" id="campGmConsole">
-          <summary>
-            <span>领队 / 房主控台</span>
-            <span class="tag tag-brass">GM</span>
-          </summary>
-          <div class="gm-console-body">
-            <div class="gm-form-row">
-              <input type="text" class="text-input" id="campBroadcastInput" placeholder="向全队发送实时指令或集合通知…" maxlength="160" />
-              <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campBroadcastBtn">全队广播</button>
-            </div>
-            <div class="gm-actions">
-              <span class="section-meta">建筑施工或极端天气时可应急放行当前站（计 0 分，保留残片）</span>
-              <button type="button" class="btn-secondary btn-sm" id="campSkipStageBtn">应急放行当前站</button>
-            </div>
-          </div>
-        </details>
       </aside>
     </div>
-
-    <!-- Live Leaderboard -->
-    <section class="card-subtle" id="campLeaderboardSection">
-      <div class="section-head" style="margin-bottom:14px;">
-        <h3 class="section-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
-          <span>实时队伍排行榜</span>
-        </h3>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <span class="section-meta" id="campLbMeta">按综合得分与有效耗时排序</span>
-          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campGmToggleBtn">房主全局监控</button>
-          <button type="button" class="btn-secondary btn-sm" id="campLbRefreshBtn">刷新</button>
-        </div>
-      </div>
-      <div id="campLbBody"></div>
-      <div class="gm-monitor-wrap hidden" id="campGmPanel">
-        <div class="gm-monitor-head">
-          <span class="tag tag-brass">GM 全队实时调度台</span>
-          <span class="section-meta" id="campGmMeta">点击刷新查看全部队伍进度与在线终端数</span>
-        </div>
-        <div id="campGmBody"></div>
-      </div>
-    </section>
   </main>
 
-  <!-- ==================== TAB 2: STUDIO MODE ==================== -->
+  <!-- ==================== LAYER 1B: STUDIO MODE (2-STEP LAYERED) ==================== -->
   <main class="container tab-pane" id="paneStudio">
-    <section class="card" aria-label="上传与出题工作台">
+    <div class="page-bar">
+      <div class="page-bar-left">
+        <button type="button" class="back-chip" data-goto-tab="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>主页</span>
+        </button>
+        <span class="crumb-sep">/</span>
+        <h2 class="page-bar-title">单图出题工坊</h2>
+      </div>
+
+      <div class="page-bar-actions">
+        <div class="sub-nav-pills" role="tablist" aria-label="工坊视图层级">
+          <button type="button" class="sub-nav-pill active" id="studioStepComposeBtn" data-studio-view="compose" role="tab" aria-selected="true">
+            <span>1. 取景与配置</span>
+          </button>
+          <button type="button" class="sub-nav-pill" id="studioStepStageBtn" data-studio-view="stage" role="tab" aria-selected="false" disabled>
+            <span>2. 谜题舞台</span>
+            <span class="pill-badge hidden" id="studioStageReadyDot">已就绪</span>
+          </button>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="studioGoHistoryBtn">历史出题档案</button>
+      </div>
+    </div>
+
+    <!-- SUB-LAYER S1: COMPOSE WORKBENCH -->
+    <section class="card" id="studioComposeView" aria-label="上传与出题工作台">
       <div class="section-head">
-        <h2 class="section-title">
+        <h3 class="section-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg>
-          <span>实景出题工作台</span>
-        </h2>
-        <span class="section-meta">上传建筑实景照片或选用下方样例，自动提取多维几何特征并编织交互谜题</span>
+          <span>取景与玩法编织</span>
+        </h3>
+        <span class="section-meta">选择建筑照片与密码体系，生成后自动进入全宽交互谜题舞台</span>
       </div>
 
       <div class="studio-workbench">
@@ -2795,10 +2594,11 @@
       </div>
     </section>
 
-    <!-- Interactive Puzzle Stage -->
-    <section class="card stage-panel" id="stagePanel" aria-label="交互谜题主展示舞台">
+    <!-- SUB-LAYER S2: DEDICATED FULL-WIDTH PUZZLE STAGE -->
+    <section class="card stage-panel hidden" id="stagePanel" aria-label="交互谜题主展示舞台">
       <div class="stage-toolbar">
         <div class="stage-meta">
+          <button type="button" class="btn-secondary btn-sm" id="studioBackToComposeBtn">← 返回修改配置</button>
           <span class="stage-title" id="stageTitle">实时谜题卡</span>
           <span class="tag tag-brass" id="stageCipherPill"></span>
           <span class="tag" id="stageElapsedPill"></span>
@@ -2807,15 +2607,9 @@
           <button type="button" class="btn-secondary btn-brass-ghost btn-sm hidden" id="studioCoopRoleABtn">视角 A (观测员)</button>
           <button type="button" class="btn-secondary btn-sm hidden" id="studioCoopRoleBBtn">视角 B (档案员)</button>
           <button type="button" class="btn-secondary btn-sm hidden" id="studioCoopCopyBBtn">复制队友 B 链接</button>
-          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="rerollBtn">
-            换一种玩法重出
-          </button>
-          <a class="btn-secondary btn-sm" id="openNewTabBtn" href="#" target="_blank" rel="noopener">
-            新标签页打开
-          </a>
-          <a class="btn-secondary btn-sm" id="downloadCardBtn" href="#" download>
-            下载离线 HTML
-          </a>
+          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="rerollBtn">换一种玩法重出</button>
+          <a class="btn-secondary btn-sm" id="openNewTabBtn" href="#" target="_blank" rel="noopener">新标签页打开</a>
+          <a class="btn-secondary btn-sm" id="downloadCardBtn" href="#" download>下载离线 HTML</a>
         </div>
       </div>
       <div class="composite-bar hidden" id="studioCoopBar">
@@ -2844,17 +2638,58 @@
         scrolling="no"
       ></iframe>
     </section>
+  </main>
 
-    <!-- History Archive -->
-    <section class="card-subtle" aria-label="历史出题记录">
+  <!-- ==================== LAYER 1C: ARCHIVE & LEADERBOARD HUB ==================== -->
+  <main class="container tab-pane" id="paneArchive">
+    <div class="page-bar">
+      <div class="page-bar-left">
+        <button type="button" class="back-chip" data-goto-tab="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>主页</span>
+        </button>
+        <span class="crumb-sep">/</span>
+        <h2 class="page-bar-title">档案与荣誉榜</h2>
+      </div>
+      <div class="page-bar-actions">
+        <div class="sub-nav-pills" role="tablist" aria-label="档案与榜单切换">
+          <button type="button" class="sub-nav-pill active" id="archiveTabHistory" data-archive-view="history" role="tab" aria-selected="true">
+            <span>历史出题画廊</span>
+            <span class="pill-badge" id="archiveHistoryBadge">0</span>
+          </button>
+          <button type="button" class="sub-nav-pill" id="archiveTabLeaderboard" data-archive-view="leaderboard" role="tab" aria-selected="false">
+            <span>定向队伍排行榜</span>
+            <span class="pill-badge" id="archiveLbBadge">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUB-LAYER A1: HISTORY GALLERY -->
+    <section class="card" id="archiveHistorySection" aria-label="历史出题记录">
       <div class="section-head">
-        <h2 class="section-title">
+        <h3 class="section-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
           <span>历史出题档案</span>
-        </h2>
-        <span class="section-meta" id="historyCountHint">点击任意历史谜题即可瞬间切换重玩</span>
+        </h3>
+        <span class="section-meta" id="historyCountHint">点击任意历史谜题即可直接在谜题舞台中打开重玩</span>
       </div>
       <div id="historyContainer"></div>
+    </section>
+
+    <!-- SUB-LAYER A2: LIVE LEADERBOARD -->
+    <section class="card hidden" id="campLeaderboardSection" aria-label="实时队伍排行榜">
+      <div class="section-head">
+        <h3 class="section-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
+          <span>实时队伍排行榜</span>
+        </h3>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <span class="section-meta" id="campLbMeta">按综合得分与有效耗时排序</span>
+          <button type="button" class="btn-secondary btn-sm" id="campLbRefreshBtn">刷新</button>
+        </div>
+      </div>
+      <div id="campLbBody"></div>
     </section>
   </main>
 
@@ -2862,7 +2697,7 @@
 
 <script>
 (function () {
-  // -------------------- Toast & Tab Switching --------------------
+  // -------------------- Toast & Image Compression --------------------
   const toastBox = document.getElementById("toastBox");
   let toastTimer = null;
   function showToast(msg) {
@@ -2912,19 +2747,85 @@
     }
   }
 
+  // -------------------- Multi-Layered Navigation Controller --------------------
   const tabBtns = [
+    document.getElementById("tabBtnHome"),
     document.getElementById("tabBtnCampaign"),
     document.getElementById("tabBtnStudio"),
+    document.getElementById("tabBtnArchive"),
   ];
   const tabPanes = {
+    home: document.getElementById("paneHome"),
     campaign: document.getElementById("paneCampaign"),
     studio: document.getElementById("paneStudio"),
+    archive: document.getElementById("paneArchive"),
   };
-  function switchTab(tabName) {
-    tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
-    Object.entries(tabPanes).forEach(([k, el]) => el.classList.toggle("active", k === tabName));
+
+  function switchTab(tabName, { scrollTop = true } = {}) {
+    const valid = tabPanes[tabName] ? tabName : "home";
+    tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === valid));
+    Object.entries(tabPanes).forEach(([k, el]) => el.classList.toggle("active", k === valid));
+    if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
   }
   tabBtns.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+  document.getElementById("brandHomeBtn").addEventListener("click", () => switchTab("home"));
+  document.querySelectorAll("[data-goto-tab]").forEach(el => {
+    el.addEventListener("click", () => switchTab(el.dataset.gotoTab));
+  });
+
+  // Studio 2-Step Sub-View Switcher (compose vs. stage)
+  const studioComposeView = document.getElementById("studioComposeView");
+  const studioStagePanel = document.getElementById("stagePanel");
+  const studioStepComposeBtn = document.getElementById("studioStepComposeBtn");
+  const studioStepStageBtn = document.getElementById("studioStepStageBtn");
+  const studioStageReadyDot = document.getElementById("studioStageReadyDot");
+
+  function switchStudioView(viewName) {
+    const isStage = viewName === "stage" && Boolean(state.currentPuzzle);
+    studioComposeView.classList.toggle("hidden", isStage);
+    studioStagePanel.classList.toggle("hidden", !isStage);
+    studioStepComposeBtn.classList.toggle("active", !isStage);
+    studioStepComposeBtn.setAttribute("aria-selected", !isStage ? "true" : "false");
+    studioStepStageBtn.classList.toggle("active", isStage);
+    studioStepStageBtn.setAttribute("aria-selected", isStage ? "true" : "false");
+    if (isStage) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  studioStepComposeBtn.addEventListener("click", () => switchStudioView("compose"));
+  studioStepStageBtn.addEventListener("click", () => switchStudioView("stage"));
+  document.getElementById("studioBackToComposeBtn").addEventListener("click", () => switchStudioView("compose"));
+  document.getElementById("studioGoHistoryBtn").addEventListener("click", () => {
+    switchArchiveView("history");
+    switchTab("archive");
+  });
+
+  // Archive 2-Tab Sub-View Switcher (history vs. leaderboard)
+  const archiveHistorySection = document.getElementById("archiveHistorySection");
+  const archiveLbSection = document.getElementById("campLeaderboardSection");
+  const archiveTabHistory = document.getElementById("archiveTabHistory");
+  const archiveTabLeaderboard = document.getElementById("archiveTabLeaderboard");
+
+  function switchArchiveView(viewName) {
+    const isLb = viewName === "leaderboard";
+    archiveHistorySection.classList.toggle("hidden", isLb);
+    archiveLbSection.classList.toggle("hidden", !isLb);
+    archiveTabHistory.classList.toggle("active", !isLb);
+    archiveTabHistory.setAttribute("aria-selected", !isLb ? "true" : "false");
+    archiveTabLeaderboard.classList.toggle("active", isLb);
+    archiveTabLeaderboard.setAttribute("aria-selected", isLb ? "true" : "false");
+    if (isLb) loadLeaderboard(campState.activeCampaignId);
+  }
+  archiveTabHistory.addEventListener("click", () => switchArchiveView("history"));
+  archiveTabLeaderboard.addEventListener("click", () => switchArchiveView("leaderboard"));
+
+  document.getElementById("campGoLeaderboardBtn").addEventListener("click", () => {
+    switchArchiveView("leaderboard");
+    switchTab("archive");
+  });
+  document.getElementById("certViewLbBtn").addEventListener("click", () => {
+    switchArchiveView("leaderboard");
+    switchTab("archive");
+  });
 
   // -------------------- Studio Preset Deck Tabs --------------------
   const deckTabs = Array.from(document.querySelectorAll("[data-deck-target]"));
@@ -2941,6 +2842,31 @@
   }
   deckTabs.forEach(t => t.addEventListener("click", () => switchPresetDeck(t.dataset.deckTarget)));
 
+  // Home Resume Banner Elements
+  const homeResumeBanner = document.getElementById("homeResumeBanner");
+  const homeResumeTitle = document.getElementById("homeResumeTitle");
+  const homeResumeSub = document.getElementById("homeResumeSub");
+  const homeResumeBtn = document.getElementById("homeResumeBtn");
+  const navCampaignLiveDot = document.getElementById("navCampaignLiveDot");
+  homeResumeBtn.addEventListener("click", () => switchTab("campaign"));
+
+  function updateHomeResumeBanner(sess) {
+    if (!sess) {
+      homeResumeBanner.classList.add("hidden");
+      navCampaignLiveDot.classList.remove("visible");
+      return;
+    }
+    navCampaignLiveDot.classList.add("visible");
+    homeResumeBanner.classList.remove("hidden");
+    const statusText = sess.completed
+      ? "已完成全部关卡 · 查看通关证书"
+      : (sess.current_stage_index >= sess.total_checkpoints
+        ? "已集齐四枚残片 · 终极汇合关待解"
+        : `第 ${sess.current_stage_index + 1}/${sess.total_checkpoints} 站 · 当前得分 ${sess.score} 分`);
+    homeResumeTitle.textContent = `进行中的定向小队：${sess.team_name}`;
+    homeResumeSub.textContent = `${sess.campaign_title || "城市几何定向"} · ${statusText}`;
+  }
+
   // ==================== CAMPAIGN MODE LOGIC ====================
   const CAMP_STORAGE_KEY = "city_geo_puzzle_campaign_session_id";
   const campState = {
@@ -2953,9 +2879,6 @@
     metaHintsRevealed: 0,
     frameObserver: null,
     isBusy: false,
-    sseSource: null,
-    sseSessionId: null,
-    gmMonitorOpen: false,
   };
 
   const cEls = {
@@ -3031,25 +2954,6 @@
     lbMeta: document.getElementById("campLbMeta"),
     lbBody: document.getElementById("campLbBody"),
     lbRefreshBtn: document.getElementById("campLbRefreshBtn"),
-    joinCodeInput: document.getElementById("campJoinCodeInput"),
-    joinNameInput: document.getElementById("campJoinNameInput"),
-    joinBtn: document.getElementById("campJoinBtn"),
-    squadBar: document.getElementById("campSquadBar"),
-    joinCodePill: document.getElementById("campJoinCodePill"),
-    copyInviteBtn: document.getElementById("campCopyInviteBtn"),
-    sseStatusPill: document.getElementById("campSseStatusPill"),
-    sseDot: document.getElementById("campSseDot"),
-    sseStatusText: document.getElementById("campSseStatusText"),
-    membersList: document.getElementById("campMembersList"),
-    broadcastBanner: document.getElementById("campBroadcastBanner"),
-    gmConsole: document.getElementById("campGmConsole"),
-    broadcastInput: document.getElementById("campBroadcastInput"),
-    broadcastBtn: document.getElementById("campBroadcastBtn"),
-    skipStageBtn: document.getElementById("campSkipStageBtn"),
-    gmToggleBtn: document.getElementById("campGmToggleBtn"),
-    gmPanel: document.getElementById("campGmPanel"),
-    gmMeta: document.getElementById("campGmMeta"),
-    gmBody: document.getElementById("campGmBody"),
   };
 
   function formatDuration(totalSec) {
@@ -3112,6 +3016,10 @@
   function renderLobby(camp) {
     if (!camp) return;
     campState.activeCampaignId = camp.campaign_id;
+    const homeCampMeta = document.getElementById("homeCampMeta");
+    if (homeCampMeta) {
+      homeCampMeta.textContent = `${camp.checkpoint_count || 4} 站实景 + 终极关 · 已完赛 ${camp.completed_teams || 0} 队`;
+    }
     if (cEls.routeTabs) {
       if (campState.campaigns.length > 1) {
         cEls.routeTabs.classList.remove("hidden");
@@ -3170,8 +3078,8 @@
 
   function renderCampaignSession(sess) {
     campState.session = sess;
+    updateHomeResumeBanner(sess);
     if (!sess) {
-      disconnectCampaignSse();
       cEls.lobbySection.classList.remove("hidden");
       cEls.dashboardSection.classList.add("hidden");
       cEls.activeWorkspace.classList.add("hidden");
@@ -3190,11 +3098,7 @@
     cEls.routeDisplay.textContent = `${sess.campaign_title} · ${sess.session_id}`;
     cEls.scoreDisplay.textContent = `${sess.score} 分`;
     startCampTimerLoop();
-    renderSquadSync(sess);
-    renderBroadcastBanner(sess);
-    connectCampaignSse(sess.session_id);
 
-    // 4+1 Node Progress Rail
     cEls.nodeStepper.innerHTML = "";
     (sess.nodes || []).forEach((node, idx) => {
       const div = document.createElement("div");
@@ -3210,7 +3114,6 @@
       cEls.nodeStepper.appendChild(div);
     });
 
-    // Clue Vault (4 engraved seal slots)
     cEls.fragmentSlots.innerHTML = "";
     (sess.fragments || []).forEach(slot => {
       const div = document.createElement("div");
@@ -3467,10 +3370,16 @@
     try {
       const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/leaderboard`);
       const data = await resp.json();
-      cEls.lbMeta.textContent = `已完赛 ${data.total_completed || 0} 队 · 进行中 ${data.active_teams || 0} 队`;
+      const totalDone = data.total_completed || 0;
+      cEls.lbMeta.textContent = `已完赛 ${totalDone} 队 · 进行中 ${data.active_teams || 0} 队`;
+      const lbBadge = document.getElementById("archiveLbBadge");
+      if (lbBadge) lbBadge.textContent = String(totalDone);
+      const hmTeams = document.getElementById("homeMetricTeams");
+      if (hmTeams) hmTeams.textContent = `${totalDone} 队`;
+
       const entries = data.entries || [];
       if (!entries.length) {
-        cEls.lbBody.innerHTML = '<div class="empty-state">暂无完赛队伍，启程成为第一支登顶《寻迹交大》的探秘队。</div>';
+        cEls.lbBody.innerHTML = '<div class="empty-state">暂无完赛队伍，前往「定向闯关」启程成为第一支登顶的探秘队。</div>';
         return;
       }
       const mySid = campState.session ? campState.session.session_id : "";
@@ -3632,307 +3541,15 @@
     if (ev.key === "Enter") cEls.startBtn.click();
   });
 
-  function setSseIndicator(status, text) {
-    if (!cEls.sseDot || !cEls.sseStatusText) return;
-    cEls.sseDot.className = "sse-dot" + (status ? " " + status : "");
-    cEls.sseStatusText.textContent = text;
-  }
-
-  function disconnectCampaignSse() {
-    if (campState.sseSource) {
-      try { campState.sseSource.close(); } catch (_) {}
-      campState.sseSource = null;
-    }
-    campState.sseSessionId = null;
-    setSseIndicator("", "未连接");
-  }
-
-  function renderSquadSync(sess) {
-    if (!sess) return;
-    if (cEls.joinCodePill) {
-      cEls.joinCodePill.textContent = `邀请码 ${sess.join_code || "------"}`;
-    }
-    if (cEls.membersList) {
-      const members = Array.isArray(sess.members) ? sess.members : [];
-      cEls.membersList.innerHTML = "";
-      members.forEach((m) => {
-        const span = document.createElement("span");
-        span.className = "member-pill";
-        const roleTag = m.role === "captain" ? "领队 · " : "";
-        span.textContent = `${roleTag}${m.name || "队员"}`;
-        cEls.membersList.appendChild(span);
-      });
-    }
-    if (campState.sseSource && campState.sseSource.readyState === 1) {
-      const online = Math.max(1, Number(sess.online_subscribers) || 1);
-      setSseIndicator("live", `实时同步 · ${online} 台在线`);
-    }
-  }
-
-  function renderBroadcastBanner(sess) {
-    if (!cEls.broadcastBanner) return;
-    const latest = sess && sess.latest_dispatch;
-    if (!latest || !latest.message) {
-      cEls.broadcastBanner.classList.add("hidden");
-      cEls.broadcastBanner.innerHTML = "";
-      return;
-    }
-    const ts = latest.created_at ? new Date(latest.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-    cEls.broadcastBanner.innerHTML = `
-      <div class="broadcast-dispatch-head">
-        <span>📡 ${latest.sender || "领队"} · 全队指令</span>
-        <span class="broadcast-dispatch-meta">${ts}</span>
-      </div>
-      <div class="broadcast-dispatch-body"></div>
-    `;
-    cEls.broadcastBanner.querySelector(".broadcast-dispatch-body").textContent = latest.message;
-    cEls.broadcastBanner.classList.remove("hidden");
-  }
-
-  function connectCampaignSse(sessionId) {
-    if (!sessionId || typeof EventSource === "undefined") return;
-    if (campState.sseSource && campState.sseSessionId === sessionId) return;
-    disconnectCampaignSse();
-    campState.sseSessionId = sessionId;
-    setSseIndicator("reconnecting", "同步连接中…");
-    const es = new EventSource(`/api/campaigns/session/${encodeURIComponent(sessionId)}/events`);
-    campState.sseSource = es;
-
-    const handleSyncEvent = (ev) => {
-      try {
-        const payload = JSON.parse(ev.data || "{}");
-        if (payload.session) {
-          renderCampaignSession(payload.session);
-        }
-        if (payload.type === "connected") {
-          const online = Math.max(1, Number(payload.session && payload.session.online_subscribers) || 1);
-          setSseIndicator("live", `实时同步 · ${online} 台在线`);
-        } else if (payload.type === "member_joined" && payload.member) {
-          showToast(`👥 队友「${payload.member.name}」已加入小队`);
-        } else if (payload.type === "checkin_passed") {
-          showToast(`📍 队友已完成第 ${payload.stage_index || ""} 站打卡，谜题已同步解锁`);
-        } else if (payload.type === "stage_solved") {
-          showToast(`🔓 队友已攻克第 ${payload.stage_index || ""} 站，进度已同步`);
-          loadLeaderboard(campState.activeCampaignId);
-        } else if (payload.type === "stage_skipped") {
-          showToast(`⏭️ 领队已应急放行第 ${payload.stage_index || ""} 站`);
-          loadLeaderboard(campState.activeCampaignId);
-        } else if (payload.type === "gm_broadcast" && payload.dispatch) {
-          showToast(`📡 ${payload.dispatch.sender || "领队"}：${payload.dispatch.message}`);
-        } else if (payload.type === "campaign_completed") {
-          showToast("🏆 队伍已完成全部定向站点，荣耀证书已生成！");
-          loadLeaderboard(campState.activeCampaignId);
-        }
-      } catch (_) {}
-    };
-
-    ["connected", "member_joined", "checkin_passed", "stage_solved", "stage_skipped", "gm_broadcast", "campaign_completed"].forEach((evtName) => {
-      es.addEventListener(evtName, handleSyncEvent);
-    });
-    es.onopen = () => {
-      const online = Math.max(1, Number(campState.session && campState.session.online_subscribers) || 1);
-      setSseIndicator("live", `实时同步 · ${online} 台在线`);
-    };
-    es.onerror = () => {
-      setSseIndicator("reconnecting", "重连中…");
-    };
-  }
-
-  async function performJoinByCode(codeOverride, nameOverride) {
-    const rawCode = (codeOverride !== undefined ? codeOverride : (cEls.joinCodeInput ? cEls.joinCodeInput.value : "")).trim().toUpperCase();
-    const memberName = (nameOverride !== undefined ? nameOverride : (cEls.joinNameInput ? cEls.joinNameInput.value : "")).trim();
-    if (!rawCode) {
-      if (cEls.lobbyError) {
-        cEls.lobbyError.textContent = "请输入 6 位队伍邀请码";
-        cEls.lobbyError.classList.add("show");
-      }
-      return;
-    }
-    if (cEls.lobbyError) cEls.lobbyError.classList.remove("show");
-    if (cEls.joinBtn) cEls.joinBtn.disabled = true;
-    try {
-      const resp = await fetch("/api/campaigns/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ join_code: rawCode, member_name: memberName || "队友" }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || "加入队伍失败");
-      const sess = data.session || data;
-      localStorage.setItem(CAMP_STORAGE_KEY, sess.session_id);
-      renderCampaignSession(sess);
-      loadLeaderboard(sess.campaign_id);
-      showToast(`已加入「${sess.team_name}」，全队进度将实时同步`);
-    } catch (err) {
-      if (cEls.lobbyError) {
-        cEls.lobbyError.textContent = err.message || "加入队伍失败，请核对邀请码";
-        cEls.lobbyError.classList.add("show");
-      }
-    } finally {
-      if (cEls.joinBtn) cEls.joinBtn.disabled = false;
-    }
-  }
-
-  async function sendTeamBroadcast(sessionId, message, sender) {
-    const msg = (message || "").trim();
-    if (!sessionId || !msg) return;
-    const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/broadcast`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sender: sender || "领队", message: msg }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || "广播发送失败");
-    if (data.session && campState.session && campState.session.session_id === sessionId) {
-      renderCampaignSession(data.session);
-    }
-    showToast("已向全队终端推送实时广播");
-  }
-
-  async function performSkipStage(sessionId, reason) {
-    if (!sessionId) return;
-    const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/skip-stage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: reason || "领队应急放行" }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || "应急放行失败");
-    if (data.session && campState.session && campState.session.session_id === sessionId) {
-      renderCampaignSession(data.session);
-    }
-    loadLeaderboard(campState.activeCampaignId);
-    if (campState.gmMonitorOpen) loadGmSessionsOverview();
-    showToast("已放行当前站点，残片已自动收录");
-  }
-
-  async function loadGmSessionsOverview() {
-    const cid = campState.activeCampaignId;
-    if (!cid || !cEls.gmBody) return;
-    cEls.gmBody.innerHTML = `<div class="section-meta">正在读取全队实时态势…</div>`;
-    try {
-      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/sessions`);
-      const data = await resp.json();
-      const list = data.sessions || [];
-      if (cEls.gmMeta) cEls.gmMeta.textContent = `共 ${list.length} 支队伍 · 支持单队定向广播或应急放行`;
-      if (!list.length) {
-        cEls.gmBody.innerHTML = `<div class="section-meta">当前路线暂无进行中或已完赛队伍</div>`;
-        return;
-      }
-      const rows = list.map((item) => {
-        const onlineCls = (item.online_subscribers || 0) > 0 ? "online" : "";
-        const statusLabel = item.completed ? "已完赛" : `第 ${item.current_stage_index}/${item.total_stages} 站`;
-        return `
-          <tr>
-            <td><span class="gm-status-dot ${onlineCls}"></span><strong>${item.team_name}</strong><div class="section-meta" style="font-family:var(--font-mono);">${item.join_code || "-"} · ${item.members_count || 1}人</div></td>
-            <td>${statusLabel}</td>
-            <td style="font-family:var(--font-mono);">${item.score} 分</td>
-            <td style="font-family:var(--font-mono);">${item.online_subscribers || 0} 在线</td>
-            <td>
-              <div class="gm-row-actions">
-                <button type="button" class="btn-secondary btn-sm gm-row-broadcast" data-sid="${item.session_id}" data-team="${item.team_name}">广播</button>
-                ${item.completed ? "" : `<button type="button" class="btn-secondary btn-sm gm-row-skip" data-sid="${item.session_id}" data-team="${item.team_name}">放行</button>`}
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join("");
-      cEls.gmBody.innerHTML = `<table class="lb-table gm-table"><thead><tr><th>队伍 / 邀请码</th><th>进度</th><th>得分</th><th>终端</th><th>调度</th></tr></thead><tbody>${rows}</tbody></table>`;
-      cEls.gmBody.querySelectorAll(".gm-row-broadcast").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const msg = window.prompt(`向「${btn.dataset.team}」发送实时广播指令：`, "请各队员注意集合时间");
-          if (!msg || !msg.trim()) return;
-          try { await sendTeamBroadcast(btn.dataset.sid, msg.trim(), "房主调度"); } catch (e) { showToast(e.message); }
-        });
-      });
-      cEls.gmBody.querySelectorAll(".gm-row-skip").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          if (!window.confirm(`确认应急放行「${btn.dataset.team}」的当前站点？（该站计 0 分并保留残片）`)) return;
-          try { await performSkipStage(btn.dataset.sid, "房主全局应急放行"); } catch (e) { showToast(e.message); }
-        });
-      });
-    } catch (err) {
-      cEls.gmBody.innerHTML = `<div class="section-meta">加载全队监控失败</div>`;
-    }
-  }
-
   function resetToLobby() {
-    disconnectCampaignSse();
     localStorage.removeItem(CAMP_STORAGE_KEY);
     campState.metaHintsRevealed = 0;
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("session");
-      url.searchParams.delete("join");
-      url.searchParams.delete("role");
-      window.history.replaceState({}, "", url.pathname + (url.search || ""));
-    } catch (_) {}
     renderCampaignSession(null);
     loadLeaderboard(campState.activeCampaignId);
   }
   cEls.newTeamBtn.addEventListener("click", resetToLobby);
   cEls.certRestartBtn.addEventListener("click", resetToLobby);
-  cEls.lbRefreshBtn.addEventListener("click", () => {
-    loadLeaderboard(campState.activeCampaignId);
-    if (campState.gmMonitorOpen) loadGmSessionsOverview();
-  });
-  if (cEls.joinBtn) {
-    cEls.joinBtn.addEventListener("click", () => performJoinByCode());
-  }
-  if (cEls.joinCodeInput) {
-    cEls.joinCodeInput.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") performJoinByCode();
-    });
-  }
-  if (cEls.copyInviteBtn) {
-    cEls.copyInviteBtn.addEventListener("click", () => {
-      if (!campState.session || !campState.session.join_code) return;
-      const rel = (campState.session.team_join_urls && campState.session.team_join_urls.invite)
-        || `/?tab=campaign&join=${encodeURIComponent(campState.session.join_code)}`;
-      const fullUrl = new URL(rel, window.location.origin).href;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(fullUrl).then(() => showToast(`已复制邀请链接（邀请码 ${campState.session.join_code}）`));
-      } else {
-        window.prompt("复制以下邀请链接发给队友：", fullUrl);
-      }
-    });
-  }
-  if (cEls.broadcastBtn) {
-    cEls.broadcastBtn.addEventListener("click", async () => {
-      if (!campState.session || !cEls.broadcastInput) return;
-      const text = cEls.broadcastInput.value.trim();
-      if (!text) return;
-      try {
-        await sendTeamBroadcast(campState.session.session_id, text, "领队");
-        cEls.broadcastInput.value = "";
-      } catch (err) {
-        showToast(err.message || "广播发送失败");
-      }
-    });
-  }
-  if (cEls.broadcastInput) {
-    cEls.broadcastInput.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" && cEls.broadcastBtn) cEls.broadcastBtn.click();
-    });
-  }
-  if (cEls.skipStageBtn) {
-    cEls.skipStageBtn.addEventListener("click", async () => {
-      if (!campState.session) return;
-      if (!window.confirm("确认应急放行当前站点？本站点将计 0 分，但自动收录对应残片并推进至下一站。")) return;
-      try {
-        await performSkipStage(campState.session.session_id, "领队应急放行");
-      } catch (err) {
-        showToast(err.message || "应急放行失败");
-      }
-    });
-  }
-  if (cEls.gmToggleBtn && cEls.gmPanel) {
-    cEls.gmToggleBtn.addEventListener("click", () => {
-      campState.gmMonitorOpen = !campState.gmMonitorOpen;
-      cEls.gmPanel.classList.toggle("hidden", !campState.gmMonitorOpen);
-      if (campState.gmMonitorOpen) loadGmSessionsOverview();
-    });
-  }
+  cEls.lbRefreshBtn.addEventListener("click", () => loadLeaderboard(campState.activeCampaignId));
 
   cEls.checkinCameraBtn.addEventListener("click", () => {
     cEls.photoInput.value = "";
@@ -3987,7 +3604,6 @@
       const qs = new URLSearchParams(window.location.search || "");
       const urlTab = (qs.get("tab") || "").toLowerCase();
       const urlSession = (qs.get("session") || "").trim();
-      const urlJoin = (qs.get("join") || "").trim().toUpperCase();
       const urlRole = (qs.get("role") || "").toLowerCase();
       if (urlRole === "a" || urlRole === "b") {
         campState.coopRole = urlRole;
@@ -3996,10 +3612,12 @@
           cEls.roleBadge.classList.remove("hidden");
         }
       }
-      if (urlTab === "campaign" || urlSession || urlJoin) {
-        switchTab("campaign");
+      if (urlTab === "campaign" || urlSession) {
+        switchTab("campaign", { scrollTop: false });
       } else if (urlTab === "studio") {
-        switchTab("studio");
+        switchTab("studio", { scrollTop: false });
+      } else if (urlTab === "archive") {
+        switchTab("archive", { scrollTop: false });
       }
 
       const resp = await fetch("/api/campaigns");
@@ -4008,11 +3626,6 @@
       if (campState.campaigns.length) {
         renderLobby(campState.campaigns[0]);
         loadLeaderboard(campState.campaigns[0].campaign_id);
-      }
-      if (urlJoin) {
-        if (cEls.joinCodeInput) cEls.joinCodeInput.value = urlJoin;
-        await performJoinByCode(urlJoin, "扫码队友");
-        return;
       }
       const targetSid = urlSession || localStorage.getItem(CAMP_STORAGE_KEY);
       if (targetSid) {
@@ -4419,9 +4032,11 @@
     els.stageCompositeBar.classList.remove("hidden");
   }
 
-  function showPuzzleOnStage(puzzle, { scroll = true } = {}) {
+  function showPuzzleOnStage(puzzle, { openTab = true } = {}) {
     state.currentPuzzle = puzzle;
-    els.stagePanel.classList.add("visible");
+    studioStepStageBtn.disabled = false;
+    studioStageReadyDot.classList.remove("hidden");
+
     els.stageTitle.textContent = puzzle.riddle_title || "实时谜题卡";
     const diffTag = puzzle.difficulty === "mastermind" ? " · MASTERMIND" : (puzzle.difficulty === "hard" ? " · HARD" : "");
     els.stageCipherPill.textContent = `${puzzle.cipher_display_name || puzzle.cipher}${diffTag}`;
@@ -4433,6 +4048,7 @@
     els.downloadCardBtn.href = cardUrl;
     els.downloadCardBtn.setAttribute("download", `${puzzle.puzzle_id || "city_geo_puzzle"}.html`);
     els.puzzleFrame.src = cardUrl;
+
     const copyStudioLink = (relUrl, okMsg, promptLabel) => {
       const fullUrl = new URL(relUrl, window.location.origin).href;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -4476,8 +4092,9 @@
       card.classList.toggle("active", card.dataset.puzzleId === puzzle.puzzle_id);
     });
 
-    if (scroll) {
-      els.stagePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (openTab) {
+      switchTab("studio", { scrollTop: false });
+      switchStudioView("stage");
     }
   }
 
@@ -4525,6 +4142,9 @@
     }
     fd.append("full_diagnostic", els.fullDiagCheck.checked ? "true" : "false");
 
+    if (reroll || overrideMode || overrideCipher) {
+      showToast("正在重新编织谜题，请稍候...");
+    }
     startLoadingAnimation();
     try {
       const resp = await fetch("/api/generate", { method: "POST", body: fd });
@@ -4536,10 +4156,11 @@
         state.selectedSamplePath = data.source_path;
         state.selectedFile = null;
       }
-      showPuzzleOnStage(data, { scroll: true });
+      showPuzzleOnStage(data, { openTab: true });
       loadHistory();
     } catch (err) {
       showError(err.message || "出题失败，请检查终端日志。");
+      switchStudioView("compose");
     } finally {
       stopLoadingAnimation();
     }
@@ -4564,12 +4185,19 @@
       const resp = await fetch("/api/history?limit=24");
       const data = await resp.json();
       const items = data.items || [];
+      const histBadge = document.getElementById("archiveHistoryBadge");
+      if (histBadge) histBadge.textContent = String(items.length);
+      const hmHist = document.getElementById("homeMetricHistory");
+      if (hmHist) hmHist.textContent = `${items.length} 道`;
+      const homeArchiveMeta = document.getElementById("homeArchiveMeta");
+      if (homeArchiveMeta) homeArchiveMeta.textContent = `${items.length} 道历史谜题 · 实时榜单`;
+
       els.historyCountHint.textContent = items.length
-        ? `共 ${items.length} 条记录 · 点击任意卡片即可切换重玩`
+        ? `共 ${items.length} 条记录 · 点击任意卡片即可在谜题舞台打开重玩`
         : "生成第一道谜题后将自动保存在此处";
 
       if (!items.length) {
-        els.historyContainer.innerHTML = '<div class="empty-state">暂无历史出题记录，上传一张建筑照片或点击样例开始创作。</div>';
+        els.historyContainer.innerHTML = '<div class="empty-state">暂无历史出题记录，前往「出题工坊」上传一张建筑照片开始创作。</div>';
         return;
       }
 
@@ -4605,7 +4233,7 @@
               label: `历史照片 · ${item.puzzle_id}`,
             });
           }
-          showPuzzleOnStage(item, { scroll: true });
+          showPuzzleOnStage(item, { openTab: true });
         });
         grid.appendChild(btn);
       });
@@ -4627,11 +4255,20 @@
       const ciphersData = await ciphersRes.json();
       const samplesData = await samplesRes.json();
 
-      els.statDevice.textContent = `${health.device || "CPU"}${health.low_memory ? " · 低显存" : ""}`;
-      els.statLora.textContent = health.clip_lora_enabled
-        ? `LoRA`
-        : "Zero-Shot";
-      els.statKb.textContent = `${health.kb_count || 0} 典籍 · ${health.cipher_count || 14} 玩法`;
+      const devStr = `${health.device || "CPU"}${health.low_memory ? " · 低显存" : ""}`;
+      const loraStr = health.clip_lora_enabled ? "LoRA" : "Zero-Shot";
+      const kbStr = `${health.kb_count || 0} 典籍 · ${health.cipher_count || 14} 玩法`;
+
+      els.statDevice.textContent = devStr;
+      els.statLora.textContent = loraStr;
+      els.statKb.textContent = kbStr;
+
+      const hmDev = document.getElementById("homeMetricDevice");
+      if (hmDev) hmDev.textContent = `${devStr} · ${loraStr}`;
+      const hmKb = document.getElementById("homeMetricKb");
+      if (hmKb) hmKb.textContent = kbStr;
+      const homeStudioMeta = document.getElementById("homeStudioMeta");
+      if (homeStudioMeta) homeStudioMeta.textContent = `${health.cipher_count || 14} 种交互密码玩法`;
 
       if (Array.isArray(health.genres)) {
         els.genreSelect.innerHTML = "";
