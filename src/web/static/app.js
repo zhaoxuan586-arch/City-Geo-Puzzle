@@ -233,6 +233,8 @@
     isBusy: false,
     sseSource: null,
     sseSessionId: null,
+    sseRetryTimer: null,
+    sseRetryDelayMs: 1500,
     gmMonitorOpen: false,
   };
 
@@ -930,11 +932,16 @@
   }
 
   function disconnectCampaignSse() {
+    if (campState.sseRetryTimer) {
+      clearTimeout(campState.sseRetryTimer);
+      campState.sseRetryTimer = null;
+    }
     if (campState.sseSource) {
       try { campState.sseSource.close(); } catch (_) {}
       campState.sseSource = null;
     }
     campState.sseSessionId = null;
+    campState.sseRetryDelayMs = 1500;
     setSseIndicator("", "未连接");
   }
 
@@ -981,11 +988,25 @@
     cEls.broadcastBanner.classList.remove("hidden");
   }
 
-  function connectCampaignSse(sessionId) {
+  function connectCampaignSse(sessionId, { force = false } = {}) {
     if (!sessionId || typeof EventSource === "undefined") return;
-    if (campState.sseSource && campState.sseSessionId === sessionId) return;
-    disconnectCampaignSse();
+    if (!force && campState.sseSource && campState.sseSessionId === sessionId) return;
+    if (campState.sseRetryTimer) {
+      clearTimeout(campState.sseRetryTimer);
+      campState.sseRetryTimer = null;
+    }
+    if (campState.sseSource) {
+      try { campState.sseSource.close(); } catch (_) {}
+      campState.sseSource = null;
+    }
+    if (campState.sseSessionId !== sessionId) {
+      campState.sseRetryDelayMs = 1500;
+    }
     campState.sseSessionId = sessionId;
+    if (navigator.onLine === false) {
+      setSseIndicator("reconnecting", "离线待重连");
+      return;
+    }
     setSseIndicator("reconnecting", "同步连接中…");
     const es = new EventSource(`/api/campaigns/session/${encodeURIComponent(sessionId)}/events`);
     campState.sseSource = es;
@@ -999,6 +1020,7 @@
         }
         const stageNum = payload.stage_index !== undefined ? Number(payload.stage_index) + 1 : "";
         if (evtType === "connected") {
+          campState.sseRetryDelayMs = 1500;
           const online = Math.max(1, Number(payload.session && payload.session.online_subscribers) || 1);
           setSseIndicator("live", `实时同步 · ${online} 台在线`);
         } else if (evtType === "member_joined") {
@@ -1025,13 +1047,37 @@
       es.addEventListener(evtName, handleSyncEvent);
     });
     es.onopen = () => {
+      campState.sseRetryDelayMs = 1500;
       const online = Math.max(1, Number(campState.session && campState.session.online_subscribers) || 1);
       setSseIndicator("live", `实时同步 · ${online} 台在线`);
     };
     es.onerror = () => {
-      setSseIndicator("reconnecting", "重连中…");
+      if (campState.sseSource !== es) return;
+      try { es.close(); } catch (_) {}
+      campState.sseSource = null;
+      if (campState.sseSessionId !== sessionId) return;
+      if (navigator.onLine === false) {
+        setSseIndicator("reconnecting", "离线待重连");
+        return;
+      }
+      const delay = campState.sseRetryDelayMs;
+      campState.sseRetryDelayMs = Math.min(20000, Math.round(delay * 1.8));
+      setSseIndicator("reconnecting", `重连中 (${Math.ceil(delay / 1000)}s)…`);
+      campState.sseRetryTimer = setTimeout(() => {
+        campState.sseRetryTimer = null;
+        if (campState.sseSessionId === sessionId && document.visibilityState !== "hidden") {
+          connectCampaignSse(sessionId, { force: true });
+        }
+      }, delay);
     };
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && campState.sseSessionId && !campState.sseSource && navigator.onLine !== false) {
+      campState.sseRetryDelayMs = 1500;
+      connectCampaignSse(campState.sseSessionId, { force: true });
+    }
+  });
 
   async function performJoinByCode(codeOverride, nameOverride) {
     const rawCode = (codeOverride !== undefined ? codeOverride : (cEls.joinCodeInput ? cEls.joinCodeInput.value : "")).trim().toUpperCase();

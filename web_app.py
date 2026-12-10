@@ -485,6 +485,7 @@ class DeviceTriggerRequest(BaseModel):
     score: int | None = Field(default=None, description="可选得分")
     rank: int | None = Field(default=None, description="可选排名")
     fragments: list[str] = Field(default_factory=list, description="可选碎片字符列表")
+    async_mode: bool = Field(default=False, description="是否后台异步派发外设动作，避免阻塞 HTTP 响应")
 
 
 class PuzzleWebService:
@@ -1734,7 +1735,7 @@ def create_app(
 
     @app.post("/api/device/trigger", dependencies=[Depends(_require_admin_access)])
     def api_device_trigger(req: DeviceTriggerRequest) -> dict[str, Any]:
-        from src.hardware_bridge import dispatch_device_trigger
+        from src.hardware_bridge import dispatch_device_trigger, dispatch_device_trigger_async
 
         payload: dict[str, Any] = {
             "event": req.event,
@@ -1746,6 +1747,12 @@ def create_app(
             payload["score"] = req.score
         if req.rank is not None:
             payload["rank"] = req.rank
+        if req.async_mode:
+            return dispatch_device_trigger_async(
+                payload,
+                modes=req.mode,
+                state_dir=campaigns.state_dir,
+            )
         return dispatch_device_trigger(
             payload,
             modes=req.mode,
