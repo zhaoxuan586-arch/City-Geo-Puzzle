@@ -1958,6 +1958,209 @@
     .adv-grid, .pn-pill-row { grid-template-columns: 1fr; }
     .samples-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .certificate-card { padding: 26px 18px; }
+    .team-join-form { grid-template-columns: 1fr; }
+    .squad-sync-bar { flex-direction: column; align-items: flex-start; }
+    .gm-form-row { flex-direction: column; }
+  }
+
+  /* ===== P1: TEAM MULTIPLAYER SSE & CAPTAIN/GM CONSOLE ===== */
+  .join-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 14px 0 12px;
+    color: var(--text-muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  .join-divider::before,
+  .join-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: rgba(214, 178, 110, 0.16);
+  }
+  .team-join-form {
+    display: grid;
+    grid-template-columns: 148px 1fr auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .join-code-input {
+    text-transform: uppercase;
+    font-family: var(--font-mono);
+    letter-spacing: 0.22em;
+    font-weight: 700;
+    text-align: center;
+  }
+  .squad-sync-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 14px 0 16px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(11, 15, 23, 0.78);
+    border: 1px solid rgba(214, 178, 110, 0.2);
+  }
+  .squad-sync-left,
+  .squad-sync-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .join-code-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(214, 178, 110, 0.12);
+    border: 1px solid rgba(214, 178, 110, 0.36);
+    color: var(--brass-light);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+  }
+  .sse-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(94, 234, 212, 0.08);
+    border: 1px solid rgba(94, 234, 212, 0.26);
+    color: var(--teal);
+    font-size: 12px;
+  }
+  .sse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-muted);
+  }
+  .sse-dot.live {
+    background: var(--emerald);
+    box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
+  }
+  .sse-dot.reconnecting {
+    background: var(--brass);
+    box-shadow: 0 0 8px rgba(214, 178, 110, 0.7);
+  }
+  .member-pill-list {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .member-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .broadcast-dispatch {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, rgba(214, 178, 110, 0.13), rgba(17, 21, 32, 0.92));
+    border: 1px solid rgba(214, 178, 110, 0.38);
+    border-left: 3px solid var(--brass);
+  }
+  .broadcast-dispatch-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--brass-light);
+    font-weight: 600;
+  }
+  .broadcast-dispatch-body {
+    font-size: 13.5px;
+    color: var(--text-main);
+    line-height: 1.55;
+  }
+  .broadcast-dispatch-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .gm-console {
+    margin-top: 14px;
+    padding: 14px 16px;
+  }
+  .gm-console summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    list-style: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--brass-light);
+    user-select: none;
+  }
+  .gm-console summary::-webkit-details-marker { display: none; }
+  .gm-console-body {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(214, 178, 110, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .gm-form-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .gm-form-row input {
+    flex: 1;
+  }
+  .gm-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .gm-monitor-wrap {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed rgba(214, 178, 110, 0.24);
+  }
+  .gm-monitor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .gm-row-actions {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .gm-status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: var(--text-muted);
+  }
+  .gm-status-dot.online {
+    background: var(--emerald);
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.7);
   }
 </style>
 </head>
@@ -2176,6 +2379,12 @@
               <span>启程闯关</span>
             </button>
           </div>
+          <div class="join-divider"><span>或凭 6 位邀请码加入已有队伍</span></div>
+          <div class="team-join-form">
+            <input type="text" class="text-input join-code-input" id="campJoinCodeInput" placeholder="6位邀请码" maxlength="6" autocomplete="off" />
+            <input type="text" class="text-input" id="campJoinNameInput" placeholder="队友昵称（可选，如：观测员小陈）" maxlength="20" />
+            <button type="button" class="btn-secondary btn-brass-ghost" id="campJoinBtn">加入已有队伍</button>
+          </div>
           <div class="alert-banner fail" id="campLobbyError"></div>
         </div>
       </div>
@@ -2220,6 +2429,16 @@
           <button type="button" class="btn-secondary btn-sm" id="campNewTeamBtn">切换队伍</button>
         </div>
       </div>
+      <div class="squad-sync-bar" id="campSquadBar">
+        <div class="squad-sync-left">
+          <span class="join-code-pill" id="campJoinCodePill">邀请码 ------</span>
+          <button type="button" class="btn-secondary btn-sm" id="campCopyInviteBtn">复制邀请链接</button>
+          <span class="sse-status-pill" id="campSseStatusPill"><span class="sse-dot" id="campSseDot"></span><span id="campSseStatusText">同步连接中</span></span>
+        </div>
+        <div class="squad-sync-right">
+          <div class="member-pill-list" id="campMembersList"></div>
+        </div>
+      </div>
       <div class="node-rail" id="campNodeStepper"></div>
     </section>
 
@@ -2228,6 +2447,7 @@
       <div class="expedition-main">
         <!-- Current Checkpoint Mission Card -->
         <section class="card hidden" id="campMissionSection">
+          <div class="broadcast-dispatch hidden" id="campBroadcastBanner"></div>
           <div class="direction-dispatch hidden" id="campDirectionBanner"></div>
 
           <div class="mission-header">
@@ -2359,6 +2579,23 @@
           <div class="section-meta" id="campInventoryHint">完成 4 站实景打卡与解谜，集齐残片开启终极星盘</div>
           <div class="vault-grid" id="campFragmentSlots"></div>
         </section>
+
+        <details class="card-subtle gm-console" id="campGmConsole">
+          <summary>
+            <span>领队 / 房主控台</span>
+            <span class="tag tag-brass">GM</span>
+          </summary>
+          <div class="gm-console-body">
+            <div class="gm-form-row">
+              <input type="text" class="text-input" id="campBroadcastInput" placeholder="向全队发送实时指令或集合通知…" maxlength="160" />
+              <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campBroadcastBtn">全队广播</button>
+            </div>
+            <div class="gm-actions">
+              <span class="section-meta">建筑施工或极端天气时可应急放行当前站（计 0 分，保留残片）</span>
+              <button type="button" class="btn-secondary btn-sm" id="campSkipStageBtn">应急放行当前站</button>
+            </div>
+          </div>
+        </details>
       </aside>
     </div>
   </main>
@@ -2684,12 +2921,20 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
           <span>实时队伍排行榜</span>
         </h3>
-        <div style="display:flex;gap:10px;align-items:center;">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <span class="section-meta" id="campLbMeta">按综合得分与有效耗时排序</span>
+          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campGmToggleBtn">房主全局监控</button>
           <button type="button" class="btn-secondary btn-sm" id="campLbRefreshBtn">刷新</button>
         </div>
       </div>
       <div id="campLbBody"></div>
+      <div class="gm-monitor-wrap hidden" id="campGmPanel">
+        <div class="gm-monitor-head">
+          <span class="tag tag-brass">GM 全队实时调度台</span>
+          <span class="section-meta" id="campGmMeta">点击刷新查看全部队伍进度与在线终端数</span>
+        </div>
+        <div id="campGmBody"></div>
+      </div>
     </section>
   </main>
 
@@ -2879,6 +3124,9 @@
     metaHintsRevealed: 0,
     frameObserver: null,
     isBusy: false,
+    sseSource: null,
+    sseSessionId: null,
+    gmMonitorOpen: false,
   };
 
   const cEls = {
@@ -2954,6 +3202,25 @@
     lbMeta: document.getElementById("campLbMeta"),
     lbBody: document.getElementById("campLbBody"),
     lbRefreshBtn: document.getElementById("campLbRefreshBtn"),
+    joinCodeInput: document.getElementById("campJoinCodeInput"),
+    joinNameInput: document.getElementById("campJoinNameInput"),
+    joinBtn: document.getElementById("campJoinBtn"),
+    squadBar: document.getElementById("campSquadBar"),
+    joinCodePill: document.getElementById("campJoinCodePill"),
+    copyInviteBtn: document.getElementById("campCopyInviteBtn"),
+    sseStatusPill: document.getElementById("campSseStatusPill"),
+    sseDot: document.getElementById("campSseDot"),
+    sseStatusText: document.getElementById("campSseStatusText"),
+    membersList: document.getElementById("campMembersList"),
+    broadcastBanner: document.getElementById("campBroadcastBanner"),
+    gmConsole: document.getElementById("campGmConsole"),
+    broadcastInput: document.getElementById("campBroadcastInput"),
+    broadcastBtn: document.getElementById("campBroadcastBtn"),
+    skipStageBtn: document.getElementById("campSkipStageBtn"),
+    gmToggleBtn: document.getElementById("campGmToggleBtn"),
+    gmPanel: document.getElementById("campGmPanel"),
+    gmMeta: document.getElementById("campGmMeta"),
+    gmBody: document.getElementById("campGmBody"),
   };
 
   function formatDuration(totalSec) {
@@ -3080,6 +3347,7 @@
     campState.session = sess;
     updateHomeResumeBanner(sess);
     if (!sess) {
+      disconnectCampaignSse();
       cEls.lobbySection.classList.remove("hidden");
       cEls.dashboardSection.classList.add("hidden");
       cEls.activeWorkspace.classList.add("hidden");
@@ -3098,6 +3366,9 @@
     cEls.routeDisplay.textContent = `${sess.campaign_title} · ${sess.session_id}`;
     cEls.scoreDisplay.textContent = `${sess.score} 分`;
     startCampTimerLoop();
+    renderSquadSync(sess);
+    renderBroadcastBanner(sess);
+    connectCampaignSse(sess.session_id);
 
     cEls.nodeStepper.innerHTML = "";
     (sess.nodes || []).forEach((node, idx) => {
@@ -3541,15 +3812,312 @@
     if (ev.key === "Enter") cEls.startBtn.click();
   });
 
+  function setSseIndicator(status, text) {
+    if (!cEls.sseDot || !cEls.sseStatusText) return;
+    cEls.sseDot.className = "sse-dot" + (status ? " " + status : "");
+    cEls.sseStatusText.textContent = text;
+  }
+
+  function disconnectCampaignSse() {
+    if (campState.sseSource) {
+      try { campState.sseSource.close(); } catch (_) {}
+      campState.sseSource = null;
+    }
+    campState.sseSessionId = null;
+    setSseIndicator("", "未连接");
+  }
+
+  function renderSquadSync(sess) {
+    if (!sess) return;
+    if (cEls.joinCodePill) {
+      cEls.joinCodePill.textContent = `邀请码 ${sess.join_code || "------"}`;
+    }
+    if (cEls.membersList) {
+      const members = Array.isArray(sess.members) ? sess.members : [];
+      cEls.membersList.innerHTML = "";
+      members.forEach((m) => {
+        const span = document.createElement("span");
+        span.className = "member-pill";
+        const roleTag = m.role === "captain" ? "领队 · " : "";
+        span.textContent = `${roleTag}${m.name || "队员"}`;
+        cEls.membersList.appendChild(span);
+      });
+    }
+    if (campState.sseSource && campState.sseSource.readyState === 1) {
+      const online = Math.max(1, Number(sess.online_subscribers) || 1);
+      setSseIndicator("live", `实时同步 · ${online} 台在线`);
+    }
+  }
+
+  function renderBroadcastBanner(sess) {
+    if (!cEls.broadcastBanner) return;
+    const latest = sess && sess.latest_dispatch;
+    if (!latest || !latest.message) {
+      cEls.broadcastBanner.classList.add("hidden");
+      cEls.broadcastBanner.innerHTML = "";
+      return;
+    }
+    const rawTs = latest.sent_at || latest.created_at;
+    const ts = rawTs ? new Date(rawTs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    cEls.broadcastBanner.innerHTML = `
+      <div class="broadcast-dispatch-head">
+        <span>📡 ${latest.sender || "领队"} · 全队指令</span>
+        <span class="broadcast-dispatch-meta">${ts}</span>
+      </div>
+      <div class="broadcast-dispatch-body"></div>
+    `;
+    cEls.broadcastBanner.querySelector(".broadcast-dispatch-body").textContent = latest.message;
+    cEls.broadcastBanner.classList.remove("hidden");
+  }
+
+  function connectCampaignSse(sessionId) {
+    if (!sessionId || typeof EventSource === "undefined") return;
+    if (campState.sseSource && campState.sseSessionId === sessionId) return;
+    disconnectCampaignSse();
+    campState.sseSessionId = sessionId;
+    setSseIndicator("reconnecting", "同步连接中…");
+    const es = new EventSource(`/api/campaigns/session/${encodeURIComponent(sessionId)}/events`);
+    campState.sseSource = es;
+
+    const handleSyncEvent = (ev) => {
+      try {
+        const evtType = ev.type || "message";
+        const payload = JSON.parse(ev.data || "{}");
+        if (payload.session) {
+          renderCampaignSession(payload.session);
+        }
+        const stageNum = payload.stage_index !== undefined ? Number(payload.stage_index) + 1 : "";
+        if (evtType === "connected") {
+          const online = Math.max(1, Number(payload.session && payload.session.online_subscribers) || 1);
+          setSseIndicator("live", `实时同步 · ${online} 台在线`);
+        } else if (evtType === "member_joined") {
+          const joinedName = payload.member_name || (payload.member && payload.member.name) || "新队友";
+          showToast(`👥 队友「${joinedName}」已加入小队`);
+        } else if (evtType === "checkin_passed") {
+          showToast(`📍 队友已完成第 ${stageNum} 站打卡，谜题已同步解锁`);
+        } else if (evtType === "stage_solved") {
+          showToast(`🔓 队友已攻克第 ${stageNum} 站，进度已同步`);
+          loadLeaderboard(campState.activeCampaignId);
+        } else if (evtType === "stage_skipped") {
+          showToast(`⏭️ 领队已应急放行第 ${stageNum} 站`);
+          loadLeaderboard(campState.activeCampaignId);
+        } else if (evtType === "gm_broadcast" && payload.dispatch) {
+          showToast(`📡 ${payload.dispatch.sender || "领队"}：${payload.dispatch.message}`);
+        } else if (evtType === "campaign_completed") {
+          showToast("🏆 队伍已完成全部定向站点，荣耀证书已生成！");
+          loadLeaderboard(campState.activeCampaignId);
+        }
+      } catch (_) {}
+    };
+
+    ["connected", "member_joined", "checkin_passed", "stage_solved", "stage_skipped", "gm_broadcast", "campaign_completed"].forEach((evtName) => {
+      es.addEventListener(evtName, handleSyncEvent);
+    });
+    es.onopen = () => {
+      const online = Math.max(1, Number(campState.session && campState.session.online_subscribers) || 1);
+      setSseIndicator("live", `实时同步 · ${online} 台在线`);
+    };
+    es.onerror = () => {
+      setSseIndicator("reconnecting", "重连中…");
+    };
+  }
+
+  async function performJoinByCode(codeOverride, nameOverride) {
+    const rawCode = (codeOverride !== undefined ? codeOverride : (cEls.joinCodeInput ? cEls.joinCodeInput.value : "")).trim().toUpperCase();
+    const memberName = (nameOverride !== undefined ? nameOverride : (cEls.joinNameInput ? cEls.joinNameInput.value : "")).trim();
+    if (!rawCode) {
+      if (cEls.lobbyError) {
+        cEls.lobbyError.textContent = "请输入 6 位队伍邀请码";
+        cEls.lobbyError.classList.add("show");
+      }
+      return;
+    }
+    if (cEls.lobbyError) cEls.lobbyError.classList.remove("show");
+    if (cEls.joinBtn) cEls.joinBtn.disabled = true;
+    try {
+      const resp = await fetch("/api/campaigns/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ join_code: rawCode, member_name: memberName || "队友" }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "加入队伍失败");
+      const sess = data.session || data;
+      localStorage.setItem(CAMP_STORAGE_KEY, sess.session_id);
+      renderCampaignSession(sess);
+      loadLeaderboard(sess.campaign_id);
+      showToast(`已加入「${sess.team_name}」，全队进度将实时同步`);
+    } catch (err) {
+      if (cEls.lobbyError) {
+        cEls.lobbyError.textContent = err.message || "加入队伍失败，请核对邀请码";
+        cEls.lobbyError.classList.add("show");
+      }
+    } finally {
+      if (cEls.joinBtn) cEls.joinBtn.disabled = false;
+    }
+  }
+
+  async function sendTeamBroadcast(sessionId, message, sender) {
+    const msg = (message || "").trim();
+    if (!sessionId || !msg) return;
+    const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/broadcast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sender: sender || "领队", message: msg }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "广播发送失败");
+    if (data.session && campState.session && campState.session.session_id === sessionId) {
+      renderCampaignSession(data.session);
+    }
+    showToast("已向全队终端推送实时广播");
+  }
+
+  async function performSkipStage(sessionId, reason) {
+    if (!sessionId) return;
+    const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/skip-stage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: reason || "领队应急放行" }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "应急放行失败");
+    if (data.session && campState.session && campState.session.session_id === sessionId) {
+      renderCampaignSession(data.session);
+    }
+    loadLeaderboard(campState.activeCampaignId);
+    if (campState.gmMonitorOpen) loadGmSessionsOverview();
+    showToast("已放行当前站点，残片已自动收录");
+  }
+
+  async function loadGmSessionsOverview() {
+    const cid = campState.activeCampaignId;
+    if (!cid || !cEls.gmBody) return;
+    cEls.gmBody.innerHTML = `<div class="section-meta">正在读取全队实时态势…</div>`;
+    try {
+      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/sessions`);
+      const data = await resp.json();
+      const list = data.sessions || [];
+      if (cEls.gmMeta) cEls.gmMeta.textContent = `共 ${list.length} 支队伍 · 支持单队定向广播或应急放行`;
+      if (!list.length) {
+        cEls.gmBody.innerHTML = `<div class="section-meta">当前路线暂无进行中或已完赛队伍</div>`;
+        return;
+      }
+      const rows = list.map((item) => {
+        const onlineCls = (item.online_subscribers || 0) > 0 ? "online" : "";
+        const statusLabel = item.stage_label || (item.completed ? "已通关" : `第 ${Number(item.current_stage_index || 0) + 1} 站`);
+        const memberCnt = item.member_count || 1;
+        return `
+          <tr>
+            <td><span class="gm-status-dot ${onlineCls}"></span><strong>${item.team_name}</strong><div class="section-meta" style="font-family:var(--font-mono);">${item.join_code || "-"} · ${memberCnt}人</div></td>
+            <td>${statusLabel}</td>
+            <td style="font-family:var(--font-mono);">${item.score} 分</td>
+            <td style="font-family:var(--font-mono);">${item.online_subscribers || 0} 在线</td>
+            <td>
+              <div class="gm-row-actions">
+                <button type="button" class="btn-secondary btn-sm gm-row-broadcast" data-sid="${item.session_id}" data-team="${item.team_name}">广播</button>
+                ${item.completed ? "" : `<button type="button" class="btn-secondary btn-sm gm-row-skip" data-sid="${item.session_id}" data-team="${item.team_name}">放行</button>`}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+      cEls.gmBody.innerHTML = `<table class="lb-table gm-table"><thead><tr><th>队伍 / 邀请码</th><th>进度</th><th>得分</th><th>终端</th><th>调度</th></tr></thead><tbody>${rows}</tbody></table>`;
+      cEls.gmBody.querySelectorAll(".gm-row-broadcast").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const msg = window.prompt(`向「${btn.dataset.team}」发送实时广播指令：`, "请各队员注意集合时间");
+          if (!msg || !msg.trim()) return;
+          try { await sendTeamBroadcast(btn.dataset.sid, msg.trim(), "房主调度"); } catch (e) { showToast(e.message); }
+        });
+      });
+      cEls.gmBody.querySelectorAll(".gm-row-skip").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!window.confirm(`确认应急放行「${btn.dataset.team}」的当前站点？（该站计 0 分并保留残片）`)) return;
+          try { await performSkipStage(btn.dataset.sid, "房主全局应急放行"); } catch (e) { showToast(e.message); }
+        });
+      });
+    } catch (err) {
+      cEls.gmBody.innerHTML = `<div class="section-meta">加载全队监控失败</div>`;
+    }
+  }
+
   function resetToLobby() {
+    disconnectCampaignSse();
     localStorage.removeItem(CAMP_STORAGE_KEY);
     campState.metaHintsRevealed = 0;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("session");
+      url.searchParams.delete("join");
+      url.searchParams.delete("role");
+      window.history.replaceState({}, "", url.pathname + (url.search || ""));
+    } catch (_) {}
     renderCampaignSession(null);
     loadLeaderboard(campState.activeCampaignId);
   }
   cEls.newTeamBtn.addEventListener("click", resetToLobby);
   cEls.certRestartBtn.addEventListener("click", resetToLobby);
-  cEls.lbRefreshBtn.addEventListener("click", () => loadLeaderboard(campState.activeCampaignId));
+  cEls.lbRefreshBtn.addEventListener("click", () => {
+    loadLeaderboard(campState.activeCampaignId);
+    if (campState.gmMonitorOpen) loadGmSessionsOverview();
+  });
+  if (cEls.joinBtn) {
+    cEls.joinBtn.addEventListener("click", () => performJoinByCode());
+  }
+  if (cEls.joinCodeInput) {
+    cEls.joinCodeInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") performJoinByCode();
+    });
+  }
+  if (cEls.copyInviteBtn) {
+    cEls.copyInviteBtn.addEventListener("click", () => {
+      if (!campState.session || !campState.session.join_code) return;
+      const rel = (campState.session.team_join_urls && campState.session.team_join_urls.invite)
+        || `/?tab=campaign&join=${encodeURIComponent(campState.session.join_code)}`;
+      const fullUrl = new URL(rel, window.location.origin).href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(() => showToast(`已复制邀请链接（邀请码 ${campState.session.join_code}）`));
+      } else {
+        window.prompt("复制以下邀请链接发给队友：", fullUrl);
+      }
+    });
+  }
+  if (cEls.broadcastBtn) {
+    cEls.broadcastBtn.addEventListener("click", async () => {
+      if (!campState.session || !cEls.broadcastInput) return;
+      const text = cEls.broadcastInput.value.trim();
+      if (!text) return;
+      try {
+        await sendTeamBroadcast(campState.session.session_id, text, "领队");
+        cEls.broadcastInput.value = "";
+      } catch (err) {
+        showToast(err.message || "广播发送失败");
+      }
+    });
+  }
+  if (cEls.broadcastInput) {
+    cEls.broadcastInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && cEls.broadcastBtn) cEls.broadcastBtn.click();
+    });
+  }
+  if (cEls.skipStageBtn) {
+    cEls.skipStageBtn.addEventListener("click", async () => {
+      if (!campState.session) return;
+      if (!window.confirm("确认应急放行当前站点？本站点将计 0 分，但自动收录对应残片并推进至下一站。")) return;
+      try {
+        await performSkipStage(campState.session.session_id, "领队应急放行");
+      } catch (err) {
+        showToast(err.message || "应急放行失败");
+      }
+    });
+  }
+  if (cEls.gmToggleBtn && cEls.gmPanel) {
+    cEls.gmToggleBtn.addEventListener("click", () => {
+      campState.gmMonitorOpen = !campState.gmMonitorOpen;
+      cEls.gmPanel.classList.toggle("hidden", !campState.gmMonitorOpen);
+      if (campState.gmMonitorOpen) loadGmSessionsOverview();
+    });
+  }
 
   cEls.checkinCameraBtn.addEventListener("click", () => {
     cEls.photoInput.value = "";
@@ -3604,6 +4172,7 @@
       const qs = new URLSearchParams(window.location.search || "");
       const urlTab = (qs.get("tab") || "").toLowerCase();
       const urlSession = (qs.get("session") || "").trim();
+      const urlJoin = (qs.get("join") || "").trim().toUpperCase();
       const urlRole = (qs.get("role") || "").toLowerCase();
       if (urlRole === "a" || urlRole === "b") {
         campState.coopRole = urlRole;
@@ -3612,7 +4181,7 @@
           cEls.roleBadge.classList.remove("hidden");
         }
       }
-      if (urlTab === "campaign" || urlSession) {
+      if (urlTab === "campaign" || urlSession || urlJoin) {
         switchTab("campaign", { scrollTop: false });
       } else if (urlTab === "studio") {
         switchTab("studio", { scrollTop: false });
@@ -3626,6 +4195,11 @@
       if (campState.campaigns.length) {
         renderLobby(campState.campaigns[0]);
         loadLeaderboard(campState.campaigns[0].campaign_id);
+      }
+      if (urlJoin) {
+        if (cEls.joinCodeInput) cEls.joinCodeInput.value = urlJoin;
+        await performJoinByCode(urlJoin, "扫码队友");
+        return;
       }
       const targetSid = urlSession || localStorage.getItem(CAMP_STORAGE_KEY);
       if (targetSid) {
