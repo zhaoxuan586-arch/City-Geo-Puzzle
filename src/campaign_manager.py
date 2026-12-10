@@ -463,13 +463,20 @@ class CampaignManager:
                 except Exception:
                     pass
 
-    def start_session(self, campaign_id: str, team_name: str, member_name: str | None = None) -> dict[str, Any]:
+    def start_session(
+        self,
+        campaign_id: str,
+        team_name: str,
+        member_name: str | None = None,
+        session_mode: str = "practice",
+    ) -> dict[str, Any]:
         cleaned_team = str(team_name or "").strip()
         if not cleaned_team:
             raise HTTPException(status_code=400, detail="请输入参赛队名后再开始定向闯关。")
         if len(cleaned_team) > 32:
             cleaned_team = cleaned_team[:32]
         captain_name = str(member_name or "").strip()[:24] or "领队"
+        norm_mode = "official" if str(session_mode or "").strip().lower() == "official" else "practice"
 
         with self._lock:
             camp = self._get_campaign_or_404(campaign_id)
@@ -481,6 +488,7 @@ class CampaignManager:
             session: dict[str, Any] = {
                 "session_id": session_id,
                 "join_code": join_code,
+                "session_mode": norm_mode,
                 "campaign_id": camp["campaign_id"],
                 "team_name": cleaned_team,
                 "members": [
@@ -1007,6 +1015,7 @@ class CampaignManager:
         return {
             "session_id": sid,
             "join_code": join_code,
+            "session_mode": str(session.get("session_mode") or "practice"),
             "members": list(session.get("members") or []),
             "online_subscribers": self._subscriber_count(sid),
             "dispatches": dispatches,
@@ -1055,25 +1064,69 @@ class CampaignManager:
         user_lat: float | None = None,
         user_lng: float | None = None,
         gps_accuracy_m: float | None = None,
+        is_sample: bool = False,
+        force_recheck: bool = False,
     ) -> dict[str, Any]:
-        """Verify field photo against current checkpoint's expected geometry; generate live puzzle card if passed."""
+        """Verify field photo against current checkpoint's expected geometry; generate live puzzle card if passed.
+
+        Runs heavy CV/CLIP inference OUTSIDE self._lock so concurrent teams are never blocked,
+        enforces official-mode rules (no sample photos / no lenient override), and handles duplicate
+        same-stage check-ins idempotently.
+        """
+        photo_sha256 = _file_sha256(image_path)
+
+        # Phase 1 (short lock): validate state, mode rules, idempotency, and snapshot immutable inputs
         with self._lock:
             session = self._get_session_or_404(session_id)
             camp = self._get_campaign_or_404(session["campaign_id"])
             checkpoints_cfg = camp.get("checkpoints") or []
             cur_idx = int(session.get("current_stage_index", 0))
+            sess_mode = str(session.get("session_mode") or "practice")
 
             if session.get("completed"):
                 raise HTTPException(status_code=400, detail="该队伍已完成全部定向闯关。")
             if cur_idx >= len(checkpoints_cfg):
                 raise HTTPException(status_code=400, detail="已集齐全部点位碎片，请直接作答终极汇合谜题。")
 
-            cp = checkpoints_cfg[cur_idx]
+            if sess_mode == "official":
+                if is_sample:
+                    raise HTTPException(status_code=400, detail="正式计分模式禁止使用内置样图打卡，请现场拍摄真实建筑照片。")
+                lenient = False
+
+            existing_cp = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
+            if (
+                not force_recheck
+                and not cipher_override
+                and session.get("stage_status") == "puzzle_active"
+                and existing_cp.get("puzzle_id")
+                and existing_cp.get("card_url")
+                and not existing_cp.get("solved")
+            ):
+                public_session = self._build_public_session(session, camp)
+                return {
+                    "passed": True,
+                    "idempotent": True,
+                    "card_url": existing_cp.get("card_url"),
+                    "puzzle": {
+                        "puzzle_id": existing_cp.get("puzzle_id"),
+                        "card_url": existing_cp.get("card_url"),
+                        "cipher": existing_cp.get("cipher"),
+                        "cipher_display_name": existing_cp.get("cipher_display_name"),
+                        "riddle_title": existing_cp.get("riddle_title"),
+                    },
+                    "diagnostics": existing_cp.get("verification") or {},
+                    "session": public_session,
+                }
+
+            cp = dict(checkpoints_cfg[cur_idx])
             expected_mode = str(cp.get("expected_mode", "grid"))
             clip_threshold = float(cp.get("clip_threshold", 0.28))
-            photo_sha256 = _file_sha256(image_path)
+            cp_geo = _extract_geo_fields(cp)
+            chosen_cipher = str(cipher_override or cp.get("recommended_cipher") or "auto").strip().lower()
+            cp_difficulty = str(cp.get("difficulty") or "normal").strip().lower()
+            cp_genre = str(cp.get("genre") or "all").strip().lower()
 
-            # 0) Cross-station duplicate photo anti-cheat check (SHA-256)
+            # Cross-station duplicate photo anti-cheat check (SHA-256)
             duplicate_station: tuple[int, str] | None = None
             for idx_str, st in (session.get("checkpoints") or {}).items():
                 if str(idx_str) == str(cur_idx):
@@ -1092,7 +1145,7 @@ class CampaignManager:
                 prev_idx, prev_name = duplicate_station
                 reason = (
                     f"视觉防作弊拦截：该照片已在第 {prev_idx + 1} 站「{prev_name}」打卡使用过，"
-                    f"禁止跨站点重复上传同一张照片。请前往本站现场重新拍摄，或开启演示「宽容模式」。"
+                    f"禁止跨站点重复上传同一张照片。请前往本站现场重新拍摄。"
                 )
                 diagnostics = {
                     "expected_mode": expected_mode,
@@ -1115,90 +1168,116 @@ class CampaignManager:
                     "session": self._build_public_session(session, camp),
                 }
 
-            # 1) Visual anti-cheat inspection (Chinese-CLIP LoRA + geometric analyzer)
-            verification = puzzle_service.verify_checkin_geometry(
-                image_path=image_path,
-                expected_mode=expected_mode,
-                clip_threshold=clip_threshold,
-            )
-            verification["photo_sha256"] = photo_sha256
-            verification["duplicate_photo"] = duplicate_station is not None
+        # Phase 2 (UNLOCKED): heavy visual verification & puzzle generation
+        verification = puzzle_service.verify_checkin_geometry(
+            image_path=image_path,
+            expected_mode=expected_mode,
+            clip_threshold=clip_threshold,
+        )
+        verification["photo_sha256"] = photo_sha256
+        verification["duplicate_photo"] = duplicate_station is not None
 
-            cp_geo = _extract_geo_fields(cp)
+        if (
+            user_lat is not None
+            and user_lng is not None
+            and cp_geo["lat"] is not None
+            and cp_geo["lng"] is not None
+        ):
+            dist_m = round(_haversine_meters(float(user_lat), float(user_lng), float(cp_geo["lat"]), float(cp_geo["lng"])), 1)
+            geofence_m = int(cp_geo["geofence_m"])
+            verification["gps"] = {
+                "user_lat": round(float(user_lat), 6),
+                "user_lng": round(float(user_lng), 6),
+                "accuracy_m": round(float(gps_accuracy_m), 1) if gps_accuracy_m is not None else None,
+                "distance_m": dist_m,
+                "geofence_m": geofence_m,
+                "within_geofence": bool(dist_m <= geofence_m),
+            }
+
+        strict_passed = bool(verification.get("strict_passed", False)) and (duplicate_station is None)
+        passed = strict_passed or bool(lenient)
+        verification["lenient_mode"] = bool(lenient)
+        verification["lenient_override"] = bool(lenient and not strict_passed)
+        verification["passed"] = passed
+
+        if not passed:
+            expected_label = MODE_LABELS_ZH.get(expected_mode, expected_mode)
+            pred_mode = verification.get("clip_predicted_mode")
+            pred_label = MODE_LABELS_ZH.get(str(pred_mode), str(pred_mode)) if pred_mode else "其他结构"
+            tip = "请重新对准建筑主体拍摄。" if sess_mode == "official" else "请重新对准建筑主体拍摄，或开启演示「宽容模式」打卡。"
+            reason = (
+                f"视觉打卡未通过：本站需要拍摄「{expected_label} ({expected_mode})」结构，"
+                f"但当前照片识别偏向「{pred_label}」且几何可靠度不足。{tip}"
+            )
+            verification["reason"] = reason
+            with self._lock:
+                session = self._get_session_or_404(session_id)
+                camp = self._get_campaign_or_404(session["campaign_id"])
+                pub = self._build_public_session(session, camp)
+            return {
+                "passed": False,
+                "reason": reason,
+                "diagnostics": verification,
+                "session": pub,
+            }
+
+        puzzle = puzzle_service.generate_puzzle(
+            image_path=image_path,
+            source_rel_path=source_rel_path,
+            mode=expected_mode,
+            cipher=chosen_cipher,
+            genre=cp_genre,
+            difficulty=cp_difficulty,
+            full_diagnostic=False,
+        )
+
+        base_reason = (
+            "课堂演示宽容模式打卡通过，已根据现场照片生成专属谜题卡。"
+            if verification["lenient_override"]
+            else f"视觉验真通过（{MODE_LABELS_ZH.get(expected_mode, expected_mode)}结构匹配），已实时生成专属谜题卡！"
+        )
+        gps_meta = verification.get("gps")
+        if isinstance(gps_meta, dict) and gps_meta.get("distance_m") is not None:
+            dist_str = f"{gps_meta['distance_m']:.0f}m"
+            fence_str = f"{gps_meta.get('geofence_m', 85)}m"
+            gps_note = (
+                f"（GPS 围栏校验通过：距点位 {dist_str} ≤ {fence_str}）"
+                if gps_meta.get("within_geofence")
+                else f"（GPS 距点位约 {dist_str}，超出 {fence_str} 围栏，已按视觉打卡放行）"
+            )
+            verification["reason"] = base_reason + gps_note
+        else:
+            verification["reason"] = base_reason
+
+        # Phase 3 (short lock): commit generated puzzle atomically (re-checking concurrent race)
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            existing_after = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
             if (
-                user_lat is not None
-                and user_lng is not None
-                and cp_geo["lat"] is not None
-                and cp_geo["lng"] is not None
+                not force_recheck
+                and not cipher_override
+                and session.get("stage_status") == "puzzle_active"
+                and existing_after.get("puzzle_id")
+                and existing_after.get("card_url")
+                and not existing_after.get("solved")
             ):
-                dist_m = round(_haversine_meters(float(user_lat), float(user_lng), float(cp_geo["lat"]), float(cp_geo["lng"])), 1)
-                geofence_m = int(cp_geo["geofence_m"])
-                verification["gps"] = {
-                    "user_lat": round(float(user_lat), 6),
-                    "user_lng": round(float(user_lng), 6),
-                    "accuracy_m": round(float(gps_accuracy_m), 1) if gps_accuracy_m is not None else None,
-                    "distance_m": dist_m,
-                    "geofence_m": geofence_m,
-                    "within_geofence": bool(dist_m <= geofence_m),
-                }
-
-            strict_passed = bool(verification.get("strict_passed", False)) and (duplicate_station is None)
-            passed = strict_passed or bool(lenient)
-            verification["lenient_mode"] = bool(lenient)
-            verification["lenient_override"] = bool(lenient and not strict_passed)
-            verification["passed"] = passed
-
-            if not passed:
-                expected_label = MODE_LABELS_ZH.get(expected_mode, expected_mode)
-                pred_mode = verification.get("clip_predicted_mode")
-                pred_label = MODE_LABELS_ZH.get(str(pred_mode), str(pred_mode)) if pred_mode else "其他结构"
-                reason = (
-                    f"视觉打卡未通过：本站需要拍摄「{expected_label} ({expected_mode})」结构，"
-                    f"但当前照片识别偏向「{pred_label}」且几何可靠度不足。"
-                    f"请重新对准建筑主体拍摄，或开启演示「宽容模式」打卡。"
-                )
-                verification["reason"] = reason
+                public_session = self._build_public_session(session, camp)
                 return {
-                    "passed": False,
-                    "reason": reason,
-                    "diagnostics": verification,
-                    "session": self._build_public_session(session, camp),
+                    "passed": True,
+                    "idempotent": True,
+                    "card_url": existing_after.get("card_url"),
+                    "puzzle": {
+                        "puzzle_id": existing_after.get("puzzle_id"),
+                        "card_url": existing_after.get("card_url"),
+                        "cipher": existing_after.get("cipher"),
+                        "cipher_display_name": existing_after.get("cipher_display_name"),
+                        "riddle_title": existing_after.get("riddle_title"),
+                    },
+                    "diagnostics": existing_after.get("verification") or {},
+                    "session": public_session,
                 }
 
-            # 2) Verification passed -> generate live interactive puzzle card from player's real photo!
-            chosen_cipher = str(cipher_override or cp.get("recommended_cipher") or "auto").strip().lower()
-            cp_difficulty = str(cp.get("difficulty") or "normal").strip().lower()
-            cp_genre = str(cp.get("genre") or "all").strip().lower()
-
-            puzzle = puzzle_service.generate_puzzle(
-                image_path=image_path,
-                source_rel_path=source_rel_path,
-                mode=expected_mode,
-                cipher=chosen_cipher,
-                genre=cp_genre,
-                difficulty=cp_difficulty,
-                full_diagnostic=False,
-            )
-
-            base_reason = (
-                "课堂演示宽容模式打卡通过，已根据现场照片生成专属谜题卡。"
-                if verification["lenient_override"]
-                else f"视觉验真通过（{MODE_LABELS_ZH.get(expected_mode, expected_mode)}结构匹配），已实时生成专属谜题卡！"
-            )
-            gps_meta = verification.get("gps")
-            if isinstance(gps_meta, dict) and gps_meta.get("distance_m") is not None:
-                dist_str = f"{gps_meta['distance_m']:.0f}m"
-                fence_str = f"{gps_meta.get('geofence_m', 85)}m"
-                gps_note = (
-                    f"（GPS 围栏校验通过：距点位 {dist_str} ≤ {fence_str}）"
-                    if gps_meta.get("within_geofence")
-                    else f"（GPS 距点位约 {dist_str}，超出 {fence_str} 围栏，已按视觉打卡放行）"
-                )
-                verification["reason"] = base_reason + gps_note
-            else:
-                verification["reason"] = base_reason
-
-            prev_cp_state = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
             session.setdefault("checkpoints", {})[str(cur_idx)] = {
                 "checked_in": True,
                 "checkin_at": _now_iso(),
@@ -1216,8 +1295,8 @@ class CampaignManager:
                 "verification": verification,
                 "solved": False,
                 "solved_at": None,
-                "hints_used": int(prev_cp_state.get("hints_used", 0)),
-                "wrong_attempts": int(prev_cp_state.get("wrong_attempts", 0)),
+                "hints_used": int(existing_after.get("hints_used", 0)),
+                "wrong_attempts": int(existing_after.get("wrong_attempts", 0)),
                 "score_earned": 0,
             }
             session["stage_status"] = "puzzle_active"
@@ -1438,8 +1517,11 @@ class CampaignManager:
                 "session": public_session,
             }
 
-    def get_leaderboard(self, campaign_id: str) -> dict[str, Any]:
+    def get_leaderboard(self, campaign_id: str, session_mode: str = "all") -> dict[str, Any]:
         """Return real-time ranked leaderboard sorted by score DESC, effective_elapsed_sec ASC."""
+        mode_filter = str(session_mode or "all").strip().lower()
+        if mode_filter not in ("all", "official", "practice"):
+            mode_filter = "all"
         with self._lock:
             camp = self._get_campaign_or_404(campaign_id)
             completed_rows: list[dict[str, Any]] = []
@@ -1447,12 +1529,16 @@ class CampaignManager:
             for sess in self._sessions.values():
                 if sess.get("campaign_id") != camp["campaign_id"]:
                     continue
+                s_mode = str(sess.get("session_mode") or "practice")
+                if mode_filter != "all" and s_mode != mode_filter:
+                    continue
                 if sess.get("completed"):
                     raw_elapsed, eff_elapsed = self._compute_live_elapsed(sess)
                     completed_rows.append(
                         {
                             "session_id": sess["session_id"],
                             "team_name": sess["team_name"],
+                            "session_mode": s_mode,
                             "score": int(sess.get("score", 0)),
                             "elapsed_sec": raw_elapsed,
                             "effective_elapsed_sec": eff_elapsed,
@@ -1477,6 +1563,7 @@ class CampaignManager:
             return {
                 "campaign_id": camp["campaign_id"],
                 "campaign_title": camp.get("title", ""),
+                "session_mode": mode_filter,
                 "total_completed": len(entries),
                 "active_teams": active_count,
                 "entries": entries,

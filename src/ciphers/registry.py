@@ -149,15 +149,43 @@ def select_cipher(
 
     if cipher_name is not None:
         req = str(cipher_name).strip().lower()
+        digest = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
+        metrics = analysis.get("metrics") or {}
+        reliable = bool(metrics.get("reliable", True))
         if req == "puzzle_hunt":
-            digest = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
-            return PUZZLE_HUNT_CIPHERS[digest % len(PUZZLE_HUNT_CIPHERS)]
+            # Prefer ciphers whose visual structure matches the photo's detected geometry
+            mode_preferred: dict[str, tuple[str, ...]] = {
+                "grid": ("facade_star_battle", "facade_nonogram", "hanzi_dropquote"),
+                "symmetry": ("arch_isis_extract", "facade_zebra_grid", "photo_aha_rebus"),
+                "circle": ("facade_nonogram", "arch_slitherlink", "photo_aha_rebus"),
+                "perspective": ("arch_slitherlink", "arch_isis_extract", "facade_zebra_grid"),
+            }
+            pref_names = mode_preferred.get(mode, ())
+            evidenced = [c for c in PUZZLE_HUNT_CIPHERS if c.name in pref_names] if reliable else []
+            pool = evidenced or list(PUZZLE_HUNT_CIPHERS)
+            return pool[digest % len(pool)]
         if req == "grand_synthesis":
-            digest = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
-            return GRAND_SYNTHESIS_CIPHERS[digest % len(GRAND_SYNTHESIS_CIPHERS)]
+            gs_preferred: dict[str, tuple[str, ...]] = {
+                "grid": ("greek_polybius_survey", "oriental_bagua_astrolabe"),
+                "symmetry": ("oriental_bagua_astrolabe", "alchemy_pigpen_cipher"),
+                "circle": ("alchemy_pigpen_cipher", "oriental_bagua_astrolabe"),
+                "perspective": ("periodic_morse_telegraph", "greek_polybius_survey"),
+            }
+            pref_names = gs_preferred.get(mode, ())
+            evidenced = [c for c in GRAND_SYNTHESIS_CIPHERS if c.name in pref_names] if reliable else []
+            pool = evidenced or list(GRAND_SYNTHESIS_CIPHERS)
+            return pool[digest % len(pool)]
         if req == "photo_native":
-            digest = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16)
-            return PHOTO_NATIVE_CIPHERS[digest % len(PHOTO_NATIVE_CIPHERS)]
+            pn_preferred: dict[str, tuple[str, ...]] = {
+                "grid": ("witness_trace", "gorogoa_slices"),
+                "symmetry": ("tracing_overlay", "gorogoa_slices"),
+                "circle": ("tracing_overlay", "witness_trace"),
+                "perspective": ("gorogoa_slices", "tracing_overlay"),
+            }
+            pref_names = pn_preferred.get(mode, ())
+            evidenced = [c for c in PHOTO_NATIVE_CIPHERS if c.name in pref_names] if reliable else []
+            pool = evidenced or list(PHOTO_NATIVE_CIPHERS)
+            return pool[digest % len(pool)]
         if req != "auto":
             return get_cipher(req)
 
