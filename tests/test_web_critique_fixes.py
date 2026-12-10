@@ -151,10 +151,12 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                         return {"correct": str(answer).strip().upper() == "ALPHA"}
 
                 svc = _FakePuzzleService()
+                dummy_img = Path(tmp) / "dummy.jpg"
+                dummy_img.write_bytes(b"\xff\xd8\xff\xd9")
                 chk = mgr.checkin_stage(
                     sid,
                     puzzle_service=svc,
-                    image_path=Path("/tmp/dummy.jpg"),
+                    image_path=dummy_img,
                     source_rel_path="dummy.jpg",
                     user_lat=31.0251,
                     user_lng=121.4371,
