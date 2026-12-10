@@ -276,8 +276,9 @@
   .sys-divider { width: 1px; height: 10px; background: var(--border-hover); }
 
   /* ==================== Page Views & Transitions ==================== */
-  .tab-pane { display: none; }
+  .tab-pane, .tab-pane:not(.active) { display: none !important; }
   .tab-pane.active { display: block; animation: paneReveal 0.34s var(--ease-out); }
+  .tab-pane.container.active { display: flex; }
   @keyframes paneReveal {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
@@ -2759,7 +2760,7 @@
     }
     .mode-tabs::-webkit-scrollbar { display: none; }
     .mode-tab {
-      min-height: 42px;
+      min-height: 44px;
       padding: 8px 10px;
       font-size: 12.5px;
     }
@@ -2772,10 +2773,15 @@
     }
     .sub-nav-pills::-webkit-scrollbar { display: none; }
     .sub-nav-pill {
-      min-height: 40px;
+      min-height: 44px;
       white-space: nowrap;
       flex-shrink: 0;
     }
+    .hero-dossier { padding: 18px 16px; }
+    .hero-kicker-row { margin-bottom: 10px; }
+    .hero-title { font-size: 24px; margin-bottom: 6px; }
+    .hero-sub { margin-bottom: 12px; font-size: 13px; }
+    .hero-story { padding: 12px 14px; font-size: 13.5px; line-height: 1.65; margin-bottom: 16px; }
     .btn-primary,
     .btn-secondary:not(.theme-toggle-btn):not(.btn-sm),
     .rb-wizard-step,
