@@ -5,8 +5,10 @@ cd -- "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 root="$PWD"
 mode=train
 local_only=1
-epochs=15
-batch=8
+epochs=12
+batch=16
+grad_accum=1
+lr=1e-4
 lora_scope=qkvo
 use_dora=0
 device=auto
@@ -16,18 +18,18 @@ while [[ $# -gt 0 ]]; do
         --smoke) mode=smoke; shift ;;
         --download-model) local_only=0; shift ;;
         --dora) use_dora=1; shift ;;
-        --epochs|--batch-size|--device|--lora-scope)
+        --epochs|--batch-size|--grad-accum|--lr|--learning-rate|--device|--lora-scope)
             [[ $# -gt 1 ]] || { echo "$1 需要一个值" >&2; exit 2; }
-            case "$1" in --epochs) epochs="$2";; --batch-size) batch="$2";; --device) device="$2";; --lora-scope) lora_scope="$2";; esac
+            case "$1" in --epochs) epochs="$2";; --batch-size) batch="$2";; --grad-accum) grad_accum="$2";; --lr|--learning-rate) lr="$2";; --device) device="$2";; --lora-scope) lora_scope="$2";; esac
             shift 2 ;;
         -h|--help)
-            echo '用法: ./train.sh [--check|--smoke] [--epochs N] [--batch-size N] [--lora-scope qkv|qkvo|qkvo_mlp] [--dora] [--device auto|mps|cuda|cpu] [--download-model]'
-            echo '默认训练 15 轮、batch 8、梯度累积 2、QKVO rsLoRA + 几何增强 + EMA + WiSE-FT + Tip-Adapter 缓存；仅读取本地模型缓存。'
+            echo '用法: ./train.sh [--check|--smoke] [--epochs N] [--batch-size N] [--grad-accum N] [--lr RATE] [--lora-scope qkv|qkvo|qkvo_mlp] [--dora] [--device auto|mps|cuda|cpu] [--download-model]'
+            echo '默认训练 12 轮、batch 16、梯度累积 1、lr 1e-4、QKVO rsLoRA + 几何增强 + EMA + WiSE-FT + Tip-Adapter 缓存；仅读取本地模型缓存。'
             exit 0 ;;
         *) echo "未知选项：$1（运行 ./train.sh --help）" >&2; exit 2 ;;
     esac
 done
-[[ "$epochs" =~ ^[1-9][0-9]*$ && "$batch" =~ ^[1-9][0-9]*$ && "$batch" -ge 2 ]] || { echo '轮数须为正整数，batch 至少 2。' >&2; exit 2; }
+[[ "$epochs" =~ ^[1-9][0-9]*$ && "$batch" =~ ^[1-9][0-9]*$ && "$batch" -ge 2 && "$grad_accum" =~ ^[1-9][0-9]*$ ]] || { echo '轮数与梯度累积须为正整数，batch 至少 2。' >&2; exit 2; }
 case "$device" in auto|mps|cuda|cpu) ;; *) echo '设备只接受 auto、mps、cuda 或 cpu。' >&2; exit 2;; esac
 case "$lora_scope" in qkv|qkvo|qkvo_mlp) ;; *) echo 'lora-scope 只接受 qkv、qkvo 或 qkvo_mlp。' >&2; exit 2;; esac
 
