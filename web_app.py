@@ -1431,6 +1431,10 @@ def create_app(
     def api_campaign_skip_stage(session_id: str, req: CampaignSkipRequest) -> dict[str, Any]:
         return campaigns.skip_stage(session_id, reason=req.reason)
 
+    @app.get("/api/campaigns/session/{session_id}/replay")
+    def api_campaign_session_replay(session_id: str) -> dict[str, Any]:
+        return campaigns.get_session_replay(session_id)
+
     @app.post("/api/campaigns/session/{session_id}/checkin")
     def api_campaign_checkin(
         session_id: str,

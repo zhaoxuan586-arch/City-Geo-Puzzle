@@ -658,6 +658,103 @@ class CampaignManager:
             "session": public_session,
         }
 
+    def get_session_replay(self, session_id: str) -> dict[str, Any]:
+        """Return a spoiler-safe expedition replay timeline, route distance, and poster payload."""
+        with self._lock:
+            sess = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(sess["campaign_id"])
+            self._ensure_session_p1_fields(sess)
+            raw_elapsed, eff_elapsed = self._compute_live_elapsed(sess)
+            checkpoints_cfg = camp.get("checkpoints") or []
+            cp_states = sess.get("checkpoints") or {}
+            cur_idx = int(sess.get("current_stage_index", 0))
+            completed = bool(sess.get("completed", False))
+
+            timeline: list[dict[str, Any]] = []
+            geo_points: list[tuple[float, float]] = []
+            for idx, cp_cfg in enumerate(checkpoints_cfg):
+                st = cp_states.get(str(idx)) or {}
+                mode = str(cp_cfg.get("expected_mode", "grid"))
+                geo = _extract_geo_fields(cp_cfg)
+                is_skipped = bool(st.get("skipped", False))
+                is_solved = bool(st.get("solved", False))
+                if is_skipped:
+                    status = "skipped"
+                elif is_solved:
+                    status = "solved"
+                elif idx == cur_idx and not completed:
+                    status = "in_progress"
+                else:
+                    status = "locked"
+
+                unlocked = is_solved or is_skipped
+                if unlocked and geo["lat"] is not None and geo["lng"] is not None:
+                    geo_points.append((float(geo["lat"]), float(geo["lng"])))
+
+                gps_info = st.get("gps") if isinstance(st.get("gps"), dict) else None
+                timeline.append(
+                    {
+                        "index": idx,
+                        "code": cp_cfg.get("code", f"ST-{idx + 1:02d}"),
+                        "name": cp_cfg.get("name", f"第 {idx + 1} 站"),
+                        "location_name": cp_cfg.get("location_name", ""),
+                        "expected_mode": mode,
+                        "expected_mode_label": MODE_LABELS_ZH.get(mode, mode),
+                        "status": status,
+                        "score_earned": int(st.get("score_earned", 0)) if unlocked else 0,
+                        "hints_used": int(st.get("hints_used", 0)),
+                        "wrong_attempts": int(st.get("wrong_attempts", 0)),
+                        "fragment_char": cp_cfg.get("fragment_char", "") if unlocked else None,
+                        "gps_distance_m": gps_info.get("distance_m") if gps_info else None,
+                        "lat": geo["lat"],
+                        "lng": geo["lng"],
+                        "solved_at": st.get("solved_at") or st.get("skipped_at"),
+                    }
+                )
+
+            meta_cfg = camp.get("meta_puzzle") or {}
+            meta_geo = _extract_geo_fields(meta_cfg)
+            if completed and meta_geo["lat"] is not None and meta_geo["lng"] is not None:
+                geo_points.append((float(meta_geo["lat"]), float(meta_geo["lng"])))
+
+            total_distance_m = 0.0
+            for i in range(1, len(geo_points)):
+                total_distance_m += _haversine_meters(
+                    geo_points[i - 1][0], geo_points[i - 1][1],
+                    geo_points[i][0], geo_points[i][1],
+                )
+
+            rank: int | None = None
+            if completed:
+                lb = self.get_leaderboard(camp["campaign_id"])
+                for entry in lb.get("entries") or []:
+                    if entry.get("session_id") == sess["session_id"]:
+                        rank = int(entry.get("rank", 0)) or None
+                        break
+
+            return {
+                "session_id": sess["session_id"],
+                "campaign_id": camp["campaign_id"],
+                "campaign_title": camp.get("title", ""),
+                "campus": camp.get("campus", ""),
+                "team_name": sess.get("team_name", ""),
+                "join_code": sess.get("join_code", ""),
+                "members": list(sess.get("members") or []),
+                "completed": completed,
+                "score": int(sess.get("score", 0)),
+                "elapsed_sec": raw_elapsed,
+                "effective_elapsed_sec": eff_elapsed,
+                "rank": rank,
+                "total_distance_m": round(total_distance_m, 1),
+                "started_at": sess.get("started_at"),
+                "completed_at": sess.get("completed_at"),
+                "certificate_title": meta_cfg.get("certificate_title", f"《{camp.get('title', '')}》完赛认证"),
+                "certificate_quote": meta_cfg.get("certificate_quote", "以几何测绘之眼，丈量城市脉络。"),
+                "meta_lat": meta_geo["lat"],
+                "meta_lng": meta_geo["lng"],
+                "timeline": timeline,
+            }
+
     def list_sessions_overview(self, campaign_id: str) -> dict[str, Any]:
         with self._lock:
             camp = self._get_campaign_or_404(campaign_id)
