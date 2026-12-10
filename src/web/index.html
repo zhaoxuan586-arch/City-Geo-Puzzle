@@ -504,6 +504,9 @@
             <span>2. 谜题舞台</span>
             <span class="pill-badge hidden" id="studioStageReadyDot">已就绪</span>
           </button>
+          <button type="button" class="sub-nav-pill" id="studioStepRouteBtn" data-studio-view="builder" role="tab" aria-selected="false">
+            <span>3. 路线编排工坊</span>
+          </button>
         </div>
         <button type="button" class="btn-secondary btn-sm" id="studioGoHistoryBtn">历史出题档案</button>
       </div>
@@ -759,15 +762,15 @@
       ></iframe>
     </section>
 
-    <!-- P2: Custom Route Builder Studio -->
-    <section class="card" id="routeBuilderSection" style="margin-top:24px;" aria-label="自定义城市定向路线编辑器">
+    <!-- SUB-LAYER S3: P2 Custom Route Builder Studio (3-Step Wizard) -->
+    <section class="card hidden" id="routeBuilderSection" aria-label="自定义城市定向路线编辑器">
       <div class="section-head">
         <div>
           <h3 class="section-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
             <span>自定义定向路线工坊</span>
           </h3>
-          <p class="section-meta">可视化配置 2~8 站打卡坐标、电子围栏、几何立面模式与终极谜题，保存后立即热更新至闯关大厅。</p>
+          <p class="section-meta">按三步向导配置 2~8 站打卡坐标、电子围栏、几何立面模式与终极谜题，发布后立即热更新至闯关大厅。</p>
         </div>
         <span class="tag tag-brass" id="rbModeBadge">新建自定义路线</span>
       </div>
@@ -780,96 +783,128 @@
         <input type="file" id="rbImportFileInput" accept="application/json,.json" class="hidden" />
         <button type="button" class="btn-secondary btn-sm" id="rbExportJsonBtn">导出 JSON</button>
         <button type="button" class="btn-secondary btn-sm hidden" id="rbDeleteRouteBtn">删除自定义路线</button>
-        <button type="button" class="btn-primary btn-sm" id="rbSavePublishBtn">保存并发布到闯关大厅</button>
       </div>
 
       <div class="alert-banner" id="rbFeedback"></div>
 
-      <div class="rb-grid-2">
-        <div class="rb-field">
-          <label for="rbCampaignId">路线 ID（3~48 位小写英文/数字/下划线）</label>
-          <input type="text" class="text-input" id="rbCampaignId" placeholder="例如：bund_night_hunt" maxlength="48" />
-        </div>
-        <div class="rb-field">
-          <label for="rbTitle">路线主标题</label>
-          <input type="text" class="text-input" id="rbTitle" placeholder="例如：外滩万国建筑几何寻踪" maxlength="60" />
-        </div>
-        <div class="rb-field">
-          <label for="rbSubtitle">副标题 / 路线定位</label>
-          <input type="text" class="text-input" id="rbSubtitle" placeholder="例如：4 站实景几何打卡 · 约 45 分钟" maxlength="100" />
-        </div>
-        <div class="rb-field">
-          <label for="rbCampus">城市 / 校园片区</label>
-          <input type="text" class="text-input" id="rbCampus" placeholder="例如：上海外滩 / 南京东路" maxlength="60" />
-        </div>
-      </div>
-      <div class="rb-field" style="margin-bottom:12px;">
-        <label for="rbStoryIntro">路线开场故事导语</label>
-        <textarea class="rb-textarea" id="rbStoryIntro" placeholder="向参赛队伍介绍本条城市定向路线的建筑故事与核心任务…" maxlength="600"></textarea>
+      <div class="rb-wizard-steps" role="tablist" aria-label="路线编排步骤">
+        <button type="button" class="rb-wizard-step active" id="rbStepBtn1" data-rb-step="1" role="tab" aria-selected="true">
+          <span class="rb-step-num">1</span>
+          <span class="rb-step-label">基础信息</span>
+        </button>
+        <button type="button" class="rb-wizard-step" id="rbStepBtn2" data-rb-step="2" role="tab" aria-selected="false">
+          <span class="rb-step-num">2</span>
+          <span class="rb-step-label">站点与采点</span>
+        </button>
+        <button type="button" class="rb-wizard-step" id="rbStepBtn3" data-rb-step="3" role="tab" aria-selected="false">
+          <span class="rb-step-num">3</span>
+          <span class="rb-step-label">终极关与发布</span>
+        </button>
       </div>
 
-      <div class="rb-topo-wrap">
-        <div class="rb-topo-head">
-          <span class="tag tag-teal">测绘拓扑实时预览</span>
-          <span class="section-meta" id="rbTopoSummary">支持点击站点节点跳转编辑，或在站点卡片中一键采集当前 GPS 坐标</span>
+      <!-- Step 1: Basic Info -->
+      <div class="rb-step-pane" id="rbStepPane1">
+        <div class="rb-grid-2">
+          <div class="rb-field">
+            <label for="rbCampaignId">路线 ID（3~48 位小写英文/数字/下划线）</label>
+            <input type="text" class="text-input" id="rbCampaignId" placeholder="例如：bund_night_hunt" maxlength="48" />
+          </div>
+          <div class="rb-field">
+            <label for="rbTitle">路线主标题</label>
+            <input type="text" class="text-input" id="rbTitle" placeholder="例如：外滩万国建筑几何寻踪" maxlength="60" />
+          </div>
+          <div class="rb-field">
+            <label for="rbSubtitle">副标题 / 路线定位</label>
+            <input type="text" class="text-input" id="rbSubtitle" placeholder="例如：4 站实景几何打卡 · 约 45 分钟" maxlength="100" />
+          </div>
+          <div class="rb-field">
+            <label for="rbCampus">城市 / 校园片区</label>
+            <input type="text" class="text-input" id="rbCampus" placeholder="例如：上海外滩 / 南京东路" maxlength="60" />
+          </div>
         </div>
-        <svg class="rb-topo-svg" id="rbTopoSvg" viewBox="0 0 640 190" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="rb-field" style="margin-bottom:4px;">
+          <label for="rbStoryIntro">路线开场故事导语</label>
+          <textarea class="rb-textarea" id="rbStoryIntro" placeholder="向参赛队伍介绍本条城市定向路线的建筑故事与核心任务…" maxlength="600"></textarea>
+        </div>
       </div>
 
-      <div class="section-head" style="margin-bottom:8px;">
-        <h4 class="section-title" style="font-size:15px;">定向打卡站点列表（2~8 站）</h4>
-        <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="rbAddCheckpointBtn">+ 新增站点</button>
-      </div>
-      <div class="rb-cp-list" id="rbCheckpointsList"></div>
+      <!-- Step 2: Checkpoints & GPS Topology -->
+      <div class="rb-step-pane hidden" id="rbStepPane2">
+        <div class="rb-topo-wrap">
+          <div class="rb-topo-head">
+            <span class="tag tag-teal">测绘拓扑实时预览</span>
+            <span class="section-meta" id="rbTopoSummary">支持点击站点节点跳转编辑，或在站点卡片中一键采集当前 GPS 坐标</span>
+          </div>
+          <svg class="rb-topo-svg" id="rbTopoSvg" viewBox="0 0 640 190" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
 
-      <div class="rb-meta-box">
-        <div class="section-head" style="margin-bottom:12px;">
-          <h4 class="section-title" style="font-size:15px;">终极汇合关与结业证书</h4>
-          <span class="tag tag-brass">META</span>
+        <div class="section-head" style="margin-bottom:8px;">
+          <h4 class="section-title" style="font-size:15px;">定向打卡站点列表（2~8 站）</h4>
+          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="rbAddCheckpointBtn">+ 新增站点</button>
         </div>
-        <div class="rb-grid-2">
-          <div class="rb-field">
-            <label for="rbMetaTitle">终极关标题</label>
-            <input type="text" class="text-input" id="rbMetaTitle" placeholder="例如：外滩星盘终极合印" maxlength="60" />
+        <div class="rb-cp-list" id="rbCheckpointsList"></div>
+      </div>
+
+      <!-- Step 3: Meta Puzzle & Certificate -->
+      <div class="rb-step-pane hidden" id="rbStepPane3">
+        <div class="rb-meta-box" style="margin-top:0;">
+          <div class="section-head" style="margin-bottom:12px;">
+            <h4 class="section-title" style="font-size:15px;">终极汇合关与结业证书</h4>
+            <span class="tag tag-brass">META</span>
           </div>
-          <div class="rb-field">
-            <label for="rbMetaAnswers">标准通关答案（多个容错答案用逗号分隔）</label>
-            <input type="text" class="text-input" id="rbMetaAnswers" placeholder="例如：星辰大海, XINGCHENDAHAI" />
+          <div class="rb-grid-2">
+            <div class="rb-field">
+              <label for="rbMetaTitle">终极关标题</label>
+              <input type="text" class="text-input" id="rbMetaTitle" placeholder="例如：外滩星盘终极合印" maxlength="60" />
+            </div>
+            <div class="rb-field">
+              <label for="rbMetaAnswers">标准通关答案（多个容错答案用逗号分隔）</label>
+              <input type="text" class="text-input" id="rbMetaAnswers" placeholder="例如：星辰大海, XINGCHENDAHAI" />
+            </div>
+          </div>
+          <div class="rb-grid-3">
+            <div class="rb-field">
+              <label for="rbMetaLat">汇合点纬度（WGS-84，可选）</label>
+              <input type="number" step="0.000001" class="text-input" id="rbMetaLat" placeholder="31.025000" />
+            </div>
+            <div class="rb-field">
+              <label for="rbMetaLng">汇合点经度（WGS-84，可选）</label>
+              <input type="number" step="0.000001" class="text-input" id="rbMetaLng" placeholder="121.437000" />
+            </div>
+            <div class="rb-field">
+              <label for="rbMetaFence">汇合围栏半径（米）</label>
+              <input type="number" min="20" max="500" class="text-input" id="rbMetaFence" value="100" />
+            </div>
+          </div>
+          <div class="rb-grid-2">
+            <div class="rb-field">
+              <label for="rbMetaPrompt">终极谜面提示</label>
+              <textarea class="rb-textarea" id="rbMetaPrompt" placeholder="提示玩家如何将收集的线索残片组合出终极答案…" maxlength="400"></textarea>
+            </div>
+            <div class="rb-field">
+              <label for="rbMetaHints">渐进提示（每行一条，最多 6 条）</label>
+              <textarea class="rb-textarea" id="rbMetaHints" placeholder="提示 1：观察每站残片的首字…&#10;提示 2：按站点顺序连读…"></textarea>
+            </div>
+          </div>
+          <div class="rb-grid-2">
+            <div class="rb-field">
+              <label for="rbCertTitle">完赛证书标题</label>
+              <input type="text" class="text-input" id="rbCertTitle" placeholder="例如：城市几何测绘师认证" maxlength="60" />
+            </div>
+            <div class="rb-field">
+              <label for="rbCertQuote">完赛证书寄语</label>
+              <input type="text" class="text-input" id="rbCertQuote" placeholder="例如：以几何测绘之眼，丈量城市脉络。" maxlength="160" />
+            </div>
           </div>
         </div>
-        <div class="rb-grid-3">
-          <div class="rb-field">
-            <label for="rbMetaLat">汇合点纬度（WGS-84，可选）</label>
-            <input type="number" step="0.000001" class="text-input" id="rbMetaLat" placeholder="31.025000" />
-          </div>
-          <div class="rb-field">
-            <label for="rbMetaLng">汇合点经度（WGS-84，可选）</label>
-            <input type="number" step="0.000001" class="text-input" id="rbMetaLng" placeholder="121.437000" />
-          </div>
-          <div class="rb-field">
-            <label for="rbMetaFence">汇合围栏半径（米）</label>
-            <input type="number" min="20" max="500" class="text-input" id="rbMetaFence" value="100" />
-          </div>
-        </div>
-        <div class="rb-grid-2">
-          <div class="rb-field">
-            <label for="rbMetaPrompt">终极谜面提示</label>
-            <textarea class="rb-textarea" id="rbMetaPrompt" placeholder="提示玩家如何将收集的线索残片组合出终极答案…" maxlength="400"></textarea>
-          </div>
-          <div class="rb-field">
-            <label for="rbMetaHints">渐进提示（每行一条，最多 6 条）</label>
-            <textarea class="rb-textarea" id="rbMetaHints" placeholder="提示 1：观察每站残片的首字…&#10;提示 2：按站点顺序连读…"></textarea>
-          </div>
-        </div>
-        <div class="rb-grid-2">
-          <div class="rb-field">
-            <label for="rbCertTitle">完赛证书标题</label>
-            <input type="text" class="text-input" id="rbCertTitle" placeholder="例如：城市几何测绘师认证" maxlength="60" />
-          </div>
-          <div class="rb-field">
-            <label for="rbCertQuote">完赛证书寄语</label>
-            <input type="text" class="text-input" id="rbCertQuote" placeholder="例如：以几何测绘之眼，丈量城市脉络。" maxlength="160" />
-          </div>
+      </div>
+
+      <div class="rb-wizard-footer">
+        <button type="button" class="btn-secondary" id="rbPrevStepBtn" disabled>← 上一步</button>
+        <span class="section-meta" id="rbStepIndicator">步骤 1 / 3 · 基础信息</span>
+        <div class="rb-wizard-footer-right">
+          <button type="button" class="btn-primary" id="rbNextStepBtn">下一步：站点与采点 →</button>
+          <button type="button" class="btn-primary hidden" id="rbSavePublishBtn">保存并发布到闯关大厅</button>
         </div>
       </div>
     </section>
