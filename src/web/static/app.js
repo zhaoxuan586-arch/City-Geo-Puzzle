@@ -9,6 +9,77 @@
     toastTimer = setTimeout(() => toastBox.classList.remove("show"), 3600);
   }
 
+  function escapeHtml(val) {
+    return String(val == null ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getCurrentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "daylight" ? "daylight" : "dark";
+  }
+
+  function syncIframeTheme(frame, mode) {
+    if (!frame) return;
+    const theme = mode === "daylight" ? "daylight" : "dark";
+    try {
+      if (frame.contentDocument && frame.contentDocument.documentElement) {
+        frame.contentDocument.documentElement.setAttribute("data-theme", theme);
+      }
+    } catch (_) {}
+    try {
+      if (frame.contentWindow) {
+        frame.contentWindow.postMessage(
+          { type: "city_geo_puzzle:theme", theme },
+          window.location.origin
+        );
+      }
+    } catch (_) {}
+  }
+
+  function getOptionalGps(timeoutMs = 2500) {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(null);
+        return;
+      }
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
+      const timer = setTimeout(() => finish(null), timeoutMs + 300);
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            clearTimeout(timer);
+            if (pos && pos.coords) {
+              finish({
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+                accuracy: pos.coords.accuracy,
+              });
+            } else {
+              finish(null);
+            }
+          },
+          () => {
+            clearTimeout(timer);
+            finish(null);
+          },
+          { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30000 }
+        );
+      } catch (_) {
+        clearTimeout(timer);
+        finish(null);
+      }
+    });
+  }
+
   const ADMIN_TOKEN_STORAGE_KEY = "city_geo_admin_token";
   function getAdminToken() {
     try {
@@ -380,6 +451,7 @@
   }
 
   cEls.puzzleFrame.addEventListener("load", () => {
+    syncIframeTheme(cEls.puzzleFrame, getCurrentTheme());
     syncCampIframeHeight();
     try {
       const doc = cEls.puzzleFrame.contentDocument;
@@ -449,10 +521,10 @@
         <div class="route-dot">0${i + 1}</div>
         <div>
           <div class="route-stop-top">
-            <span class="route-stop-name">${cp.name}</span>
-            <span class="route-stop-mode">${cp.expected_mode_label}</span>
+            <span class="route-stop-name">${escapeHtml(cp.name)}</span>
+            <span class="route-stop-mode">${escapeHtml(cp.expected_mode_label)}</span>
           </div>
-          <div class="route-stop-loc">${cp.code} · ${cp.location_name || ""}</div>
+          <div class="route-stop-loc">${escapeHtml(cp.code)} · ${escapeHtml(cp.location_name || "")}</div>
         </div>
       `;
       cEls.routePreview.appendChild(div);
@@ -463,7 +535,7 @@
       <div class="route-dot">★</div>
       <div>
         <div class="route-stop-top">
-          <span class="route-stop-name">${camp.meta_title || "终极汇合关"}</span>
+          <span class="route-stop-name">${escapeHtml(camp.meta_title || "终极汇合关")}</span>
           <span class="route-stop-mode">终极星盘</span>
         </div>
         <div class="route-stop-loc">META · 集齐四枚残片解锁</div>
@@ -505,10 +577,10 @@
       div.className = `step-node ${node.status}`;
       const iconText = node.status === "completed" ? "✓" : (node.code === "META" ? "★" : `0${idx + 1}`);
       div.innerHTML = `
-        <div class="step-icon">${iconText}</div>
+        <div class="step-icon">${escapeHtml(iconText)}</div>
         <div class="step-meta">
-          <div class="step-name" title="${node.name}">${node.name}</div>
-          <div class="step-mode">${node.expected_mode_label || node.expected_mode}</div>
+          <div class="step-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</div>
+          <div class="step-mode">${escapeHtml(node.expected_mode_label || node.expected_mode)}</div>
         </div>
       `;
       cEls.nodeStepper.appendChild(div);
@@ -521,7 +593,7 @@
       div.title = slot.unlocked ? `${slot.label}（${slot.checkpoint_name}）` : "尚未解锁";
       const isWord = slot.unlocked && String(slot.char || "").length > 1;
       div.innerHTML = `
-        <div class="frag-char${isWord ? " is-word" : ""}">${slot.unlocked ? slot.char : "·"}</div>
+        <div class="frag-char${isWord ? " is-word" : ""}">${slot.unlocked ? escapeHtml(slot.char) : "·"}</div>
         <div class="frag-sub">${slot.unlocked ? "已印录" : `0${slot.index + 1}`}</div>
       `;
       cEls.fragmentSlots.appendChild(div);
@@ -634,23 +706,40 @@
     cEls.metaPrompt.textContent = mp.riddle_prompt || "";
     const frags = sess.fragments || [];
     cEls.metaFrags.innerHTML = "";
-    frags.forEach(f => {
+    const fragChips = [];
+    frags.forEach((f) => {
       const el = document.createElement("div");
       const txt = String(f.char || "");
       el.className = `meta-frag-big${txt.length > 1 ? " is-word" : ""}`;
       el.textContent = txt;
       cEls.metaFrags.appendChild(el);
+      fragChips.push(el);
     });
 
     if (cEls.metaShellBox) {
       const shell = mp.meta_shell;
       if (shell && Array.isArray(shell.axes) && shell.axes.length) {
         const axes = shell.axes;
-        const filled = axes.map(() => "");
+        let selectedFragIdx = -1;
+        const placedFragIdx = axes.map(() => -1);
         const MERIDIAN_COL = 3;
+
+        const syncFragChipStates = () => {
+          fragChips.forEach((chip, idx) => {
+            const isSelected = idx === selectedFragIdx;
+            const isPlaced = placedFragIdx.includes(idx);
+            chip.classList.toggle("is-selected", isSelected);
+            chip.classList.toggle("is-placed", isPlaced && !isSelected);
+            chip.title = isSelected
+              ? "已选中：请点击下方对应几何轴线槽位放入"
+              : "点击选中该 Feeder 密匙，再点击下方几何轴线对齐";
+          });
+        };
+
         const renderBlueprint = () => {
           const rowsHtml = axes.map((ax, rIdx) => {
-            const word = filled[rIdx] || "";
+            const fIdx = placedFragIdx[rIdx];
+            const word = fIdx >= 0 && frags[fIdx] ? String(frags[fIdx].char || "") : "";
             const exIdx = Number(ax.extract_index || 1) - 1;
             const startCol = MERIDIAN_COL - exIdx;
             let cells = "";
@@ -662,48 +751,74 @@
                 cells += '<div class="meta-shell-cell is-empty"></div>';
               } else {
                 const ch = word[charIdx] || (isMer ? "✦" : "·");
-                cells += `<div class="meta-shell-cell${isMer ? " is-meridian" : ""}">${ch}</div>`;
+                cells += `<div class="meta-shell-cell${isMer ? " is-meridian" : ""}">${escapeHtml(ch)}</div>`;
               }
             }
+            const rowStateCls = word ? " is-filled" : (selectedFragIdx >= 0 ? " is-awaiting" : "");
             return `
-              <div class="meta-shell-row">
-                <div class="meta-shell-axis"><strong>${ax.icon || "✦"} ${ax.label}</strong><span>${ax.clue || ""}</span></div>
+              <div class="meta-shell-row is-clickable${rowStateCls}" data-row-idx="${rIdx}" title="${word ? "点击取出或替换为当前选中密匙" : "点击放入当前选中的 Feeder 密匙"}">
+                <div class="meta-shell-axis"><strong>${escapeHtml(ax.icon || "✦")} ${escapeHtml(ax.label)}</strong><span>${escapeHtml(ax.clue || "")}</span></div>
                 <div class="meta-shell-cells">${cells}</div>
               </div>
             `;
           }).join("");
-          const vertical = axes.map((ax, i) => {
-            const w = filled[i] || "";
-            const idx = Number(ax.extract_index || 1) - 1;
-            return w[idx] || "_";
-          }).join(" ");
+          const placedCount = placedFragIdx.filter((idx) => idx >= 0).length;
+          const selectedHint = selectedFragIdx >= 0 && frags[selectedFragIdx]
+            ? `当前已选中「${escapeHtml(frags[selectedFragIdx].char || "")}」，请点击下方对应几何轴线放入`
+            : "先点击上方一枚 Feeder 密匙，再点击下方对应的几何轴线完成对齐";
           cEls.metaShellBox.innerHTML = `
             <div class="meta-shell-box">
               <div class="meta-shell-head">
-                <span class="meta-shell-title">${shell.blueprint_title || "Shell Meta 子午蓝图"}</span>
+                <span class="meta-shell-title">${escapeHtml(shell.blueprint_title || "Shell Meta 子午蓝图")}</span>
                 <div style="display:flex;gap:8px;">
-                  <button type="button" class="btn-secondary btn-sm" id="metaShellAutoFillBtn">一键嵌入 4 枚 Feeder 密匙</button>
-                  <button type="button" class="btn-secondary btn-sm" id="metaShellClearBtn">清空蓝图</button>
+                  <button type="button" class="btn-secondary btn-sm" id="metaShellClearBtn">重置蓝图</button>
                 </div>
               </div>
-              <p class="meta-shell-note">${shell.mechanic_note || ""}</p>
+              <p class="meta-shell-note">${escapeHtml(shell.mechanic_note || "")}</p>
               <div class="meta-shell-grid">${rowsHtml}</div>
               <div class="meta-shell-readout">
-                <span>✦ 黄金子午线垂直提取：<strong>${vertical}</strong></span>
-                <span>提示：点击上方 Feeder 密匙或「一键嵌入」对齐蓝图</span>
+                <span>✦ 已对齐 <strong>${placedCount}/${axes.length}</strong> 条轴线 · 请沿金色子午线自上而下读出终极口令并输入下方提交</span>
+                <span>${selectedHint}</span>
               </div>
             </div>
           `;
-          const autoBtn = document.getElementById("metaShellAutoFillBtn");
           const clrBtn = document.getElementById("metaShellClearBtn");
-          if (autoBtn) autoBtn.onclick = () => { frags.forEach((f, i) => { if (i < filled.length) filled[i] = String(f.char || ""); }); renderBlueprint(); };
-          if (clrBtn) clrBtn.onclick = () => { for (let i = 0; i < filled.length; i++) filled[i] = ""; renderBlueprint(); };
+          if (clrBtn) {
+            clrBtn.onclick = () => {
+              selectedFragIdx = -1;
+              for (let i = 0; i < placedFragIdx.length; i++) placedFragIdx[i] = -1;
+              renderBlueprint();
+            };
+          }
+          cEls.metaShellBox.querySelectorAll(".meta-shell-row[data-row-idx]").forEach((rowEl) => {
+            rowEl.addEventListener("click", () => {
+              const rIdx = Number(rowEl.dataset.rowIdx);
+              if (selectedFragIdx >= 0) {
+                // 若该密匙原本在其它行，先移出，确保每枚密匙唯一归位
+                for (let i = 0; i < placedFragIdx.length; i++) {
+                  if (placedFragIdx[i] === selectedFragIdx) placedFragIdx[i] = -1;
+                }
+                placedFragIdx[rIdx] = selectedFragIdx;
+                selectedFragIdx = -1;
+                renderBlueprint();
+              } else if (placedFragIdx[rIdx] >= 0) {
+                placedFragIdx[rIdx] = -1;
+                renderBlueprint();
+              } else {
+                showToast("请先点击上方一枚 Feeder 密匙，再点击此处放入");
+              }
+            });
+          });
+          syncFragChipStates();
         };
-        renderBlueprint();
-        Array.from(cEls.metaFrags.children).forEach((chip, i) => {
-          chip.title = "点击嵌入对应几何轴线";
-          chip.onclick = () => { if (i < filled.length) { filled[i] = String(frags[i].char || ""); renderBlueprint(); } };
+
+        fragChips.forEach((chip, i) => {
+          chip.onclick = () => {
+            selectedFragIdx = selectedFragIdx === i ? -1 : i;
+            renderBlueprint();
+          };
         });
+        renderBlueprint();
       } else {
         cEls.metaShellBox.innerHTML = "";
       }
@@ -754,10 +869,10 @@
       const card = document.createElement("div");
       card.className = "trophy-item";
       card.innerHTML = `
-        ${item.photo_url ? `<img src="${item.photo_url}" alt="${item.name}" />` : ""}
+        ${item.photo_url ? `<img src="${escapeHtml(item.photo_url)}" alt="${escapeHtml(item.name)}" />` : ""}
         <div class="trophy-cap">
-          <div><strong>[${item.fragment_char}] ${item.name}</strong></div>
-          <div style="color:var(--muted);font-size:11px;">${item.expected_mode_label} · +${item.score_earned}分</div>
+          <div><strong>[${escapeHtml(item.fragment_char)}] ${escapeHtml(item.name)}</strong></div>
+          <div style="color:var(--muted);font-size:11px;">${escapeHtml(item.expected_mode_label)} · +${Number(item.score_earned || 0)}分</div>
         </div>
       `;
       cEls.certTrophyWall.appendChild(card);
@@ -790,11 +905,11 @@
         const rankCls = e.rank <= 3 ? ` rank-${e.rank}` : "";
         return `
         <tr class="${e.session_id === mySid ? "me" : ""}">
-          <td class="lb-rank"><span class="lb-rank-badge${rankCls}">#${e.rank}</span></td>
-          <td><strong>${e.team_name}</strong></td>
-          <td style="color:var(--brass-bright);font-family:var(--mono);font-weight:700;">${e.score}</td>
+          <td class="lb-rank"><span class="lb-rank-badge${rankCls}">#${Number(e.rank || 0)}</span></td>
+          <td><strong>${escapeHtml(e.team_name)}</strong></td>
+          <td style="color:var(--brass-bright);font-family:var(--mono);font-weight:700;">${Number(e.score || 0)}</td>
           <td style="font-family:var(--mono);font-variant-numeric:tabular-nums;">${formatDuration(e.effective_elapsed_sec)}</td>
-          <td style="font-family:var(--mono);color:var(--muted);">${e.total_hints_used} 次</td>
+          <td style="font-family:var(--mono);color:var(--muted);">${Number(e.total_hints_used || 0)} 次</td>
         </tr>
       `;
       }).join("");
@@ -820,8 +935,18 @@
 
     const fd = new FormData();
     if (file) {
-      const preparedFile = await compressImageFile(file);
+      const [preparedFile, gps] = await Promise.all([
+        compressImageFile(file),
+        getOptionalGps(2500),
+      ]);
       fd.append("file", preparedFile, preparedFile.name);
+      if (gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lng)) {
+        fd.append("user_lat", String(gps.lat));
+        fd.append("user_lng", String(gps.lng));
+        if (Number.isFinite(gps.accuracy)) {
+          fd.append("gps_accuracy_m", String(gps.accuracy));
+        }
+      }
     } else if (samplePath) {
       fd.append("sample_path", samplePath);
     }
@@ -896,6 +1021,8 @@
   }
 
   window.addEventListener("message", (ev) => {
+    if (ev.origin !== window.location.origin) return;
+    if (cEls.puzzleFrame && cEls.puzzleFrame.contentWindow && ev.source !== cEls.puzzleFrame.contentWindow) return;
     const msg = ev.data;
     if (!msg || typeof msg !== "object" || !campState.session || campState.session.completed) return;
     const cp = campState.session.current_checkpoint;
@@ -998,8 +1125,8 @@
     const ts = rawTs ? new Date(rawTs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
     cEls.broadcastBanner.innerHTML = `
       <div class="broadcast-dispatch-head">
-        <span>📡 ${latest.sender || "领队"} · 全队指令</span>
-        <span class="broadcast-dispatch-meta">${ts}</span>
+        <span>📡 ${escapeHtml(latest.sender || "领队")} · 全队指令</span>
+        <span class="broadcast-dispatch-meta">${escapeHtml(ts)}</span>
       </div>
       <div class="broadcast-dispatch-body"></div>
     `;
@@ -1104,11 +1231,11 @@
     if (!rawCode) {
       if (cEls.lobbyError) {
         cEls.lobbyError.textContent = "请输入 6 位队伍邀请码";
-        cEls.lobbyError.classList.add("show");
+        cEls.lobbyError.classList.add("visible");
       }
       return;
     }
-    if (cEls.lobbyError) cEls.lobbyError.classList.remove("show");
+    if (cEls.lobbyError) cEls.lobbyError.classList.remove("visible");
     if (cEls.joinBtn) cEls.joinBtn.disabled = true;
     try {
       const resp = await fetch("/api/campaigns/join", {
@@ -1126,7 +1253,7 @@
     } catch (err) {
       if (cEls.lobbyError) {
         cEls.lobbyError.textContent = err.message || "加入队伍失败，请核对邀请码";
-        cEls.lobbyError.classList.add("show");
+        cEls.lobbyError.classList.add("visible");
       }
     } finally {
       if (cEls.joinBtn) cEls.joinBtn.disabled = false;
@@ -1185,14 +1312,14 @@
         const memberCnt = item.member_count || 1;
         return `
           <tr>
-            <td><span class="gm-status-dot ${onlineCls}"></span><strong>${item.team_name}</strong><div class="section-meta" style="font-family:var(--font-mono);">${item.join_code || "-"} · ${memberCnt}人</div></td>
-            <td>${statusLabel}</td>
-            <td style="font-family:var(--font-mono);">${item.score} 分</td>
-            <td style="font-family:var(--font-mono);">${item.online_subscribers || 0} 在线</td>
+            <td><span class="gm-status-dot ${onlineCls}"></span><strong>${escapeHtml(item.team_name)}</strong><div class="section-meta" style="font-family:var(--font-mono);">${escapeHtml(item.join_code || "-")} · ${Number(memberCnt)}人</div></td>
+            <td>${escapeHtml(statusLabel)}</td>
+            <td style="font-family:var(--font-mono);">${Number(item.score || 0)} 分</td>
+            <td style="font-family:var(--font-mono);">${Number(item.online_subscribers || 0)} 在线</td>
             <td>
               <div class="gm-row-actions">
-                <button type="button" class="btn-secondary btn-sm gm-row-broadcast" data-sid="${item.session_id}" data-team="${item.team_name}">广播</button>
-                ${item.completed ? "" : `<button type="button" class="btn-secondary btn-sm gm-row-skip" data-sid="${item.session_id}" data-team="${item.team_name}">放行</button>`}
+                <button type="button" class="btn-secondary btn-sm gm-row-broadcast" data-sid="${escapeHtml(item.session_id)}" data-team="${escapeHtml(item.team_name)}">广播</button>
+                ${item.completed ? "" : `<button type="button" class="btn-secondary btn-sm gm-row-skip" data-sid="${escapeHtml(item.session_id)}" data-team="${escapeHtml(item.team_name)}">放行</button>`}
               </div>
             </td>
           </tr>
@@ -1715,6 +1842,7 @@
   }
 
   els.puzzleFrame.addEventListener("load", () => {
+    syncIframeTheme(els.puzzleFrame, getCurrentTheme());
     syncIframeHeight();
     try {
       const doc = els.puzzleFrame.contentDocument;
@@ -1761,7 +1889,7 @@
       const useSig = Boolean(cls.multilabel && c.sigmoid_score != null);
       const pct = Math.round(Number(useSig ? c.sigmoid_score : (c.clip_score || 0)) * 100);
       const geoTag = c.geo_reliable ? " · CV✓" : "";
-      btn.innerHTML = `<span>${c.label}</span><span class="chip-pct">${pct}%${geoTag}</span>${isActive ? "<span>✓</span>" : ""}`;
+      btn.innerHTML = `<span>${escapeHtml(c.label)}</span><span class="chip-pct">${pct}%${geoTag}</span>${isActive ? "<span>✓</span>" : ""}`;
       btn.title = isActive ? "当前出题模式" : `切换为「${c.label}」视角重出谜题`;
       if (!isActive) {
         btn.addEventListener("click", () => submitGenerate({ overrideMode: c.mode }));
@@ -1777,7 +1905,7 @@
       dualBtn.style.color = "var(--brass-bright)";
       const pairA = visible[0] ? visible[0].label : "几何A";
       const pairB = visible[1] ? visible[1].label : "几何B";
-      dualBtn.innerHTML = `<span>一图双关（${pairA} × ${pairB}）</span>${isDualCipher ? "<span>✓</span>" : ""}`;
+      dualBtn.innerHTML = `<span>一图双关（${escapeHtml(pairA)} × ${escapeHtml(pairB)}）</span>${isDualCipher ? "<span>✓</span>" : ""}`;
       dualBtn.title = "同时利用画面里的两种几何结构生成两重连环谜题";
       if (!isDualCipher) {
         dualBtn.addEventListener("click", () => submitGenerate({ overrideCipher: "dual_geo_chain" }));
@@ -1969,14 +2097,14 @@
         const thumbUrl = item.source_url || "";
         btn.innerHTML = `
           <div class="history-thumb-wrap">
-            ${thumbUrl ? `<img class="history-thumb" src="${thumbUrl}" alt="" loading="lazy" />` : ""}
-            <span class="history-badge">${item.cipher_display_name || item.cipher}</span>
+            ${thumbUrl ? `<img class="history-thumb" src="${escapeHtml(thumbUrl)}" alt="" loading="lazy" />` : ""}
+            <span class="history-badge">${escapeHtml(item.cipher_display_name || item.cipher)}</span>
           </div>
           <div class="history-body">
-            <div class="history-title">${item.riddle_title || item.puzzle_id}</div>
+            <div class="history-title">${escapeHtml(item.riddle_title || item.puzzle_id)}</div>
             <div class="history-sub">
-              <span>${item.mode_title || item.mode}${item.difficulty === "mastermind" ? " · MASTERMIND" : (item.difficulty === "hard" ? " · HARD" : "")}</span>
-              <span>${formatShortTime(item.created_at)}</span>
+              <span>${escapeHtml(item.mode_title || item.mode)}${item.difficulty === "mastermind" ? " · MASTERMIND" : (item.difficulty === "hard" ? " · HARD" : "")}</span>
+              <span>${escapeHtml(formatShortTime(item.created_at))}</span>
             </div>
           </div>
         `;
@@ -2049,8 +2177,8 @@
         card.dataset.samplePath = s.sample_path;
         card.title = `${s.category_label} · ${s.filename}`;
         card.innerHTML = `
-          <img src="${s.url}" alt="${s.category_label}" loading="lazy" />
-          <span class="sample-tag">${s.category_label}</span>
+          <img src="${escapeHtml(s.url)}" alt="${escapeHtml(s.category_label)}" loading="lazy" />
+          <span class="sample-tag">${escapeHtml(s.category_label)}</span>
         `;
         card.addEventListener("click", () => {
           els.fileInput.value = "";
@@ -2118,11 +2246,11 @@
         const gpsText = item.gps_distance_m != null ? ` · GPS ${Math.round(item.gps_distance_m)}m` : "";
         card.innerHTML = `
           <div class="replay-item-head">
-            <span class="tag tag-brass">${item.code}</span>
-            <span class="tag ${st.cls}">${st.label}</span>
+            <span class="tag tag-brass">${escapeHtml(item.code)}</span>
+            <span class="tag ${st.cls}">${escapeHtml(st.label)}</span>
           </div>
-          <div class="replay-item-title">${String(item.name || "").replace(/</g, "&lt;")}</div>
-          <div class="replay-item-meta">${item.expected_mode_label} · +${item.score_earned}分${item.fragment_char ? ` · 残片「${item.fragment_char}」` : ""}${gpsText}</div>
+          <div class="replay-item-title">${escapeHtml(item.name)}</div>
+          <div class="replay-item-meta">${escapeHtml(item.expected_mode_label)} · +${Number(item.score_earned || 0)}分${item.fragment_char ? ` · 残片「${escapeHtml(item.fragment_char)}」` : ""}${escapeHtml(gpsText)}</div>
         `;
         p3Els.replayTimeline.appendChild(card);
       });
@@ -2499,13 +2627,13 @@
   function rbShowFeedback(msg, isError) {
     if (!rbEls.feedback) return;
     if (!msg) {
-      rbEls.feedback.classList.remove("show", "fail", "ok");
+      rbEls.feedback.classList.remove("visible", "show", "fail", "ok");
       rbEls.feedback.textContent = "";
       return;
     }
     rbEls.feedback.textContent = msg;
     rbEls.feedback.classList.remove("fail", "ok");
-    rbEls.feedback.classList.add("show", isError ? "fail" : "ok");
+    rbEls.feedback.classList.add("visible", isError ? "fail" : "ok");
   }
 
   function rbDefaultCheckpoint(idx) {
@@ -3050,7 +3178,8 @@
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     const applyTheme = (mode) => {
       const isDay = mode === "daylight";
-      document.documentElement.setAttribute("data-theme", isDay ? "daylight" : "dark");
+      const theme = isDay ? "daylight" : "dark";
+      document.documentElement.setAttribute("data-theme", theme);
       if (themeMeta) {
         themeMeta.setAttribute("content", isDay ? "#f4efe4" : "#06080c");
       }
@@ -3058,6 +3187,8 @@
         themeBtn.textContent = isDay ? "🌙 暗黑测绘" : "☀️ 日光图纸";
         themeBtn.title = isDay ? "切换回暗黑测绘志主题" : "切换户外日光图纸高对比主题";
       }
+      syncIframeTheme(cEls.puzzleFrame, theme);
+      syncIframeTheme(els.puzzleFrame, theme);
     };
     applyTheme(localStorage.getItem("city_geo_theme") || "dark");
     if (themeBtn) {
