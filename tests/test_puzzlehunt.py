@@ -179,8 +179,15 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
         html_both = render_puzzle_card_html(puzzle, source_image_path=sample_img_path)
         html_both_dom = html_both.split("<script>")[0]
         self.assertIn("data-coop-switcher", html_both_dom)
+        self.assertIn("data-ph-coop-hero-a", html_both_dom)
+        self.assertIn("data-ph-coop-hero-b", html_both_dom)
+        self.assertIn('data-coop-copy-role="a"', html_both_dom)
+        self.assertIn('data-coop-copy-role="b"', html_both_dom)
         self.assertIn('data-coop-panel="a"', html_both_dom)
         self.assertIn('data-coop-panel="b"', html_both_dom)
+        self.assertIn("URLSearchParams", html_both)
+        self.assertNotIn("http://", html_both)
+        self.assertNotIn("https://", html_both)
         self.assertNotIn(ans, html_both.split('class="unlock-title"')[0])
 
     def test_html_cards_zero_cdn_and_zero_spoiler_for_all_8_ciphers(self) -> None:
