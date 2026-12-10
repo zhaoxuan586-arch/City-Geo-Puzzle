@@ -128,17 +128,18 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
 
                 class _FakePuzzleService:
                     def verify_checkin_geometry(
-                        self, image_path, expected_mode, lenient=False, full_diagnostic=False, **kwargs
+                        self, image_path, expected_mode, lenient=False, **kwargs
                     ):
-                        seen_full_diag.append(full_diagnostic)
                         return {
+                            "strict_passed": True,
                             "passed": True,
-                            "predicted_mode": expected_mode,
+                            "clip_predicted_mode": expected_mode,
                             "confidence": 0.92,
                             "reason": "视觉特征匹配",
                         }
 
                     def generate_puzzle(self, **kwargs):
+                        seen_full_diag.append(kwargs.get("full_diagnostic"))
                         pid = "test_pid_1"
                         ans = "ALPHA"
                         return {
@@ -146,7 +147,7 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                             "answer": ans,
                             "verify_hash": hashlib.sha256(f"{pid}:{ans}".encode("utf-8")).hexdigest(),
                             "card_url": "/cards/test.html",
-                            "mode": kwargs.get("force_mode", "grid"),
+                            "mode": kwargs.get("mode", "grid"),
                         }
 
                     def verify_answer(self, puzzle_id, answer):
