@@ -37,8 +37,9 @@ class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
             },
         }
         payload = cipher.generate(analysis, {}, "TEST", random.Random(42))
+        cp = payload.get("cipher_payload") or {}
         joined_steps = "\n".join(payload.get("solution_steps") or [])
-        joined_clues = "\n".join(payload.get("feature_clues") or [])
+        joined_clues = "\n".join(cp.get("feature_clues") or payload.get("feature_clues") or [])
 
         self.assertIn("mod 2", joined_steps)
         self.assertIn("mod 2", joined_clues)
@@ -105,7 +106,7 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                         "meta_puzzle": {
                             "title": "终极汇合",
                             "riddle_prompt": "拼合二字",
-                            "answer": "光影",
+                            "answers": ["光影"],
                             "hints": ["第一字是光"],
                         },
                     }
