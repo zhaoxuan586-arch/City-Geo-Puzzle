@@ -228,6 +228,10 @@
               placeholder="输入你的参赛队名（例如：思源探秘小队）"
               maxlength="32"
             />
+            <select id="campModeSelect" class="input-base" aria-label="比赛模式" style="max-width:168px;">
+              <option value="practice">演练模式（可用样图/宽容）</option>
+              <option value="official">正式计分（仅实拍·独立榜单）</option>
+            </select>
             <button type="button" class="btn-primary" id="campStartBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>启程闯关</span>
@@ -692,10 +696,13 @@
             </div>
           </details>
 
-          <div class="studio-cta-row">
+          <div class="studio-cta-row" style="display:flex;gap:10px;flex-wrap:wrap;">
             <button type="button" class="btn-primary" id="generateBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>解析几何并生成谜题</span>
+            </button>
+            <button type="button" class="btn-secondary" id="quickStartFirstStageBtn" title="零配置一键用网格立面样图体验 3 分钟首关">
+              <span>⚡ 3 分钟体验首关（网格样图）</span>
             </button>
           </div>
 

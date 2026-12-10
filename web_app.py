@@ -464,6 +464,7 @@ class VerifyRequest(BaseModel):
 class CampaignStartRequest(BaseModel):
     team_name: str = Field(..., min_length=1, max_length=64, description="参赛队名")
     member_name: str | None = Field(default=None, max_length=32, description="队长昵称")
+    session_mode: str = Field(default="practice", description="演练模式 practice 或正式计分 official")
 
 
 class CampaignJoinRequest(BaseModel):
@@ -1637,7 +1638,7 @@ def create_app(
         items = campaigns.list_campaigns()
         return {"total": len(items), "campaigns": items}
 
-    @app.get("/api/campaigns/{campaign_id}/definition")
+    @app.get("/api/campaigns/{campaign_id}/definition", dependencies=[Depends(_require_admin_access)])
     def api_get_campaign_definition(campaign_id: str) -> dict[str, Any]:
         return campaigns.get_campaign_definition(campaign_id)
 
@@ -1651,7 +1652,12 @@ def create_app(
 
     @app.post("/api/campaigns/{campaign_id}/start")
     def api_start_campaign(campaign_id: str, req: CampaignStartRequest) -> dict[str, Any]:
-        return campaigns.start_session(campaign_id, req.team_name, member_name=req.member_name)
+        return campaigns.start_session(
+            campaign_id,
+            req.team_name,
+            member_name=req.member_name,
+            session_mode=req.session_mode,
+        )
 
     @app.post("/api/campaigns/join")
     def api_join_campaign(req: CampaignJoinRequest) -> dict[str, Any]:
@@ -1714,10 +1720,12 @@ def create_app(
         user_lng: float | None = Form(default=None),
         gps_accuracy_m: float | None = Form(default=None),
     ) -> dict[str, Any]:
+        used_sample = False
         if file is not None and file.filename:
             raw = file.file.read(MAX_UPLOAD_BYTES + 1)
             image_path, source_rel_path = service.save_uploaded_image(file.filename, raw)
         elif sample_path and sample_path.strip():
+            used_sample = True
             image_path, source_rel_path = service.resolve_sample_or_upload_path(sample_path)
         else:
             raise HTTPException(status_code=400, detail="请先现场拍摄/上传照片，或选择内置实景测试图进行打卡。")
@@ -1734,6 +1742,7 @@ def create_app(
                     user_lat=user_lat,
                     user_lng=user_lng,
                     gps_accuracy_m=gps_accuracy_m,
+                    is_sample=used_sample,
                 )
         except HTTPException:
             raise
@@ -1752,10 +1761,10 @@ def create_app(
         )
 
     @app.get("/api/campaigns/{campaign_id}/leaderboard")
-    def api_campaign_leaderboard(campaign_id: str) -> dict[str, Any]:
-        return campaigns.get_leaderboard(campaign_id)
+    def api_campaign_leaderboard(campaign_id: str, mode: str = "all") -> dict[str, Any]:
+        return campaigns.get_leaderboard(campaign_id, session_mode=mode)
 
-    @app.get("/api/campaigns/{campaign_id}/sessions")
+    @app.get("/api/campaigns/{campaign_id}/sessions", dependencies=[Depends(_require_admin_access)])
     def api_campaign_sessions_overview(campaign_id: str) -> dict[str, Any]:
         return campaigns.list_sessions_overview(campaign_id)
 
