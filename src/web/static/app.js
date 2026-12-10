@@ -833,22 +833,26 @@
         cEls.metaShellBox.innerHTML = "";
       }
     }
-    renderMetaHints(mp.hints || []);
+    renderMetaHints(mp);
   }
 
-  function renderMetaHints(hints) {
+  function renderMetaHints(metaOrHints) {
     cEls.metaHintsBox.innerHTML = "";
-    const count = Math.min(campState.metaHintsRevealed, hints.length);
-    for (let i = 0; i < count; i++) {
+    const isArr = Array.isArray(metaOrHints);
+    const hints = isArr ? metaOrHints : (metaOrHints && Array.isArray(metaOrHints.hints) ? metaOrHints.hints : []);
+    const totalHints = isArr ? hints.length : Math.max(hints.length, Number((metaOrHints && metaOrHints.total_hints) || 0));
+    const serverUsed = isArr ? campState.metaHintsRevealed : Math.max(hints.length, Number((metaOrHints && metaOrHints.hints_used) || 0));
+    campState.metaHintsRevealed = Math.max(campState.metaHintsRevealed, serverUsed);
+    for (let i = 0; i < hints.length; i++) {
       const div = document.createElement("div");
       div.className = "meta-hint-item";
       div.textContent = `提示 ${i + 1}：${hints[i]}`;
       cEls.metaHintsBox.appendChild(div);
     }
-    cEls.metaHintBtn.disabled = count >= hints.length;
-    cEls.metaHintBtn.textContent = count >= hints.length
+    cEls.metaHintBtn.disabled = totalHints === 0 || hints.length >= totalHints;
+    cEls.metaHintBtn.textContent = hints.length >= totalHints
       ? "提示已全部展开"
-      : `查看第 ${count + 1} 阶提示（-25分）`;
+      : `查看第 ${hints.length + 1} 阶提示（-25分）`;
   }
 
   function renderCertificate(cert) {
@@ -1043,6 +1047,13 @@
 
     if (msg.type === "city_geo_puzzle:hint") {
       campState.stageHintsUsed = Math.max(campState.stageHintsUsed, Number(msg.hints_used || 0));
+      if (campState.session && campState.session.session_id) {
+        fetch(`/api/campaigns/session/${encodeURIComponent(campState.session.session_id)}/hint`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stage: "checkpoint", count: campState.stageHintsUsed })
+        }).catch(() => {});
+      }
     } else if (msg.type === "city_geo_puzzle:solved" && msg.answer) {
       const hints = Math.max(campState.stageHintsUsed, Number(msg.hints_used || 0));
       submitCampaignSolve(msg.answer, { stage: "checkpoint", hintsUsed: hints });
@@ -1465,10 +1476,25 @@
     if (ev.key === "Enter") cEls.manualSolveBtn.click();
   });
 
-  cEls.metaHintBtn.addEventListener("click", () => {
-    if (!campState.session || !campState.session.meta_puzzle) return;
-    campState.metaHintsRevealed += 1;
-    renderMetaHints(campState.session.meta_puzzle.hints || []);
+  cEls.metaHintBtn.addEventListener("click", async () => {
+    if (!campState.session || !campState.session.session_id || !campState.session.meta_puzzle) return;
+    cEls.metaHintBtn.disabled = true;
+    try {
+      const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(campState.session.session_id)}/hint`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage: "meta" })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "获取提示失败");
+      if (data.session) {
+        campState.session = data.session;
+        renderMetaHints(data.session.meta_puzzle || {});
+      }
+    } catch (err) {
+      showToast(err.message || "获取提示失败");
+      renderMetaHints(campState.session.meta_puzzle || {});
+    }
   });
   cEls.metaSubmitBtn.addEventListener("click", () => {
     submitCampaignSolve(cEls.metaAnswerInput.value, { stage: "meta", hintsUsed: campState.metaHintsRevealed });
@@ -2055,6 +2081,14 @@
         state.selectedSamplePath = data.source_path;
         state.selectedFile = null;
       }
+      if (data.puzzle_id) {
+        try {
+          const raw = window.localStorage.getItem("city_geo_my_puzzle_ids");
+          const ids = raw ? JSON.parse(raw) : [];
+          const nextIds = [data.puzzle_id, ...ids.filter((id) => id !== data.puzzle_id)].slice(0, 48);
+          window.localStorage.setItem("city_geo_my_puzzle_ids", JSON.stringify(nextIds));
+        } catch (_) {}
+      }
       showPuzzleOnStage(data, { openTab: true });
       loadHistory();
     } catch (err) {
@@ -2094,9 +2128,25 @@
 
   async function loadHistory() {
     try {
-      const resp = await fetch("/api/history?limit=24");
-      const data = await resp.json();
-      const items = data.items || [];
+      let myIds = [];
+      try {
+        const raw = window.localStorage.getItem("city_geo_my_puzzle_ids");
+        if (raw) myIds = JSON.parse(raw).filter(Boolean);
+      } catch (_) {}
+      let items = [];
+      if (myIds.length) {
+        const resp = await fetch(`/api/history?limit=24&puzzle_ids=${encodeURIComponent(myIds.join(","))}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          items = data.items || [];
+        }
+      } else if (typeof adminFetch === "function" && window.localStorage.getItem("city_geo_admin_token")) {
+        const resp = await adminFetch("/api/history?limit=24");
+        if (resp.ok) {
+          const data = await resp.json();
+          items = data.items || [];
+        }
+      }
       const histBadge = document.getElementById("archiveHistoryBadge");
       if (histBadge) histBadge.textContent = String(items.length);
       const hmHist = document.getElementById("homeMetricHistory");

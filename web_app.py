@@ -435,21 +435,30 @@ def _analyze_symmetry_opencv_fallback(image_bgr: np.ndarray) -> dict[str, Any]:
         if v > best_val:
             best_val = v
             best_band = name
-    left_energy = float(np.mean(small[:, :64]))
-    right_energy = float(np.mean(small[:, 64:]))
-    anomaly_side = "left" if left_energy >= right_energy else "right"
+    gx = cv2.Sobel(small, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(small, cv2.CV_32F, 0, 1, ksize=3)
+    grad_mag = np.sqrt(gx * gx + gy * gy)
+    asym_struct = diff_map * (0.25 + grad_mag)
+    left_asym = float(np.mean(asym_struct[:, :64]))
+    right_asym = float(np.mean(asym_struct[:, 64:]))
+    side_margin = abs(left_asym - right_asym) / (left_asym + right_asym + 1e-6)
+    side_clear = bool(side_margin >= 0.08)
+    anomaly_side = "left" if left_asym >= right_asym else "right"
 
     heatmap_2d = np.clip(diff_map, 0.0, 1.0).astype(np.float32)
     overlay = image_bgr.copy()
     cv2.line(overlay, (w // 2, 0), (w // 2, h), (255, 232, 88), 2)
-    reliable = bool(sym_score >= 0.48 and float(np.std(gray)) >= 8.0)
+    base_reliable = bool(sym_score >= 0.48 and float(np.std(gray)) >= 8.0)
+    reliable = bool(base_reliable and side_clear)
+    status_str = "ok" if reliable else ("ambiguous_side" if base_reliable else "low_symmetry")
     metrics = {
-        "status": "ok" if reliable else "low_symmetry",
+        "status": status_str,
         "reliable": reliable,
         "symmetry_score": round(sym_score, 4),
         "mean_abs_diff": round(mad, 4),
         "anomaly_side": anomaly_side,
         "anomaly_band": best_band,
+        "side_margin": round(side_margin, 4),
         "backend": "opencv_bilateral_fallback",
     }
     return {"metrics": metrics, "overlay": overlay, "heatmap": heatmap_2d}
@@ -485,6 +494,11 @@ class CampaignSolveRequest(BaseModel):
     answer: str = Field(..., min_length=1, description="玩家提交的谜题答案或终极口令")
     hints_used: int = Field(default=0, ge=0, le=3, description="本关使用提示阶数")
     stage: str = Field(default="auto", description="auto | checkpoint | meta")
+
+
+class CampaignHintRequest(BaseModel):
+    stage: str = Field(default="auto", description="auto | checkpoint | meta")
+    count: int | None = Field(default=None, ge=0, le=5, description="可选提示阶数同步")
 
 
 class DeviceTriggerRequest(BaseModel):
@@ -1091,6 +1105,7 @@ class PuzzleWebService:
         secret: str | None = None,
         full_diagnostic: bool = True,
         exclude_cipher: str | None = None,
+        strip_solution: bool = False,
     ) -> dict[str, Any]:
         mode = str(mode or "auto").strip().lower()
         cipher = str(cipher or "grand_synthesis").strip().lower()
@@ -1276,6 +1291,7 @@ class PuzzleWebService:
                 source_image_path=image_path,
                 diagnostic_image_path=diag_path if diag_path and diag_path.is_file() else None,
                 glyph_overlay_path=glyph_overlay_path,
+                strip_solution=strip_solution,
             )
             analyzer_main._atomic_write(card_html_path, html_doc.encode("utf-8"))
 
@@ -1290,6 +1306,7 @@ class PuzzleWebService:
                     diagnostic_image_path=diag_path if diag_path and diag_path.is_file() else None,
                     glyph_overlay_path=glyph_overlay_path,
                     coop_role="a",
+                    strip_solution=strip_solution,
                 )
                 html_b = render_puzzle_card_html(
                     puzzle,
@@ -1297,6 +1314,7 @@ class PuzzleWebService:
                     diagnostic_image_path=None,
                     glyph_overlay_path=None,
                     coop_role="b",
+                    strip_solution=strip_solution,
                 )
                 analyzer_main._atomic_write(role_a_card_path, html_a.encode("utf-8"))
                 analyzer_main._atomic_write(role_b_card_path, html_b.encode("utf-8"))
@@ -1353,6 +1371,7 @@ class PuzzleWebService:
             verdict["diagnostic_url"] = record.get("diagnostic_url")
             verdict["glyph_overlay_url"] = record.get("glyph_overlay_url")
             verdict["solution_steps"] = record.get("solution_steps") or []
+            verdict["literature"] = record.get("literature")
         return verdict
 
     def verify_checkin_geometry(
@@ -1360,23 +1379,40 @@ class PuzzleWebService:
         *,
         image_path: Path,
         expected_mode: str,
-        clip_threshold: float = 0.28,
+        clip_threshold: float = 0.38,
     ) -> dict[str, Any]:
         """Run visual anti-cheat check for orienteering check-in using Chinese-CLIP LoRA + geometric analyzer."""
         expected = str(expected_mode or "grid").strip().lower()
+        effective_clip_threshold = max(float(clip_threshold or 0.38), 0.35)
         with self._lock:
             image_bgr = analyzer_main.load_photo(image_path)
             gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
-            if float(np.std(gray)) < 6.0:
+            raw_std = float(np.std(gray))
+            if raw_std < 6.0:
                 return {
                     "expected_mode": expected,
                     "clip_used": False,
                     "clip_predicted_mode": None,
                     "clip_scores": None,
                     "expected_clip_score": None,
-                    "clip_threshold": clip_threshold,
+                    "clip_threshold": effective_clip_threshold,
                     "clip_matched": False,
                     "geometry_status": "blank_image",
+                    "geometry_reliable": False,
+                    "strict_passed": False,
+                }
+            # Reject i.i.d. random noise / unstructured static images before geometry matching
+            blur_std = float(np.std(cv2.GaussianBlur(gray, (5, 5), 0)))
+            if raw_std > 12.0 and (blur_std / (raw_std + 1e-6)) < 0.35:
+                return {
+                    "expected_mode": expected,
+                    "clip_used": False,
+                    "clip_predicted_mode": None,
+                    "clip_scores": None,
+                    "expected_clip_score": None,
+                    "clip_threshold": effective_clip_threshold,
+                    "clip_matched": False,
+                    "geometry_status": "noise_or_unstructured",
                     "geometry_reliable": False,
                     "strict_passed": False,
                 }
@@ -1446,7 +1482,8 @@ class PuzzleWebService:
                     vision_ref.release()
 
             if clip_used:
-                strict_passed = bool(clip_matched or geometry_reliable)
+                # CLIP is the primary discriminator when available; geometry alone must not override CLIP mismatch.
+                strict_passed = bool(clip_matched)
             else:
                 strict_passed = bool(geometry_reliable)
 
@@ -1456,14 +1493,14 @@ class PuzzleWebService:
                 "clip_predicted_mode": clip_predicted_mode,
                 "clip_scores": clip_scores,
                 "expected_clip_score": expected_clip_score,
-                "clip_threshold": clip_threshold,
+                "clip_threshold": effective_clip_threshold,
                 "clip_matched": clip_matched,
                 "geometry_status": geometry_status,
                 "geometry_reliable": geometry_reliable,
                 "strict_passed": strict_passed,
             }
 
-    def list_history(self, limit: int = 30) -> list[dict[str, Any]]:
+    def list_history(self, limit: int = 30, puzzle_ids: set[str] | None = None) -> list[dict[str, Any]]:
         if not self.puzzles_dir.is_dir():
             return []
         files = sorted(
@@ -1471,10 +1508,15 @@ class PuzzleWebService:
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
+        cap = max(1, min(limit, 100))
         items: list[dict[str, Any]] = []
-        for fp in files[: max(1, min(limit, 100))]:
+        for fp in files:
+            if len(items) >= cap:
+                break
             try:
                 record = json.loads(fp.read_text(encoding="utf-8"))
+                if puzzle_ids is not None and str(record.get("puzzle_id", "")) not in puzzle_ids:
+                    continue
                 items.append(_sanitize_public_puzzle(record))
             except Exception:
                 continue
@@ -1612,7 +1654,12 @@ def create_app(
         return service.verify_answer(req.puzzle_id, submitted)
 
     @app.get("/api/history")
-    def api_history(limit: int = 30) -> dict[str, Any]:
+    def api_history(request: Request, limit: int = 30, puzzle_ids: str | None = None) -> dict[str, Any]:
+        if puzzle_ids is not None and puzzle_ids.strip():
+            allowed_ids = {pid.strip() for pid in puzzle_ids.split(",") if pid.strip()}
+            items = service.list_history(limit=limit, puzzle_ids=allowed_ids)
+            return {"total": len(items), "items": items}
+        _require_admin_access(request)
         items = service.list_history(limit=limit)
         return {"total": len(items), "items": items}
 
@@ -1749,6 +1796,14 @@ def create_app(
         except Exception as exc:
             logger.exception("Campaign check-in failed")
             raise HTTPException(status_code=500, detail=f"视觉打卡处理失败：{exc}") from exc
+
+    @app.post("/api/campaigns/session/{session_id}/hint")
+    def api_campaign_hint(session_id: str, req: CampaignHintRequest) -> dict[str, Any]:
+        return campaigns.request_hint(
+            session_id,
+            stage=req.stage,
+            count=req.count,
+        )
 
     @app.post("/api/campaigns/session/{session_id}/solve")
     def api_campaign_solve(session_id: str, req: CampaignSolveRequest) -> dict[str, Any]:
@@ -1933,7 +1988,7 @@ def main() -> int:
         ssl_kwargs["ssl_certfile"] = str(Path(args.ssl_certfile).expanduser().resolve())
         ssl_kwargs["ssl_keyfile"] = str(Path(args.ssl_keyfile).expanduser().resolve())
     elif args.https:
-        private_certs_dir = PROJECT_ROOT / ".private" / "certs"
+        private_certs_dir = ROOT_DIR / ".private" / "certs"
         cert_p, key_p = _ensure_self_signed_lan_cert(private_certs_dir)
         ssl_kwargs["ssl_certfile"] = str(cert_p)
         ssl_kwargs["ssl_keyfile"] = str(key_p)

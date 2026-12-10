@@ -972,14 +972,17 @@ class CampaignManager:
         # Meta-puzzle payload (only exposed when all checkpoints are solved!)
         meta_public: dict[str, Any] | None = None
         if cur_idx >= total_cp:
+            all_meta_hints = list(meta_cfg.get("hints") or [])
+            revealed_meta_cnt = max(0, min(len(all_meta_hints), int((session.get("meta_puzzle") or {}).get("hints_used", 0))))
             meta_public = {
                 "title": meta_cfg.get("title", "终极汇合关"),
                 "story_text": meta_cfg.get("story_text", ""),
                 "riddle_prompt": meta_cfg.get("riddle_prompt", ""),
                 "meta_shell": meta_cfg.get("meta_shell"),
-                "hints": list(meta_cfg.get("hints") or []),
+                "hints": all_meta_hints[:revealed_meta_cnt],
+                "total_hints": len(all_meta_hints),
                 "solved": bool(session.get("completed", False)),
-                "hints_used": int((session.get("meta_puzzle") or {}).get("hints_used", 0)),
+                "hints_used": revealed_meta_cnt,
                 "wrong_attempts": int((session.get("meta_puzzle") or {}).get("wrong_attempts", 0)),
             }
 
@@ -1091,6 +1094,8 @@ class CampaignManager:
             if sess_mode == "official":
                 if is_sample:
                     raise HTTPException(status_code=400, detail="正式计分模式禁止使用内置样图打卡，请现场拍摄真实建筑照片。")
+                if cipher_override and str(cipher_override).strip().lower() not in ("", "auto", "asymmetric_coop"):
+                    raise HTTPException(status_code=403, detail="正式计分模式不允许手动指定玩法。")
                 lenient = False
 
             existing_cp = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
@@ -1229,6 +1234,7 @@ class CampaignManager:
             genre=cp_genre,
             difficulty=cp_difficulty,
             full_diagnostic=False,
+            strip_solution=True,
         )
 
         base_reason = (
@@ -1318,6 +1324,64 @@ class CampaignManager:
                 "card_url": puzzle.get("card_url"),
                 "puzzle": puzzle,
                 "diagnostics": verification,
+                "session": public_session,
+            }
+
+    def request_hint(
+        self,
+        session_id: str,
+        *,
+        stage: str = "auto",
+        count: int | None = None,
+    ) -> dict[str, Any]:
+        """Server-side monotonic hint tracking and progressive meta-hint reveal."""
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            checkpoints_cfg = camp.get("checkpoints") or []
+            total_cp = len(checkpoints_cfg)
+            cur_idx = int(session.get("current_stage_index", 0))
+            is_meta = (stage == "meta") or (cur_idx >= total_cp)
+
+            if is_meta:
+                if cur_idx < total_cp:
+                    raise HTTPException(status_code=400, detail="尚未集齐全部碎片，终极关提示暂未解锁。")
+                all_meta_hints = list((camp.get("meta_puzzle") or {}).get("hints") or [])
+                meta_state = session.setdefault("meta_puzzle", {"hints_used": 0, "wrong_attempts": 0})
+                prev_cnt = int(meta_state.get("hints_used", 0))
+                target_cnt = prev_cnt + 1 if count is None else int(count)
+                new_cnt = max(prev_cnt, min(len(all_meta_hints), target_cnt))
+                meta_state["hints_used"] = new_cnt
+                self._save_sessions()
+                public_session = self._build_public_session(session, camp)
+                revealed_hint = all_meta_hints[new_cnt - 1] if 0 < new_cnt <= len(all_meta_hints) else None
+                self._publish_event(
+                    session["session_id"],
+                    "hint_revealed",
+                    {"stage": "meta", "hints_used": new_cnt, "total_hints": len(all_meta_hints), "session": public_session},
+                )
+                return {
+                    "ok": True,
+                    "stage": "meta",
+                    "hints_used": new_cnt,
+                    "total_hints": len(all_meta_hints),
+                    "hint": revealed_hint,
+                    "session": public_session,
+                }
+
+            cp_state = (session.get("checkpoints") or {}).get(str(cur_idx))
+            if not cp_state or not cp_state.get("puzzle_id"):
+                raise HTTPException(status_code=400, detail="请先完成当前点位打卡再查看提示。")
+            prev_cnt = int(cp_state.get("hints_used", 0))
+            target_cnt = prev_cnt + 1 if count is None else int(count)
+            new_cnt = max(prev_cnt, min(3, max(0, target_cnt)))
+            cp_state["hints_used"] = new_cnt
+            self._save_sessions()
+            public_session = self._build_public_session(session, camp)
+            return {
+                "ok": True,
+                "stage": "checkpoint",
+                "hints_used": new_cnt,
                 "session": public_session,
             }
 
