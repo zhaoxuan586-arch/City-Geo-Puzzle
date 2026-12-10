@@ -2,7 +2,7 @@
 
 第一阶段：单张建筑/街景照片 → 原始像素坐标下的几何锚点、结构化 JSON 和 2×2 诊断图。不生成或求解谜题，也不覆盖源图。自动路由和几何结果是候选证据，不能把任意街景都当作有密码。
 
-## 赵轩 Mac：从这里开始
+## 本机 Mac：从这里开始
 
 **当前使用的项目目录：「文稿 → city_geo_puzzle」（`~/Documents/city_geo_puzzle`）。** 源码、文档和生成结果都在这里。先看结果可以双击「先看这里 - 几何诊断示例.png」，或打开 `outputs/full_mps/synthetic_grid_diagnostic.png`。`data/sample_train_pairs.jsonl` 是训练格式示例，不是可视化入口或应用程序。
 
@@ -63,7 +63,7 @@ python main.py --image ./building.jpg --mode auto \
 
 ## Chinese-CLIP LoRA
 
-### 一条命令训练（已放好数据的赵轩 Mac）
+### 一条命令训练（已放好数据的本机 Mac）
 
 在任何终端位置执行，不用先进入目录或手动激活环境：
 

@@ -1,6 +1,6 @@
 # 第一阶段验收
 
-实测机器：赵轩 Mac，Apple M4 / ARM64 / 24 GB；Python 3.11、PyTorch 2.15.0、torchvision 0.29.2、Transformers 4.57.3、PEFT 0.18.0。没有用真实街景图片训练或验收算法精度。
+实测机器：Apple M4 / ARM64 / 24 GB Mac；Python 3.11、PyTorch 2.15.0、torchvision 0.29.2、Transformers 4.57.3、PEFT 0.18.0。没有用真实街景图片训练或验收算法精度。
 
 ## 可离线复现
 
