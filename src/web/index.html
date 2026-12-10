@@ -6160,6 +6160,13 @@
     });
   }
 
+  // Register PWA Service Worker for offline shell & unlocked puzzle cards
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    });
+  }
+
   bootstrap();
 })();
 </script>
