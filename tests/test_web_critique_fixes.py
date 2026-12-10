@@ -127,7 +127,9 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                 seen_full_diag = []
 
                 class _FakePuzzleService:
-                    def verify_checkin_geometry(self, image_path, expected_mode, lenient=False, full_diagnostic=False):
+                    def verify_checkin_geometry(
+                        self, image_path, expected_mode, lenient=False, full_diagnostic=False, **kwargs
+                    ):
                         seen_full_diag.append(full_diagnostic)
                         return {
                             "passed": True,
