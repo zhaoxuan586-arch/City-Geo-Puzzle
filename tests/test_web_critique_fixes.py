@@ -1,0 +1,233 @@
+"""Regression tests for the 10-point Web & Puzzle quality overhaul."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
+    def test_mod2_formula_matches_implementation_and_no_mod5(self) -> None:
+        from src.ciphers.grand_synthesis import OrientalBaguaArchitectureCipher
+
+        cipher = OrientalBaguaArchitectureCipher()
+        features = {
+            "mode": "grid",
+            "clock_hour": 7,
+            "compass_dir": "东南",
+            "grid_rows": 4,
+            "grid_cols": 5,
+            "symmetry_score": 0.85,
+            "vanishing_point": [0.5, 0.45],
+        }
+        payload = cipher.encode("A", features)
+        joined_steps = "\n".join(payload.solution_steps)
+        joined_clues = "\n".join(payload.feature_clues)
+
+        self.assertNotIn("mod 5", joined_steps)
+        self.assertNotIn("mod 5", joined_clues)
+        self.assertIn("mod 2", joined_steps)
+        self.assertIn("mod 2", joined_clues)
+
+
+class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
+    def test_custom_campaign_canonical_scoring_keys_and_penalties(self) -> None:
+        from src.campaign_manager import CampaignManager
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = CampaignManager(storage_dir=Path(tmp))
+            camp = mgr.save_custom_campaign(
+                {
+                    "title": "自定义测试路线",
+                    "scoring": {
+                        "checkpoint_base_score": 250,
+                        "meta_base_score": 500,
+                        "hint_score_penalty": 35,  # legacy alias should normalize
+                        "wrong_attempt_penalty": 15,
+                        "hint_penalty_sec": 45,  # legacy alias should normalize
+                    },
+                    "checkpoints": [
+                        {
+                            "name": "测试站点 A",
+                            "expected_mode": "grid",
+                            "location_name": "测试广场",
+                            "clue": "测试线索",
+                            "fragment_char": "光",
+                            "lat": 31.025,
+                            "lng": 121.437,
+                            "geofence_radius_m": 150,
+                        },
+                        {
+                            "name": "测试站点 B",
+                            "expected_mode": "symmetry",
+                            "location_name": "测试中轴",
+                            "clue": "测试线索 B",
+                            "fragment_char": "影",
+                            "lat": 31.026,
+                            "lng": 121.438,
+                            "geofence_radius_m": 150,
+                        },
+                    ],
+                    "meta_puzzle": {
+                        "title": "终极汇合",
+                        "riddle_prompt": "拼合二字",
+                        "answer": "光影",
+                        "hints": ["第一字是光"],
+                    },
+                }
+            )
+            scoring = camp["scoring"]
+            self.assertEqual(scoring["checkpoint_base_score"], 250)
+            self.assertEqual(scoring["meta_base_score"], 500)
+            self.assertEqual(scoring["hint_penalty"], 35)
+            self.assertEqual(scoring["wrong_attempt_penalty"], 15)
+            self.assertEqual(scoring["hint_time_penalty_sec"], 45)
+
+            sess = mgr.start_session(camp["campaign_id"], "测试探秘队")
+            sid = sess["session_id"]
+
+            seen_full_diag = []
+
+            def fake_verify(image_path: str, expected_mode: str, full_diagnostic: bool = False):
+                seen_full_diag.append(full_diagnostic)
+                return {
+                    "passed": True,
+                    "predicted_mode": expected_mode,
+                    "confidence": 0.92,
+                    "reason": "视觉特征匹配",
+                }
+
+            def fake_generate(image_path: str, expected_mode: str, cipher: str | None = None):
+                pid = "test_pid_1"
+                ans = "ALPHA"
+                return {
+                    "puzzle_id": pid,
+                    "answer": ans,
+                    "verify_hash": hashlib.sha256(f"{pid}:{ans}".encode("utf-8")).hexdigest(),
+                    "card_url": "/cards/test.html",
+                    "mode": expected_mode,
+                }
+
+            chk = mgr.checkin_stage(
+                sid,
+                image_path="/tmp/dummy.jpg",
+                verify_fn=fake_verify,
+                generate_fn=fake_generate,
+                user_lat=31.0251,
+                user_lng=121.4371,
+                gps_accuracy_m=12.0,
+            )
+            self.assertTrue(chk["passed"])
+            self.assertEqual(seen_full_diag, [False])
+            self.assertIn("GPS", chk["reason"])
+
+            wrong_res = mgr.solve_stage(sid, "WRONG", stage="checkpoint", hints_used=0)
+            self.assertFalse(wrong_res["correct"])
+
+            ok_res = mgr.solve_stage(sid, "ALPHA", stage="checkpoint", hints_used=1)
+            self.assertTrue(ok_res["correct"])
+            # 250 base - 1*35 hint - 1*15 wrong = 200
+            self.assertEqual(ok_res["score_delta"], 200)
+            self.assertEqual(ok_res["session"]["time_penalty_sec"], 45)
+
+
+class TestPuzzleCardDaylightOriginAndOnDemandJS(unittest.TestCase):
+    def test_daylight_origin_and_conditional_widget_js(self) -> None:
+        from src.puzzle_card import _WIDGET_JS_MODULES, _build_widget_js, render_puzzle_card_html
+
+        self.assertGreaterEqual(len(_WIDGET_JS_MODULES), 25)
+
+        caesar_only = _build_widget_js('<div data-caesar-widget="1"></div>')
+        self.assertIn("data-caesar-widget", caesar_only)
+        self.assertNotIn("data-pn-witness-widget", caesar_only)
+        self.assertNotIn("data-ph-slither-widget", caesar_only)
+
+        empty_js = _build_widget_js("<div>plain static html</div>")
+        self.assertEqual(empty_js, "")
+
+        puzzle = {
+            "puzzle_id": "p_test_01",
+            "riddle_title": "测试卡片",
+            "riddle_body": "这是一道测试谜题",
+            "verify_hash": hashlib.sha256(b"p_test_01:TEST").hexdigest(),
+            "mode": "grid",
+            "mode_title": "方格阵列",
+            "cipher": "caesar",
+            "cipher_payload": {
+                "cipher_name": "caesar",
+                "display_name": "凯撒轮盘",
+                "cipher_text": "WHVW",
+                "shift": 3,
+                "solution_steps": ["向左回拨 3 格"],
+                "feature_clues": ["立面共 3 层"],
+            },
+            "hints": ["提示一", "提示二"],
+        }
+        html = render_puzzle_card_html(puzzle)
+        self.assertIn('html[data-theme="daylight"]', html)
+        self.assertIn("city_geo_puzzle:theme", html)
+        self.assertNotIn('window.parent.postMessage(payload, "*")', html)
+        self.assertIn("data-caesar-widget", html)
+        self.assertNotIn("data-pn-witness-widget", html)
+        self.assertNotIn("data-ph-slither-widget", html)
+
+        # Verify generated <script> syntax with Node if installed
+        node_bin = shutil.which("node") or (
+            "/opt/homebrew/bin/node" if Path("/opt/homebrew/bin/node").exists() else None
+        )
+        if node_bin:
+            start = html.index("<script>") + len("<script>")
+            end = html.index("</script>", start)
+            script_code = html[start:end]
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+                tf.write(script_code)
+                js_path = tf.name
+            try:
+                proc = subprocess.run([node_bin, "--check", js_path], capture_output=True, text=True)
+                self.assertEqual(proc.returncode, 0, f"Card JS syntax error: {proc.stderr}")
+            finally:
+                Path(js_path).unlink(missing_ok=True)
+
+
+class TestLazyPipelineDecisionAndStaticContracts(unittest.TestCase):
+    def test_lazy_pipeline_logic_in_web_app_ast(self) -> None:
+        src = (ROOT / "web_app.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        found_method = False
+        found_https_helper = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == "_should_run_heavy_diagnostic":
+                found_method = True
+            if isinstance(node, ast.FunctionDef) and node.name == "_ensure_self_signed_lan_cert":
+                found_https_helper = True
+        self.assertTrue(found_method, "Missing _should_run_heavy_diagnostic in web_app.py")
+        self.assertTrue(found_https_helper, "Missing _ensure_self_signed_lan_cert in web_app.py")
+        self.assertIn('"--https"', src)
+
+    def test_frontend_and_launcher_contracts(self) -> None:
+        index_html = (ROOT / "src/web/index.html").read_text(encoding="utf-8")
+        self.assertIn('class="camp-solve-fallback"', index_html)
+
+        app_js = (ROOT / "src/web/static/app.js").read_text(encoding="utf-8")
+        self.assertIn("function escapeHtml(", app_js)
+        self.assertIn("function getOptionalGps(", app_js)
+        self.assertIn("function syncIframeTheme(", app_js)
+        self.assertIn("ev.origin !== window.location.origin", app_js)
+        self.assertNotIn("metaShellAutoFillBtn", app_js)
+        self.assertNotIn('cEls.lobbyError.classList.add("show")', app_js)
+        self.assertNotIn('rbEls.feedback.classList.add("show"', app_js)
+
+        run_sh = (ROOT / "run_web.sh").read_text(encoding="utf-8")
+        self.assertIn("--https", run_sh)
+        self.assertIn("--ssl-certfile", run_sh)
+
+
+if __name__ == "__main__":
+    unittest.main()
