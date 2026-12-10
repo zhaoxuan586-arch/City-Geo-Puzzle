@@ -2162,6 +2162,139 @@
     background: var(--emerald);
     box-shadow: 0 0 6px rgba(74, 222, 128, 0.7);
   }
+
+  /* ===== P2: CUSTOM ROUTE BUILDER (ROUTE STUDIO) ===== */
+  .rb-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 18px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(11, 15, 23, 0.78);
+    border: 1px solid rgba(214, 178, 110, 0.2);
+  }
+  .rb-toolbar select {
+    min-width: 190px;
+    flex: 1 1 200px;
+  }
+  .rb-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .rb-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .rb-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .rb-field label {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+  }
+  .rb-textarea {
+    width: 100%;
+    min-height: 68px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(8, 11, 18, 0.85);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .rb-textarea:focus {
+    outline: none;
+    border-color: var(--brass);
+  }
+  .rb-topo-wrap {
+    margin: 14px 0 18px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    background: radial-gradient(circle at 50% 35%, rgba(214, 178, 110, 0.08), rgba(7, 9, 13, 0.96));
+    border: 1px solid rgba(214, 178, 110, 0.24);
+  }
+  .rb-topo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .rb-topo-svg {
+    width: 100%;
+    height: 190px;
+    display: block;
+    border-radius: var(--radius-sm);
+    background: rgba(5, 7, 11, 0.72);
+  }
+  .rb-cp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .rb-cp-card {
+    border-radius: var(--radius-md);
+    background: rgba(13, 17, 26, 0.84);
+    border: 1px solid rgba(214, 178, 110, 0.18);
+    overflow: hidden;
+  }
+  .rb-cp-card summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: rgba(214, 178, 110, 0.05);
+  }
+  .rb-cp-card summary::-webkit-details-marker { display: none; }
+  .rb-cp-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  .rb-cp-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .rb-cp-body {
+    padding: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rb-meta-box {
+    margin-top: 18px;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(160deg, rgba(214, 178, 110, 0.08), rgba(11, 15, 23, 0.9));
+    border: 1px solid rgba(214, 178, 110, 0.28);
+  }
+  @media (max-width: 720px) {
+    .rb-grid-2, .rb-grid-3 { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -2358,6 +2491,7 @@
           <div class="hero-kicker-row">
             <span class="tag tag-brass" id="campCampusPill">上海交通大学</span>
             <span class="tag" id="campStatsPill">加载路线中...</span>
+            <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campOpenBuilderBtn" style="padding:3px 10px;font-size:11.5px;">+ 自定义路线工坊</button>
             <span class="hero-coord">31.025° N · 121.437° E</span>
           </div>
           <h2 class="hero-title" id="campHeroTitle">《寻迹交大 · 几何诗境》</h2>
@@ -2874,6 +3008,121 @@
         title="交互式实景几何谜题卡"
         scrolling="no"
       ></iframe>
+    </section>
+
+    <!-- P2: Custom Route Builder Studio -->
+    <section class="card" id="routeBuilderSection" style="margin-top:24px;" aria-label="自定义城市定向路线编辑器">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+            <span>自定义定向路线工坊</span>
+          </h3>
+          <p class="section-meta">可视化配置 2~8 站打卡坐标、电子围栏、几何立面模式与终极谜题，保存后立即热更新至闯关大厅。</p>
+        </div>
+        <span class="tag tag-brass" id="rbModeBadge">新建自定义路线</span>
+      </div>
+
+      <div class="rb-toolbar">
+        <select class="text-input" id="rbTemplateSelect" aria-label="选择路线模板"></select>
+        <button type="button" class="btn-secondary btn-sm" id="rbLoadTemplateBtn">载入 / 克隆</button>
+        <button type="button" class="btn-secondary btn-sm" id="rbNewRouteBtn">新建空白</button>
+        <button type="button" class="btn-secondary btn-sm" id="rbImportJsonBtn">导入 JSON</button>
+        <input type="file" id="rbImportFileInput" accept="application/json,.json" class="hidden" />
+        <button type="button" class="btn-secondary btn-sm" id="rbExportJsonBtn">导出 JSON</button>
+        <button type="button" class="btn-secondary btn-sm hidden" id="rbDeleteRouteBtn">删除自定义路线</button>
+        <button type="button" class="btn-primary btn-sm" id="rbSavePublishBtn">保存并发布到闯关大厅</button>
+      </div>
+
+      <div class="alert-banner" id="rbFeedback"></div>
+
+      <div class="rb-grid-2">
+        <div class="rb-field">
+          <label for="rbCampaignId">路线 ID（3~48 位小写英文/数字/下划线）</label>
+          <input type="text" class="text-input" id="rbCampaignId" placeholder="例如：bund_night_hunt" maxlength="48" />
+        </div>
+        <div class="rb-field">
+          <label for="rbTitle">路线主标题</label>
+          <input type="text" class="text-input" id="rbTitle" placeholder="例如：外滩万国建筑几何寻踪" maxlength="60" />
+        </div>
+        <div class="rb-field">
+          <label for="rbSubtitle">副标题 / 路线定位</label>
+          <input type="text" class="text-input" id="rbSubtitle" placeholder="例如：4 站实景几何打卡 · 约 45 分钟" maxlength="100" />
+        </div>
+        <div class="rb-field">
+          <label for="rbCampus">城市 / 校园片区</label>
+          <input type="text" class="text-input" id="rbCampus" placeholder="例如：上海外滩 / 南京东路" maxlength="60" />
+        </div>
+      </div>
+      <div class="rb-field" style="margin-bottom:12px;">
+        <label for="rbStoryIntro">路线开场故事导语</label>
+        <textarea class="rb-textarea" id="rbStoryIntro" placeholder="向参赛队伍介绍本条城市定向路线的建筑故事与核心任务…" maxlength="600"></textarea>
+      </div>
+
+      <div class="rb-topo-wrap">
+        <div class="rb-topo-head">
+          <span class="tag tag-teal">测绘拓扑实时预览</span>
+          <span class="section-meta" id="rbTopoSummary">支持点击站点节点跳转编辑，或在站点卡片中一键采集当前 GPS 坐标</span>
+        </div>
+        <svg class="rb-topo-svg" id="rbTopoSvg" viewBox="0 0 640 190" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="section-head" style="margin-bottom:8px;">
+        <h4 class="section-title" style="font-size:15px;">定向打卡站点列表（2~8 站）</h4>
+        <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="rbAddCheckpointBtn">+ 新增站点</button>
+      </div>
+      <div class="rb-cp-list" id="rbCheckpointsList"></div>
+
+      <div class="rb-meta-box">
+        <div class="section-head" style="margin-bottom:12px;">
+          <h4 class="section-title" style="font-size:15px;">终极汇合关与结业证书</h4>
+          <span class="tag tag-brass">META</span>
+        </div>
+        <div class="rb-grid-2">
+          <div class="rb-field">
+            <label for="rbMetaTitle">终极关标题</label>
+            <input type="text" class="text-input" id="rbMetaTitle" placeholder="例如：外滩星盘终极合印" maxlength="60" />
+          </div>
+          <div class="rb-field">
+            <label for="rbMetaAnswers">标准通关答案（多个容错答案用逗号分隔）</label>
+            <input type="text" class="text-input" id="rbMetaAnswers" placeholder="例如：星辰大海, XINGCHENDAHAI" />
+          </div>
+        </div>
+        <div class="rb-grid-3">
+          <div class="rb-field">
+            <label for="rbMetaLat">汇合点纬度（WGS-84，可选）</label>
+            <input type="number" step="0.000001" class="text-input" id="rbMetaLat" placeholder="31.025000" />
+          </div>
+          <div class="rb-field">
+            <label for="rbMetaLng">汇合点经度（WGS-84，可选）</label>
+            <input type="number" step="0.000001" class="text-input" id="rbMetaLng" placeholder="121.437000" />
+          </div>
+          <div class="rb-field">
+            <label for="rbMetaFence">汇合围栏半径（米）</label>
+            <input type="number" min="20" max="500" class="text-input" id="rbMetaFence" value="100" />
+          </div>
+        </div>
+        <div class="rb-grid-2">
+          <div class="rb-field">
+            <label for="rbMetaPrompt">终极谜面提示</label>
+            <textarea class="rb-textarea" id="rbMetaPrompt" placeholder="提示玩家如何将收集的线索残片组合出终极答案…" maxlength="400"></textarea>
+          </div>
+          <div class="rb-field">
+            <label for="rbMetaHints">渐进提示（每行一条，最多 6 条）</label>
+            <textarea class="rb-textarea" id="rbMetaHints" placeholder="提示 1：观察每站残片的首字…&#10;提示 2：按站点顺序连读…"></textarea>
+          </div>
+        </div>
+        <div class="rb-grid-2">
+          <div class="rb-field">
+            <label for="rbCertTitle">完赛证书标题</label>
+            <input type="text" class="text-input" id="rbCertTitle" placeholder="例如：城市几何测绘师认证" maxlength="60" />
+          </div>
+          <div class="rb-field">
+            <label for="rbCertQuote">完赛证书寄语</label>
+            <input type="text" class="text-input" id="rbCertQuote" placeholder="例如：以几何测绘之眼，丈量城市脉络。" maxlength="160" />
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
