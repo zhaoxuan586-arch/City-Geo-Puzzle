@@ -227,6 +227,170 @@ class WebAppTests(unittest.TestCase):
         h2 = self.client.get("/api/health").json()
         self.assertEqual(h2["analysis_cache_hits"], hits_before + 1)
 
+    def test_static_assets_and_pwa_endpoints(self):
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn("/static/styles.css", home.text)
+        self.assertIn("/static/app.js", home.text)
+        self.assertIn("campAdminTokenBtn", home.text)
+
+        css_resp = self.client.get("/static/styles.css")
+        self.assertEqual(css_resp.status_code, 200)
+        self.assertIn(":root", css_resp.text)
+
+        js_resp = self.client.get("/static/app.js")
+        self.assertEqual(js_resp.status_code, 200)
+        self.assertIn("adminFetch", js_resp.text)
+
+        manifest_resp = self.client.get("/manifest.webmanifest")
+        self.assertEqual(manifest_resp.status_code, 200)
+        manifest = manifest_resp.json()
+        self.assertIn("name", manifest)
+
+        sw_resp = self.client.get("/sw.js")
+        self.assertEqual(sw_resp.status_code, 200)
+        self.assertEqual(sw_resp.headers.get("service-worker-allowed"), "/")
+        self.assertIn("/static/app.js", sw_resp.text)
+
+    def test_admin_endpoint_token_protection(self):
+        token = "secret-admin-token-p1"
+        with mock.patch.dict(os.environ, {"CITY_GEO_ADMIN_TOKEN": token}):
+            health = self.client.get("/api/health").json()
+            self.assertTrue(health["admin_token_configured"])
+
+            payload = {
+                "team_name": "权限测试队",
+                "event": "token_test",
+                "message": "验证令牌保护",
+                "mode": "log",
+            }
+            self.assertEqual(self.client.post("/api/device/trigger", json=payload).status_code, 403)
+            self.assertEqual(
+                self.client.post(
+                    "/api/device/trigger",
+                    json=payload,
+                    headers={"X-Admin-Token": "wrong-token"},
+                ).status_code,
+                403,
+            )
+            ok_resp = self.client.post(
+                "/api/device/trigger",
+                json=payload,
+                headers={"X-Admin-Token": token},
+            )
+            self.assertEqual(ok_resp.status_code, 200)
+
+            start_resp = self.client.post(
+                "/api/campaigns/sjtu_geometry_hunt/start",
+                json={"team_name": "权限测试队"},
+            )
+            self.assertEqual(start_resp.status_code, 200)
+            sid = start_resp.json()["session_id"]
+
+            self.assertEqual(
+                self.client.post(
+                    f"/api/campaigns/session/{sid}/broadcast",
+                    json={"message": "无令牌广播"},
+                ).status_code,
+                403,
+            )
+            bearer_resp = self.client.post(
+                f"/api/campaigns/session/{sid}/broadcast",
+                json={"message": "授权广播"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            self.assertEqual(bearer_resp.status_code, 200)
+
+    def test_inference_limiter_queue_full_and_timeout(self):
+        health = self.client.get("/api/health").json()
+        self.assertIn("inference_limiter", health)
+        self.assertGreaterEqual(health["inference_limiter"]["max_concurrent"], 1)
+
+        limiter_full = InferenceLimiter(max_concurrent=1, max_waiting=0, queue_timeout_sec=1.0)
+        entered = threading.Event()
+        release = threading.Event()
+
+        def hold_slot(lim):
+            with lim.acquire():
+                entered.set()
+                release.wait(timeout=3.0)
+
+        t1 = threading.Thread(target=hold_slot, args=(limiter_full,))
+        t1.start()
+        try:
+            self.assertTrue(entered.wait(timeout=2.0))
+            with self.assertRaises(HTTPException) as ctx_429:
+                with limiter_full.acquire():
+                    pass
+            self.assertEqual(ctx_429.exception.status_code, 429)
+        finally:
+            release.set()
+            t1.join(timeout=3.0)
+
+        limiter_timeout = InferenceLimiter(max_concurrent=1, max_waiting=1, queue_timeout_sec=0.1)
+        entered.clear()
+        release.clear()
+        t2 = threading.Thread(target=hold_slot, args=(limiter_timeout,))
+        t2.start()
+        try:
+            self.assertTrue(entered.wait(timeout=2.0))
+            with self.assertRaises(HTTPException) as ctx_503:
+                with limiter_timeout.acquire():
+                    pass
+            self.assertEqual(ctx_503.exception.status_code, 503)
+        finally:
+            release.set()
+            t2.join(timeout=3.0)
+
+    def test_storage_retention_prunes_oldest_uploads_and_puzzles(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "outputs"
+            with mock.patch.dict(
+                os.environ,
+                {"MAX_STORED_UPLOADS": "2", "MAX_STORED_PUZZLES": "2"},
+            ):
+                app = create_app(
+                    device="cpu",
+                    auto_detect_lora=False,
+                    low_memory=True,
+                    geometry_only=True,
+                    outputs_dir=out_dir,
+                )
+                client = TestClient(app)
+
+                health = client.get("/api/health").json()
+                self.assertEqual(
+                    health["storage_limits"],
+                    {"max_stored_uploads": 2, "max_stored_puzzles": 2},
+                )
+
+                img_bytes = _make_synthetic_dome_jpeg()
+                created_ids = []
+                for idx in range(3):
+                    resp = client.post(
+                        "/api/generate",
+                        files={"file": (f"prune_{idx}.jpg", img_bytes, "image/jpeg")},
+                        data={
+                            "mode": "circle",
+                            "cipher": "caesar_wheel",
+                            "secret": f"CODE{idx}",
+                        },
+                    )
+                    self.assertEqual(resp.status_code, 200, resp.text)
+                    created_ids.append(resp.json()["puzzle_id"])
+                    time.sleep(0.02)
+
+                uploads = [p for p in (out_dir / "web_uploads").iterdir() if p.is_file()]
+                puzzle_jsons = list((out_dir / "web_puzzles").glob("*_puzzle.json"))
+                self.assertEqual(len(uploads), 2)
+                self.assertEqual(len(puzzle_jsons), 2)
+
+                hist = client.get("/api/history").json()
+                hist_ids = {item["puzzle_id"] for item in hist["items"]}
+                self.assertEqual(hist["total"], 2)
+                self.assertNotIn(created_ids[0], hist_ids)
+                self.assertIn(created_ids[-1], hist_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

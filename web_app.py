@@ -68,6 +68,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 DATA_IMAGES_DIR = ROOT_DIR / "data" / "images"
 DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
 WEB_INDEX_PATH = ROOT_DIR / "src" / "web" / "index.html"
+WEB_STATIC_DIR = ROOT_DIR / "src" / "web" / "static"
 WEB_MANIFEST_PATH = ROOT_DIR / "src" / "web" / "manifest.webmanifest"
 WEB_SW_PATH = ROOT_DIR / "src" / "web" / "sw.js"
 LORA_ROOT_DIR = ROOT_DIR / "checkpoints" / "cn_clip_geo_lora"
@@ -515,6 +516,8 @@ class PuzzleWebService:
 
         self.uploads_dir.mkdir(parents=True, exist_ok=True)
         self.puzzles_dir.mkdir(parents=True, exist_ok=True)
+        self.max_stored_uploads = _parse_int_env("MAX_STORED_UPLOADS", 200, minimum=0)
+        self.max_stored_puzzles = _parse_int_env("MAX_STORED_PUZZLES", 200, minimum=0)
 
         if clip_lora is not None:
             resolved_lora = Path(clip_lora).expanduser().resolve()
@@ -588,6 +591,10 @@ class PuzzleWebService:
             "loaded_models": loaded,
             "analysis_cache_entries": len(self._analysis_cache),
             "analysis_cache_hits": self._analysis_cache_hits,
+            "storage_limits": {
+                "max_stored_uploads": self.max_stored_uploads,
+                "max_stored_puzzles": self.max_stored_puzzles,
+            },
         }
 
     def list_ciphers_info(self) -> dict[str, Any]:
@@ -685,7 +692,75 @@ class PuzzleWebService:
         buf = io.BytesIO()
         corrected.save(buf, format="JPEG", quality=92, optimize=True)
         analyzer_main._atomic_write(out_path, buf.getvalue())
+        self._prune_uploads(keep_path=out_path)
         return out_path, f"outputs/web_uploads/{out_name}"
+
+    def _prune_uploads(self, keep_path: Path | None = None) -> int:
+        """Keep at most max_stored_uploads newest files in uploads_dir (0 disables pruning)."""
+        limit = self.max_stored_uploads
+        if limit <= 0 or not self.uploads_dir.exists():
+            return 0
+        files = [
+            p for p in self.uploads_dir.iterdir()
+            if p.is_file() and not p.name.startswith(".")
+        ]
+        if len(files) <= limit:
+            return 0
+        keep_resolved = keep_path.resolve() if keep_path is not None else None
+        files.sort(key=lambda p: (p.stat().st_mtime, p.name))
+        excess = len(files) - limit
+        removed = 0
+        for candidate in files:
+            if removed >= excess:
+                break
+            if keep_resolved is not None and candidate.resolve() == keep_resolved:
+                continue
+            try:
+                candidate.unlink(missing_ok=True)
+                removed += 1
+            except OSError:
+                pass
+        return removed
+
+    def _prune_puzzles(self, keep_run_id: str | None = None) -> int:
+        """Keep at most max_stored_puzzles newest puzzle bundles in puzzles_dir (0 disables pruning)."""
+        limit = self.max_stored_puzzles
+        if limit <= 0 or not self.puzzles_dir.exists():
+            return 0
+        puzzle_files = [
+            p for p in self.puzzles_dir.glob("*_puzzle.json")
+            if p.is_file() and not p.name.startswith(".")
+        ]
+        if len(puzzle_files) <= limit:
+            return 0
+        puzzle_files.sort(key=lambda p: (p.stat().st_mtime, p.name))
+        excess = len(puzzle_files) - limit
+        removed = 0
+        for puzzle_json in puzzle_files:
+            if removed >= excess:
+                break
+            run_id = puzzle_json.name[:-len("_puzzle.json")]
+            if keep_run_id and run_id == keep_run_id:
+                continue
+            try:
+                puzzle_json.unlink(missing_ok=True)
+            except OSError:
+                pass
+            for pattern in (
+                f"{run_id}_puzzle_card*.html",
+                f"{run_id}_diagnostic.png",
+                f"{run_id}_glyph_overlay.png",
+            ):
+                for artifact in self.puzzles_dir.glob(pattern):
+                    try:
+                        artifact.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            stale_ids = [pid for pid, path in self._puzzle_index.items() if path == puzzle_json]
+            for pid in stale_ids:
+                self._puzzle_index.pop(pid, None)
+            removed += 1
+        return removed
 
     def resolve_sample_or_upload_path(self, sample_path: str) -> tuple[Path, str]:
         cleaned = str(sample_path).strip().lstrip("/")
@@ -1202,6 +1277,7 @@ class PuzzleWebService:
                 (json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
             )
             self._puzzle_index[str(record["puzzle_id"])] = puzzle_json_path
+            self._prune_puzzles(keep_run_id=run_id)
 
         return _sanitize_public_puzzle(record)
 
@@ -1677,6 +1753,8 @@ def create_app(
         )
 
     # Mount read-only static directories for seamless card/image preview (JSON/JSONL blocked with 403).
+    if WEB_STATIC_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=str(WEB_STATIC_DIR)), name="web_static")
     app.mount("/outputs", SafeOutputsStaticFiles(directory=str(service.outputs_dir)), name="outputs")
     if service.data_images_dir.is_dir():
         app.mount("/data/images", StaticFiles(directory=str(service.data_images_dir)), name="data_images")
