@@ -2591,3 +2591,111 @@
     background: rgba(140, 94, 26, 0.14) !important;
     color: #6e470f !important;
   }
+
+  /* ===== V2 ROUND 2: ROUTE BUILDER 3-STEP WIZARD ===== */
+  .rb-wizard-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0 20px;
+  }
+  .rb-wizard-step {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+  }
+  .rb-wizard-step:hover {
+    border-color: var(--border-brass);
+    color: var(--text);
+  }
+  .rb-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted);
+  }
+  .rb-wizard-step.active {
+    background: linear-gradient(145deg, rgba(214, 178, 110, 0.16), rgba(214, 178, 110, 0.05));
+    border-color: var(--brass);
+    color: var(--brass-bright);
+    font-weight: 600;
+  }
+  .rb-wizard-step.active .rb-step-num {
+    background: var(--brass);
+    color: #140f06;
+  }
+  .rb-wizard-step.done {
+    border-color: rgba(74, 222, 128, 0.34);
+    color: var(--text-soft);
+  }
+  .rb-wizard-step.done .rb-step-num {
+    background: var(--emerald-dim);
+    color: var(--emerald);
+    border: 1px solid rgba(74, 222, 128, 0.4);
+  }
+  .rb-wizard-footer {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .rb-wizard-footer-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  @media (max-width: 640px) {
+    .rb-wizard-steps { grid-template-columns: 1fr; }
+    .rb-wizard-footer { flex-direction: column; align-items: stretch; }
+    .rb-wizard-footer-right { justify-content: stretch; }
+    .rb-wizard-footer-right .btn-primary { width: 100%; }
+  }
+  [data-theme="daylight"] .sub-nav-pills {
+    background: #eae3d4 !important;
+    border-color: rgba(20, 25, 35, 0.14) !important;
+  }
+  [data-theme="daylight"] .sub-nav-pill {
+    color: #3d485c !important;
+  }
+  [data-theme="daylight"] .sub-nav-pill.active {
+    background: #ffffff !important;
+    color: #6e470f !important;
+    box-shadow: inset 0 0 0 1px rgba(140, 94, 26, 0.42) !important;
+  }
+  [data-theme="daylight"] .rb-wizard-step {
+    background: #f4efe4 !important;
+    color: #3d485c !important;
+    border-color: rgba(20, 25, 35, 0.14) !important;
+  }
+  [data-theme="daylight"] .rb-wizard-step.active {
+    background: rgba(140, 94, 26, 0.14) !important;
+    color: #6e470f !important;
+    border-color: #8c5e1a !important;
+  }
+  [data-theme="daylight"] .rb-wizard-step.active .rb-step-num {
+    background: #8c5e1a !important;
+    color: #ffffff !important;
+  }

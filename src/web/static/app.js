@@ -126,25 +126,44 @@
     el.addEventListener("click", () => switchTab(el.dataset.gotoTab));
   });
 
-  // Studio 2-Step Sub-View Switcher (compose vs. stage)
+  // Studio 3-View Sub-View Switcher (compose vs. stage vs. builder)
   const studioComposeView = document.getElementById("studioComposeView");
   const studioStagePanel = document.getElementById("stagePanel");
+  const studioRouteBuilder = document.getElementById("routeBuilderSection");
   const studioStepComposeBtn = document.getElementById("studioStepComposeBtn");
   const studioStepStageBtn = document.getElementById("studioStepStageBtn");
+  const studioStepRouteBtn = document.getElementById("studioStepRouteBtn");
   const studioStageReadyDot = document.getElementById("studioStageReadyDot");
 
   function switchStudioView(viewName) {
-    const isStage = viewName === "stage" && Boolean(state.currentPuzzle);
-    studioComposeView.classList.toggle("hidden", isStage);
-    studioStagePanel.classList.toggle("hidden", !isStage);
-    studioStepComposeBtn.classList.toggle("active", !isStage);
-    studioStepComposeBtn.setAttribute("aria-selected", !isStage ? "true" : "false");
-    studioStepStageBtn.classList.toggle("active", isStage);
-    studioStepStageBtn.setAttribute("aria-selected", isStage ? "true" : "false");
-    if (isStage) window.scrollTo({ top: 0, behavior: "smooth" });
+    const target = (viewName === "stage" && Boolean(state.currentPuzzle))
+      ? "stage"
+      : (viewName === "builder" ? "builder" : "compose");
+    if (studioComposeView) studioComposeView.classList.toggle("hidden", target !== "compose");
+    if (studioStagePanel) studioStagePanel.classList.toggle("hidden", target !== "stage");
+    if (studioRouteBuilder) studioRouteBuilder.classList.toggle("hidden", target !== "builder");
+    if (studioStepComposeBtn) {
+      studioStepComposeBtn.classList.toggle("active", target === "compose");
+      studioStepComposeBtn.setAttribute("aria-selected", target === "compose" ? "true" : "false");
+    }
+    if (studioStepStageBtn) {
+      studioStepStageBtn.classList.toggle("active", target === "stage");
+      studioStepStageBtn.setAttribute("aria-selected", target === "stage" ? "true" : "false");
+    }
+    if (studioStepRouteBtn) {
+      studioStepRouteBtn.classList.toggle("active", target === "builder");
+      studioStepRouteBtn.setAttribute("aria-selected", target === "builder" ? "true" : "false");
+    }
+    if (target === "builder" && typeof rbRenderTopoPreview === "function") {
+      rbRenderTopoPreview();
+    }
+    if (target === "stage" || target === "builder") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
   studioStepComposeBtn.addEventListener("click", () => switchStudioView("compose"));
   studioStepStageBtn.addEventListener("click", () => switchStudioView("stage"));
+  if (studioStepRouteBtn) studioStepRouteBtn.addEventListener("click", () => switchStudioView("builder"));
   document.getElementById("studioBackToComposeBtn").addEventListener("click", () => switchStudioView("compose"));
   document.getElementById("studioGoHistoryBtn").addEventListener("click", () => {
     switchArchiveView("history");
@@ -2421,6 +2440,7 @@
   const rbState = {
     checkpoints: [],
     isCustomLoaded: false,
+    wizardStep: 1,
     sampleOptions: [
       "data/images/grid/grid_001.jpg",
       "data/images/symmetry/symmetry_001.jpg",
@@ -2442,6 +2462,19 @@
     exportJsonBtn: document.getElementById("rbExportJsonBtn"),
     deleteRouteBtn: document.getElementById("rbDeleteRouteBtn"),
     savePublishBtn: document.getElementById("rbSavePublishBtn"),
+    stepBtns: [
+      document.getElementById("rbStepBtn1"),
+      document.getElementById("rbStepBtn2"),
+      document.getElementById("rbStepBtn3"),
+    ],
+    stepPanes: [
+      document.getElementById("rbStepPane1"),
+      document.getElementById("rbStepPane2"),
+      document.getElementById("rbStepPane3"),
+    ],
+    prevStepBtn: document.getElementById("rbPrevStepBtn"),
+    nextStepBtn: document.getElementById("rbNextStepBtn"),
+    stepIndicator: document.getElementById("rbStepIndicator"),
     feedback: document.getElementById("rbFeedback"),
     campaignId: document.getElementById("rbCampaignId"),
     title: document.getElementById("rbTitle"),
@@ -2840,15 +2873,54 @@
     };
   }
 
+  function rbSetWizardStep(step) {
+    const s = Math.max(1, Math.min(3, Number(step) || 1));
+    rbState.wizardStep = s;
+    const labels = ["基础信息", "站点与采点", "终极关与发布"];
+    (rbEls.stepPanes || []).forEach((pane, idx) => {
+      if (pane) pane.classList.toggle("hidden", idx + 1 !== s);
+    });
+    (rbEls.stepBtns || []).forEach((btn, idx) => {
+      if (!btn) return;
+      const n = idx + 1;
+      btn.classList.toggle("active", n === s);
+      btn.classList.toggle("done", n < s);
+      btn.setAttribute("aria-selected", n === s ? "true" : "false");
+    });
+    if (rbEls.prevStepBtn) rbEls.prevStepBtn.disabled = s <= 1;
+    if (rbEls.stepIndicator) {
+      rbEls.stepIndicator.textContent = `步骤 ${s} / 3 · ${labels[s - 1]}`;
+    }
+    if (rbEls.nextStepBtn) {
+      rbEls.nextStepBtn.classList.toggle("hidden", s >= 3);
+      if (s === 1) rbEls.nextStepBtn.textContent = "下一步：站点与采点 →";
+      else if (s === 2) rbEls.nextStepBtn.textContent = "下一步：终极关与发布 →";
+    }
+    if (rbEls.savePublishBtn) {
+      rbEls.savePublishBtn.classList.toggle("hidden", s < 3);
+    }
+    if (s === 2) rbRenderTopoPreview();
+  }
+
   function initRouteBuilder() {
     if (!rbEls.section) return;
     rbRefreshTemplateSelect();
     rbPopulateForm({ checkpoints: [rbDefaultCheckpoint(0), rbDefaultCheckpoint(1)] }, false);
+    rbSetWizardStep(1);
 
+    (rbEls.stepBtns || []).forEach((btn, idx) => {
+      if (btn) btn.addEventListener("click", () => rbSetWizardStep(idx + 1));
+    });
+    if (rbEls.prevStepBtn) {
+      rbEls.prevStepBtn.addEventListener("click", () => rbSetWizardStep(rbState.wizardStep - 1));
+    }
+    if (rbEls.nextStepBtn) {
+      rbEls.nextStepBtn.addEventListener("click", () => rbSetWizardStep(rbState.wizardStep + 1));
+    }
     if (rbEls.openFromLobbyBtn) {
       rbEls.openFromLobbyBtn.addEventListener("click", () => {
-        switchTab("studio", { scrollTop: false });
-        setTimeout(() => rbEls.section.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        switchTab("studio", { scrollTop: true });
+        switchStudioView("builder");
       });
     }
     if (rbEls.loadTemplateBtn) {
@@ -2860,6 +2932,7 @@
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "载入路线失败");
           rbPopulateForm(data.definition || {}, Boolean(data.is_custom));
+          rbSetWizardStep(1);
           showToast(data.is_custom ? `已载入自定义路线「${data.definition.title}」` : `已克隆内置路线「${data.definition.title}」为草稿`);
         } catch (err) {
           rbShowFeedback(err.message || "载入路线配置失败", true);
@@ -2869,6 +2942,7 @@
     if (rbEls.newRouteBtn) {
       rbEls.newRouteBtn.addEventListener("click", () => {
         rbPopulateForm({ checkpoints: [rbDefaultCheckpoint(0), rbDefaultCheckpoint(1)] }, false);
+        rbSetWizardStep(1);
         showToast("已切换为空白自定义路线草稿");
       });
     }
