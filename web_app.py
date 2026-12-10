@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 from collections import OrderedDict
 import contextlib
 import copy
@@ -11,6 +12,7 @@ import io
 import json
 import logging
 from pathlib import Path
+import queue
 import sys
 import threading
 import time
@@ -20,7 +22,7 @@ import warnings
 
 import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -315,6 +317,21 @@ class VerifyRequest(BaseModel):
 
 class CampaignStartRequest(BaseModel):
     team_name: str = Field(..., min_length=1, max_length=64, description="参赛队名")
+    member_name: str | None = Field(default=None, max_length=32, description="队长昵称")
+
+
+class CampaignJoinRequest(BaseModel):
+    join_code: str = Field(..., min_length=4, max_length=12, description="6 位队伍邀请码")
+    member_name: str = Field(default="", max_length=32, description="队员昵称")
+
+
+class CampaignBroadcastRequest(BaseModel):
+    sender: str = Field(default="领队", max_length=32, description="发送者称呼")
+    message: str = Field(..., min_length=1, max_length=240, description="广播战术指令或提示")
+
+
+class CampaignSkipRequest(BaseModel):
+    reason: str = Field(default="", max_length=120, description="放行原因")
 
 
 class CampaignSolveRequest(BaseModel):
@@ -1354,11 +1371,53 @@ def create_app(
 
     @app.post("/api/campaigns/{campaign_id}/start")
     def api_start_campaign(campaign_id: str, req: CampaignStartRequest) -> dict[str, Any]:
-        return campaigns.start_session(campaign_id, req.team_name)
+        return campaigns.start_session(campaign_id, req.team_name, member_name=req.member_name)
+
+    @app.post("/api/campaigns/join")
+    def api_join_campaign(req: CampaignJoinRequest) -> dict[str, Any]:
+        return campaigns.join_session(req.join_code, member_name=req.member_name)
 
     @app.get("/api/campaigns/session/{session_id}")
     def api_get_campaign_session(session_id: str) -> dict[str, Any]:
         return campaigns.get_session(session_id)
+
+    @app.get("/api/campaigns/session/{session_id}/events")
+    async def api_campaign_session_events(session_id: str) -> StreamingResponse:
+        sub_q, initial_session = campaigns.subscribe_session(session_id)
+
+        async def event_stream():
+            try:
+                init_payload = json.dumps({"session": initial_session}, ensure_ascii=False)
+                yield f"event: connected\ndata: {init_payload}\n\n"
+                while True:
+                    try:
+                        msg = await asyncio.to_thread(sub_q.get, True, 15.0)
+                    except queue.Empty:
+                        yield ": keepalive\n\n"
+                        continue
+                    evt_name = str(msg.get("event") or "message")
+                    data_json = json.dumps(msg.get("data") or {}, ensure_ascii=False)
+                    yield f"event: {evt_name}\ndata: {data_json}\n\n"
+            finally:
+                campaigns.unsubscribe_session(session_id, sub_q)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    @app.post("/api/campaigns/session/{session_id}/broadcast")
+    def api_campaign_broadcast(session_id: str, req: CampaignBroadcastRequest) -> dict[str, Any]:
+        return campaigns.broadcast_message(session_id, sender=req.sender, message=req.message)
+
+    @app.post("/api/campaigns/session/{session_id}/skip-stage")
+    def api_campaign_skip_stage(session_id: str, req: CampaignSkipRequest) -> dict[str, Any]:
+        return campaigns.skip_stage(session_id, reason=req.reason)
 
     @app.post("/api/campaigns/session/{session_id}/checkin")
     def api_campaign_checkin(
@@ -1410,6 +1469,10 @@ def create_app(
     @app.get("/api/campaigns/{campaign_id}/leaderboard")
     def api_campaign_leaderboard(campaign_id: str) -> dict[str, Any]:
         return campaigns.get_leaderboard(campaign_id)
+
+    @app.get("/api/campaigns/{campaign_id}/sessions")
+    def api_campaign_sessions_overview(campaign_id: str) -> dict[str, Any]:
+        return campaigns.list_sessions_overview(campaign_id)
 
     # -------------------- OpenClaw & Edge Hardware Bridge APIs --------------------
 
