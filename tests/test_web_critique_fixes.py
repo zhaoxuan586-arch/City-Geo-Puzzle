@@ -126,31 +126,36 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
 
                 seen_full_diag = []
 
-                def fake_verify(image_path: str, expected_mode: str, full_diagnostic: bool = False):
-                    seen_full_diag.append(full_diagnostic)
-                    return {
-                        "passed": True,
-                        "predicted_mode": expected_mode,
-                        "confidence": 0.92,
-                        "reason": "视觉特征匹配",
-                    }
+                class _FakePuzzleService:
+                    def verify_checkin_geometry(self, image_path, expected_mode, lenient=False, full_diagnostic=False):
+                        seen_full_diag.append(full_diagnostic)
+                        return {
+                            "passed": True,
+                            "predicted_mode": expected_mode,
+                            "confidence": 0.92,
+                            "reason": "视觉特征匹配",
+                        }
 
-                def fake_generate(image_path: str, expected_mode: str, cipher: str | None = None):
-                    pid = "test_pid_1"
-                    ans = "ALPHA"
-                    return {
-                        "puzzle_id": pid,
-                        "answer": ans,
-                        "verify_hash": hashlib.sha256(f"{pid}:{ans}".encode("utf-8")).hexdigest(),
-                        "card_url": "/cards/test.html",
-                        "mode": expected_mode,
-                    }
+                    def generate_puzzle(self, **kwargs):
+                        pid = "test_pid_1"
+                        ans = "ALPHA"
+                        return {
+                            "puzzle_id": pid,
+                            "answer": ans,
+                            "verify_hash": hashlib.sha256(f"{pid}:{ans}".encode("utf-8")).hexdigest(),
+                            "card_url": "/cards/test.html",
+                            "mode": kwargs.get("force_mode", "grid"),
+                        }
 
+                    def verify_answer(self, puzzle_id, answer):
+                        return {"correct": str(answer).strip().upper() == "ALPHA"}
+
+                svc = _FakePuzzleService()
                 chk = mgr.checkin_stage(
                     sid,
-                    image_path="/tmp/dummy.jpg",
-                    verify_fn=fake_verify,
-                    generate_fn=fake_generate,
+                    puzzle_service=svc,
+                    image_path=Path("/tmp/dummy.jpg"),
+                    source_rel_path="dummy.jpg",
                     user_lat=31.0251,
                     user_lng=121.4371,
                     gps_accuracy_m=12.0,
@@ -159,10 +164,14 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                 self.assertEqual(seen_full_diag, [False])
                 self.assertIn("GPS", chk["reason"])
 
-                wrong_res = mgr.solve_stage(sid, "WRONG", stage="checkpoint", hints_used=0)
+                wrong_res = mgr.solve_stage(
+                    sid, "WRONG", puzzle_service=svc, stage="checkpoint", hints_used=0
+                )
                 self.assertFalse(wrong_res["correct"])
 
-                ok_res = mgr.solve_stage(sid, "ALPHA", stage="checkpoint", hints_used=1)
+                ok_res = mgr.solve_stage(
+                    sid, "ALPHA", puzzle_service=svc, stage="checkpoint", hints_used=1
+                )
                 self.assertTrue(ok_res["correct"])
                 # 250 base - 1*35 hint - 1*15 wrong = 200
                 self.assertEqual(ok_res["score_delta"], 200)
