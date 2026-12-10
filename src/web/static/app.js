@@ -564,8 +564,18 @@
     cEls.dashboardSection.classList.remove("hidden");
     cEls.activeWorkspace.classList.remove("hidden");
     cEls.teamDisplay.textContent = sess.team_name;
-    cEls.routeDisplay.textContent = `${sess.campaign_title} · ${sess.session_id}`;
+    const isOfficial = sess.session_mode === "official";
+    const modeBadge = isOfficial ? "正式计分" : "演练模式";
+    cEls.routeDisplay.textContent = `${sess.campaign_title} · [${modeBadge}] · ${sess.session_id}`;
     cEls.scoreDisplay.textContent = `${sess.score} 分`;
+    if (cEls.checkinSampleBtn) {
+      cEls.checkinSampleBtn.classList.toggle("hidden", isOfficial);
+    }
+    if (cEls.lenientCheck) {
+      if (isOfficial) cEls.lenientCheck.checked = false;
+      const lenientWrap = cEls.lenientCheck.closest("label");
+      if (lenientWrap) lenientWrap.classList.toggle("hidden", isOfficial);
+    }
     startCampTimerLoop();
     renderSquadSync(sess);
     renderBroadcastBanner(sess);
@@ -885,11 +895,13 @@
   async function loadLeaderboard(campaignId) {
     const cid = campaignId || campState.activeCampaignId;
     if (!cid) return;
+    const activeMode = campState.session && campState.session.session_mode === "official" ? "official" : "all";
     try {
-      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/leaderboard`);
+      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/leaderboard?mode=${encodeURIComponent(activeMode)}`);
       const data = await resp.json();
       const totalDone = data.total_completed || 0;
-      cEls.lbMeta.textContent = `已完赛 ${totalDone} 队 · 进行中 ${data.active_teams || 0} 队`;
+      const modeNote = activeMode === "official" ? "（正式计分榜）" : "（全部模式）";
+      cEls.lbMeta.textContent = `已完赛 ${totalDone} 队 · 进行中 ${data.active_teams || 0} 队 ${modeNote}`;
       const lbBadge = document.getElementById("archiveLbBadge");
       if (lbBadge) lbBadge.textContent = String(totalDone);
       const hmTeams = document.getElementById("homeMetricTeams");
@@ -903,10 +915,11 @@
       const mySid = campState.session ? campState.session.session_id : "";
       const rows = entries.map(e => {
         const rankCls = e.rank <= 3 ? ` rank-${e.rank}` : "";
+        const modeTag = e.session_mode === "official" ? '<span class="tag tag-emerald" style="margin-left:6px;font-size:10px;">正式</span>' : '<span class="tag" style="margin-left:6px;font-size:10px;">演练</span>';
         return `
         <tr class="${e.session_id === mySid ? "me" : ""}">
           <td class="lb-rank"><span class="lb-rank-badge${rankCls}">#${Number(e.rank || 0)}</span></td>
-          <td><strong>${escapeHtml(e.team_name)}</strong></td>
+          <td><strong>${escapeHtml(e.team_name)}</strong>${modeTag}</td>
           <td style="color:var(--brass-bright);font-family:var(--mono);font-weight:700;">${Number(e.score || 0)}</td>
           <td style="font-family:var(--mono);font-variant-numeric:tabular-nums;">${formatDuration(e.effective_elapsed_sec)}</td>
           <td style="font-family:var(--mono);color:var(--muted);">${Number(e.total_hints_used || 0)} 次</td>
@@ -1045,12 +1058,14 @@
     }
     cEls.lobbyError.classList.remove("visible");
     const cid = campState.activeCampaignId || "sjtu_geometry_hunt";
+    const modeSel = document.getElementById("campModeSelect");
+    const sessionMode = modeSel && modeSel.value === "official" ? "official" : "practice";
     cEls.startBtn.disabled = true;
     try {
       const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ team_name: teamName }),
+        body: JSON.stringify({ team_name: teamName, session_mode: sessionMode }),
       });
       const sess = await resp.json();
       if (!resp.ok) throw new Error(sess.detail || "建队失败");
@@ -1298,8 +1313,9 @@
     if (!cid || !cEls.gmBody) return;
     cEls.gmBody.innerHTML = `<div class="section-meta">正在读取全队实时态势…</div>`;
     try {
-      const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/sessions`);
+      const resp = await adminFetch(`/api/campaigns/${encodeURIComponent(cid)}/sessions`);
       const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "需要组织者口令才能查看全队态势");
       const list = data.sessions || [];
       if (cEls.gmMeta) cEls.gmMeta.textContent = `共 ${list.length} 支队伍 · 支持单队定向广播或应急放行`;
       if (!list.length) {
@@ -2051,6 +2067,19 @@
 
   els.generateBtn.addEventListener("click", () => submitGenerate({ reroll: false }));
   els.rerollBtn.addEventListener("click", () => submitGenerate({ reroll: true }));
+  const quickStartBtn = document.getElementById("quickStartFirstStageBtn");
+  if (quickStartBtn) {
+    quickStartBtn.addEventListener("click", () => {
+      const gridSample = els.samplesGrid && (els.samplesGrid.querySelector('.sample-card[data-sample-path*="grid"]') || els.samplesGrid.querySelector(".sample-card"));
+      if (gridSample) {
+        gridSample.click();
+        showToast("已载入网格立面首关样图，正在生成 3 分钟体验题卡…");
+        submitGenerate({ overrideMode: "grid", overrideCipher: "facade_star_battle" });
+      } else {
+        showToast("样例库仍在加载，请稍候重试");
+      }
+    });
+  }
 
   function formatShortTime(iso) {
     if (!iso) return "";
@@ -3059,7 +3088,7 @@
         const cid = rbEls.templateSelect && rbEls.templateSelect.value;
         if (!cid) return;
         try {
-          const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/definition`);
+          const resp = await adminFetch(`/api/campaigns/${encodeURIComponent(cid)}/definition`);
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "载入路线失败");
           rbPopulateForm(data.definition || {}, Boolean(data.is_custom));
