@@ -91,6 +91,8 @@ def load_photo(path):
 
 
 def _atomic_write(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -98,7 +100,10 @@ def _atomic_write(path, data):
         ) as f:
             tmp = Path(f.name)
             f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
+        tmp = None
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)
