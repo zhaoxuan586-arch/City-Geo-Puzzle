@@ -15,6 +15,8 @@ import logging
 import os
 from pathlib import Path
 import queue
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -834,6 +836,32 @@ class PuzzleWebService:
             return same_mode[uuid.uuid4().int % len(same_mode)]
         return "auto"
 
+    def _should_run_heavy_diagnostic(
+        self,
+        *,
+        cipher: str,
+        difficulty: str,
+        requested_full_diagnostic: bool,
+    ) -> bool:
+        """Lazy Pipeline: skip heavy Depth/DINOv2 full-diagnostic overhead when not needed."""
+        if not requested_full_diagnostic:
+            return False
+        if difficulty == "mastermind":
+            return True
+        if self.low_memory:
+            return False
+        c = str(cipher or "auto").strip().lower()
+        if c in ("depth_strata", "dual_geo_chain"):
+            return True
+        if (
+            c in ("puzzle_hunt", "grand_synthesis")
+            or c in PUZZLE_HUNT_REGISTRY
+            or c in GRAND_SYNTHESIS_REGISTRY
+            or c in ("tracing_overlay", "witness_trace", "gorogoa_slices")
+        ):
+            return False
+        return True
+
     def _run_analysis(
         self,
         image_bgr,
@@ -842,6 +870,8 @@ class PuzzleWebService:
         effective_mode: str,
         full_diagnostic: bool,
         run_id: str,
+        cipher: str = "auto",
+        difficulty: str = "normal",
     ) -> tuple[dict[str, Any], Path | None, list, list[dict[str, Any]], VisionModels | None]:
         h, w = image_bgr.shape[:2]
         warnings_out: list[str] = []
@@ -925,9 +955,14 @@ class PuzzleWebService:
                         if self.low_memory:
                             vision.release_model("chinese_clip")
 
+                heavy_diag = self._should_run_heavy_diagnostic(
+                    cipher=cipher,
+                    difficulty=difficulty,
+                    requested_full_diagnostic=full_diagnostic,
+                )
                 need_lines = mode in ("grid", "circle", "perspective") or full_diagnostic
-                need_depth = mode == "grid" or full_diagnostic
-                need_dino = mode == "symmetry" or full_diagnostic
+                need_depth = mode == "grid" or cipher == "depth_strata" or heavy_diag
+                need_dino = mode == "symmetry" or heavy_diag
 
                 if need_lines:
                     lines, line_backend = vision.detect_lines(image_bgr)
@@ -1076,7 +1111,12 @@ class PuzzleWebService:
             image_bgr = analyzer_main.load_photo(image_path)
             vision_ref: VisionModels | None = None
             img_sha256 = _file_sha256(image_path)
-            cache_key = (img_sha256, effective_mode, bool(full_diagnostic))
+            effective_heavy_diag = self._should_run_heavy_diagnostic(
+                cipher=cipher,
+                difficulty=difficulty,
+                requested_full_diagnostic=full_diagnostic,
+            )
+            cache_key = (img_sha256, effective_mode, bool(effective_heavy_diag))
             try:
                 cached = self._analysis_cache.get(cache_key)
                 cache_valid = False
@@ -1103,6 +1143,8 @@ class PuzzleWebService:
                         effective_mode=effective_mode,
                         full_diagnostic=full_diagnostic,
                         run_id=run_id,
+                        cipher=cipher,
+                        difficulty=difficulty,
                     )
 
                     glyph_overlay_path = None
@@ -1788,7 +1830,62 @@ def cli_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--local-files-only", action="store_true", help="仅使用本地缓存权重，不联网下载")
     parser.add_argument("--geometry-only", action="store_true", help="纯 OpenCV 离线几何模式（跳过深度/CLIP/DINO）")
+    parser.add_argument(
+        "--https",
+        action="store_true",
+        help="启用局域网 HTTPS（未指定证书时自动生成自签名证书，解锁手机端 GPS 定位、PWA 与剪贴板）",
+    )
+    parser.add_argument("--ssl-certfile", type=str, default=None, help="自定义 HTTPS 证书路径 (.pem/.crt)")
+    parser.add_argument("--ssl-keyfile", type=str, default=None, help="自定义 HTTPS 私钥路径 (.pem/.key)")
     return parser
+
+
+def _detect_lan_ip() -> str:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("8.8.8.8", 80))
+        return str(sock.getsockname()[0])
+    except Exception:
+        return "127.0.0.1"
+    finally:
+        sock.close()
+
+
+def _ensure_self_signed_lan_cert(certs_dir: Path) -> tuple[Path, Path]:
+    """Generate or reuse a local self-signed TLS certificate for LAN HTTPS (GPS/PWA support)."""
+    certs_dir.mkdir(parents=True, exist_ok=True)
+    cert_path = certs_dir / "lan_cert.pem"
+    key_path = certs_dir / "lan_key.pem"
+    if cert_path.is_file() and key_path.is_file() and cert_path.stat().st_size > 0 and key_path.stat().st_size > 0:
+        return cert_path, key_path
+    lan_ip = _detect_lan_ip()
+    san = f"DNS:localhost,IP:127.0.0.1,IP:{lan_ip}"
+    cmd = [
+        "openssl",
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-sha256",
+        "-days",
+        "365",
+        "-keyout",
+        str(key_path),
+        "-out",
+        str(cert_path),
+        "-subj",
+        "/CN=CityGeoPuzzleLAN",
+        "-addext",
+        f"subjectAltName={san}",
+    ]
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    except Exception as exc:
+        raise RuntimeError(
+            f"自动生成局域网 HTTPS 自签名证书失败（请确认已安装 openssl 或手动指定 --ssl-certfile/--ssl-keyfile）：{exc}"
+        ) from exc
+    return cert_path, key_path
 
 
 def main() -> int:
@@ -1813,12 +1910,24 @@ def main() -> int:
         geometry_only=args.geometry_only,
     )
     info = application.state.service.health_info()
+    ssl_kwargs: dict[str, str] = {}
+    if args.ssl_certfile or args.ssl_keyfile:
+        if not (args.ssl_certfile and args.ssl_keyfile):
+            raise SystemExit("错误：--ssl-certfile 与 --ssl-keyfile 必须同时指定。")
+        ssl_kwargs["ssl_certfile"] = str(Path(args.ssl_certfile).expanduser().resolve())
+        ssl_kwargs["ssl_keyfile"] = str(Path(args.ssl_keyfile).expanduser().resolve())
+    elif args.https:
+        cert_p, key_p = _ensure_self_signed_lan_cert(DEFAULT_OUTPUTS_DIR / "certs")
+        ssl_kwargs["ssl_certfile"] = str(cert_p)
+        ssl_kwargs["ssl_keyfile"] = str(key_p)
+        print(f"[城隅几何眼] 已启用局域网 HTTPS 自签名证书：{cert_p}")
+
     print(
         f"[城隅几何眼] 设备={info['device']} | LoRA={info['clip_lora_name']} | "
         f"低显存卸载={'开启' if info['low_memory'] else '关闭(常驻加速)'} | "
         f"典籍={info['kb_count']}条 | 玩法={info['cipher_count']}种"
     )
-    uvicorn.run(application, host=args.host, port=args.port, log_level="info")
+    uvicorn.run(application, host=args.host, port=args.port, log_level="info", **ssl_kwargs)
     return 0
 
 
