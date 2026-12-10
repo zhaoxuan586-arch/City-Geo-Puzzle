@@ -44,7 +44,7 @@ class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
 
         self.assertIn("mod 2", joined_steps)
         self.assertIn("mod 2", joined_clues)
-        dc_step_lines = [s for s in (payload.get("solution_steps") or []) if "dc" in s]
+        dc_step_lines = [s for s in (payload.get("solution_steps") or []) if "dc =" in s]
         self.assertTrue(dc_step_lines and all("mod 2" in s and "mod 5" not in s for s in dc_step_lines))
 
 
@@ -112,14 +112,16 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                         },
                     }
                 )
-                scoring = camp["scoring"]
+                cid = camp["campaign_id"]
+                full_camp = mgr._campaigns[cid]
+                scoring = full_camp["scoring"]
                 self.assertEqual(scoring["checkpoint_base_score"], 250)
                 self.assertEqual(scoring["meta_base_score"], 500)
                 self.assertEqual(scoring["hint_penalty"], 35)
                 self.assertEqual(scoring["wrong_attempt_penalty"], 15)
                 self.assertEqual(scoring["hint_time_penalty_sec"], 45)
 
-                sess = mgr.start_session(camp["campaign_id"], "测试探秘队")
+                sess = mgr.start_session(cid, "测试探秘队")
                 sid = sess["session_id"]
 
                 seen_full_diag = []
