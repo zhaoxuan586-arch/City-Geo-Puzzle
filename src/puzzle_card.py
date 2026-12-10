@@ -7171,30 +7171,66 @@ def render_puzzle_card_html(
     var mode = root.getAttribute('data-coop-mode') || 'both';
     var circ = ['①', '②', '③', '④', '⑤', '⑥'];
 
-    // Role-Lock switcher (only in combined card)
+    // Role-Lock switcher & ?role=a / ?role=b URL param routing (combined single-page card)
     if (mode === 'both') {{
       var switchBtns = root.querySelectorAll('[data-coop-switch]');
+      var copyRoleBtns = root.querySelectorAll('[data-coop-copy-role]');
       var panelA = root.querySelector('[data-coop-panel="a"]');
       var panelB = root.querySelector('[data-coop-panel="b"]');
       var heroA = document.querySelector('[data-ph-coop-hero-a]');
-      function setRole(role) {{
+      var heroB = document.querySelector('[data-ph-coop-hero-b]');
+      function setRole(role, syncUrl) {{
         var isB = role === 'b';
         if (panelA) panelA.hidden = isB;
         if (panelB) panelB.hidden = !isB;
         if (heroA) heroA.hidden = isB;
+        if (heroB) heroB.hidden = !isB;
         switchBtns.forEach(function (b) {{
           b.classList.toggle('active', b.getAttribute('data-coop-switch') === (isB ? 'b' : 'a'));
         }});
+        if (syncUrl) {{
+          try {{
+            var u = new URL(window.location.href);
+            u.searchParams.set('role', isB ? 'b' : 'a');
+            window.history.replaceState(null, '', u.toString());
+          }} catch (e) {{}}
+        }}
       }}
       switchBtns.forEach(function (btn) {{
         btn.addEventListener('click', function () {{
-          setRole(btn.getAttribute('data-coop-switch'));
+          setRole(btn.getAttribute('data-coop-switch'), true);
+        }});
+      }});
+      copyRoleBtns.forEach(function (btn) {{
+        btn.addEventListener('click', function () {{
+          var targetRole = btn.getAttribute('data-coop-copy-role') || 'b';
+          var shareUrl = '';
+          try {{
+            var u = new URL(window.location.href);
+            u.searchParams.set('role', targetRole);
+            shareUrl = u.toString();
+          }} catch (e) {{
+            shareUrl = '?role=' + targetRole;
+          }}
+          var orig = btn.textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {{
+            navigator.clipboard.writeText(shareUrl).then(function () {{
+              btn.textContent = '✓ 已复制 ?role=' + targetRole;
+              setTimeout(function () {{ btn.textContent = orig; }}, 1800);
+            }});
+          }} else {{
+            window.prompt('复制以下链接发给队友：', shareUrl);
+          }}
         }});
       }});
       try {{
         var qs = new URLSearchParams(window.location.search || '');
         var initRole = (qs.get('role') || '').toLowerCase();
-        if (initRole === 'b') setRole('b');
+        if (initRole === 'b') {{
+          setRole('b', false);
+        }} else if (initRole === 'a') {{
+          setRole('a', false);
+        }}
       }} catch (e) {{}}
     }}
 
