@@ -2167,7 +2167,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
           </div>
           <div>
-            <div class="team-name-display" id="campTeamDisplay">-</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="team-name-display" id="campTeamDisplay">-</div>
+              <span class="tag tag-teal hidden" id="campRoleBadge"></span>
+            </div>
             <div class="team-sub-display" id="campRouteDisplay">-</div>
           </div>
         </div>
@@ -2180,6 +2183,7 @@
             <span class="metric-label">得分</span>
             <span class="metric-val gold" id="campScoreDisplay">0</span>
           </div>
+          <button type="button" class="btn-secondary btn-brass-ghost btn-sm" id="campCopyTeamBBtn" title="复制带队伍会话与角色 B 锁定的入队链接发给队友手机">复制队友 B 入队链接</button>
           <button type="button" class="btn-secondary btn-sm" id="campNewTeamBtn">切换队伍</button>
         </div>
       </div>
@@ -2222,6 +2226,10 @@
               <input type="checkbox" id="campLenientCheck" />
               <span>演示宽容模式</span>
             </label>
+            <label class="toggle-switch" title="将本站切换为双人非对称协作（盲导星廊），自动生成 A/B 隔离视角">
+              <input type="checkbox" id="campCoopCheck" />
+              <span>本站双人协作</span>
+            </label>
           </div>
 
           <div class="alert-banner" id="campDiagBanner"></div>
@@ -2240,6 +2248,17 @@
                 <button type="button" class="btn-secondary btn-sm hidden" id="campCoopCopyBBtn">复制队友 B 链接</button>
                 <a class="btn-secondary btn-sm" id="campPuzzleOpenBtn" href="#" target="_blank" rel="noopener">新窗口打开</a>
               </div>
+            </div>
+            <div class="composite-bar hidden" id="campCoopBar">
+              <div class="composite-left">
+                <span class="composite-label">🔒 双人分屏分发：</span>
+                <div class="composite-chips">
+                  <button type="button" class="btn-secondary btn-sm" id="campCoopCopyABtn">复制 A 隔离链接</button>
+                  <button type="button" class="btn-secondary btn-sm" id="campCoopCopyBLinkBtn">复制 B 隔离链接</button>
+                  <button type="button" class="btn-secondary btn-sm" id="campCoopCopySingleBBtn">复制单页 ?role=b</button>
+                </div>
+              </div>
+              <span class="composite-note">A 看照片与汉字盘 · B 看三张迷宫蓝图（物理隔离互不见屏）</span>
             </div>
             <iframe id="campPuzzleFrame" class="puzzle-frame" title="定向点位专属谜题卡" scrolling="no"></iframe>
             <div class="camp-solve-bar">
@@ -2554,6 +2573,18 @@
           </a>
         </div>
       </div>
+      <div class="composite-bar hidden" id="studioCoopBar">
+        <div class="composite-left">
+          <span class="composite-label">🔒 双人组队分屏链接：</span>
+          <div class="composite-chips">
+            <button type="button" class="btn-secondary btn-sm" id="studioCoopCopyABtn">复制 A 隔离链接</button>
+            <button type="button" class="btn-secondary btn-sm" id="studioCoopCopyBLinkBtn">复制 B 隔离链接</button>
+            <button type="button" class="btn-secondary btn-sm" id="studioCoopCopySingleBBtn">复制单页 ?role=b</button>
+            <a class="btn-secondary btn-sm" id="studioCoopOpenBBtn" href="#" target="_blank" rel="noopener">新窗开 B 视角</a>
+          </div>
+        </div>
+        <span class="composite-note">把 B 链接发给队友手机即可真·双端隔离协作</span>
+      </div>
       <div class="composite-bar hidden" id="stageCompositeBar">
         <div class="composite-left">
           <span class="composite-label" id="stageCompositeLabel">几何特征分布：</span>
@@ -2671,6 +2702,7 @@
     campaigns: [],
     activeCampaignId: null,
     session: null,
+    coopRole: null,
     timerInterval: null,
     stageHintsUsed: 0,
     metaHintsRevealed: 0,
@@ -2693,9 +2725,11 @@
     dashboardSection: document.getElementById("campDashboardSection"),
     activeWorkspace: document.getElementById("campActiveWorkspace"),
     teamDisplay: document.getElementById("campTeamDisplay"),
+    roleBadge: document.getElementById("campRoleBadge"),
     routeDisplay: document.getElementById("campRouteDisplay"),
     timerDisplay: document.getElementById("campTimerDisplay"),
     scoreDisplay: document.getElementById("campScoreDisplay"),
+    copyTeamBBtn: document.getElementById("campCopyTeamBBtn"),
     newTeamBtn: document.getElementById("campNewTeamBtn"),
     nodeStepper: document.getElementById("campNodeStepper"),
     fragmentSlots: document.getElementById("campFragmentSlots"),
@@ -2711,6 +2745,7 @@
     checkinCameraBtn: document.getElementById("campCheckinCameraBtn"),
     checkinSampleBtn: document.getElementById("campCheckinSampleBtn"),
     lenientCheck: document.getElementById("campLenientCheck"),
+    coopCheck: document.getElementById("campCoopCheck"),
     diagBanner: document.getElementById("campDiagBanner"),
     puzzleWrap: document.getElementById("campPuzzleWrap"),
     puzzleTitle: document.getElementById("campPuzzleTitle"),
@@ -2718,6 +2753,10 @@
     coopRoleABtn: document.getElementById("campCoopRoleABtn"),
     coopRoleBBtn: document.getElementById("campCoopRoleBBtn"),
     coopCopyBBtn: document.getElementById("campCoopCopyBBtn"),
+    coopBar: document.getElementById("campCoopBar"),
+    coopCopyABtn: document.getElementById("campCoopCopyABtn"),
+    coopCopyBLinkBtn: document.getElementById("campCoopCopyBLinkBtn"),
+    coopCopySingleBBtn: document.getElementById("campCoopCopySingleBBtn"),
     puzzleOpenBtn: document.getElementById("campPuzzleOpenBtn"),
     puzzleFrame: document.getElementById("campPuzzleFrame"),
     manualAnswerInput: document.getElementById("campManualAnswerInput"),
