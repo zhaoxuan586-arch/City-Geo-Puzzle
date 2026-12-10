@@ -5134,7 +5134,557 @@
       showError("无法连接后端服务，请确认 web_app.py 正在运行。");
     }
     loadHistory();
-    bootstrapCampaign();
+    await bootstrapCampaign();
+    initRouteBuilder();
+  }
+
+  // ==================== P2: CUSTOM ROUTE BUILDER LOGIC ====================
+  const rbState = {
+    checkpoints: [],
+    isCustomLoaded: false,
+    sampleOptions: [
+      "data/images/grid/grid_001.jpg",
+      "data/images/symmetry/symmetry_001.jpg",
+      "data/images/circle/circle_001.jpg",
+      "data/images/perspective/perspective_001.jpg",
+      "data/images/glyph/glyph_001.jpg",
+    ],
+  };
+
+  const rbEls = {
+    section: document.getElementById("routeBuilderSection"),
+    openFromLobbyBtn: document.getElementById("campOpenBuilderBtn"),
+    modeBadge: document.getElementById("rbModeBadge"),
+    templateSelect: document.getElementById("rbTemplateSelect"),
+    loadTemplateBtn: document.getElementById("rbLoadTemplateBtn"),
+    newRouteBtn: document.getElementById("rbNewRouteBtn"),
+    importJsonBtn: document.getElementById("rbImportJsonBtn"),
+    importFileInput: document.getElementById("rbImportFileInput"),
+    exportJsonBtn: document.getElementById("rbExportJsonBtn"),
+    deleteRouteBtn: document.getElementById("rbDeleteRouteBtn"),
+    savePublishBtn: document.getElementById("rbSavePublishBtn"),
+    feedback: document.getElementById("rbFeedback"),
+    campaignId: document.getElementById("rbCampaignId"),
+    title: document.getElementById("rbTitle"),
+    subtitle: document.getElementById("rbSubtitle"),
+    campus: document.getElementById("rbCampus"),
+    storyIntro: document.getElementById("rbStoryIntro"),
+    topoSummary: document.getElementById("rbTopoSummary"),
+    topoSvg: document.getElementById("rbTopoSvg"),
+    addCheckpointBtn: document.getElementById("rbAddCheckpointBtn"),
+    checkpointsList: document.getElementById("rbCheckpointsList"),
+    metaTitle: document.getElementById("rbMetaTitle"),
+    metaAnswers: document.getElementById("rbMetaAnswers"),
+    metaLat: document.getElementById("rbMetaLat"),
+    metaLng: document.getElementById("rbMetaLng"),
+    metaFence: document.getElementById("rbMetaFence"),
+    metaPrompt: document.getElementById("rbMetaPrompt"),
+    metaHints: document.getElementById("rbMetaHints"),
+    certTitle: document.getElementById("rbCertTitle"),
+    certQuote: document.getElementById("rbCertQuote"),
+  };
+
+  function rbShowFeedback(msg, isError) {
+    if (!rbEls.feedback) return;
+    if (!msg) {
+      rbEls.feedback.classList.remove("show", "fail", "ok");
+      rbEls.feedback.textContent = "";
+      return;
+    }
+    rbEls.feedback.textContent = msg;
+    rbEls.feedback.classList.remove("fail", "ok");
+    rbEls.feedback.classList.add("show", isError ? "fail" : "ok");
+  }
+
+  function rbDefaultCheckpoint(idx) {
+    const modes = ["grid", "symmetry", "circle", "perspective"];
+    const mode = modes[idx % modes.length];
+    const sampleMap = {
+      grid: "data/images/grid/grid_001.jpg",
+      symmetry: "data/images/symmetry/symmetry_001.jpg",
+      circle: "data/images/circle/circle_001.jpg",
+      perspective: "data/images/perspective/perspective_001.jpg",
+      glyph: "data/images/glyph/glyph_001.jpg",
+    };
+    return {
+      id: `cp_${String(idx + 1).padStart(2, "0")}`,
+      code: `ST-${String(idx + 1).padStart(2, "0")}`,
+      name: `第 ${idx + 1} 站 · 新地标`,
+      location_name: "",
+      lat: "",
+      lng: "",
+      geofence_m: 85,
+      expected_mode: mode,
+      recommended_cipher: "auto",
+      difficulty: "normal",
+      sample_image: sampleMap[mode],
+      fragment_char: `密匙${idx + 1}`,
+      navigation_clue: "",
+      story_text: "",
+      next_direction_clue: "",
+    };
+  }
+
+  function rbRefreshTemplateSelect() {
+    if (!rbEls.templateSelect) return;
+    const prev = rbEls.templateSelect.value;
+    rbEls.templateSelect.innerHTML = "";
+    (campState.campaigns || []).forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.campaign_id;
+      opt.textContent = `${c.title}（${c.is_custom ? "自定义" : "内置示范"} · ${c.checkpoint_count}站）`;
+      rbEls.templateSelect.appendChild(opt);
+    });
+    if (prev && Array.from(rbEls.templateSelect.options).some((o) => o.value === prev)) {
+      rbEls.templateSelect.value = prev;
+    }
+  }
+
+  function rbRenderTopoPreview() {
+    if (!rbEls.topoSvg) return;
+    const pts = rbState.checkpoints.map((cp, idx) => ({
+      idx,
+      label: `0${idx + 1}`,
+      name: cp.name || `第${idx + 1}站`,
+      lat: cp.lat !== "" && cp.lat !== null && !Number.isNaN(Number(cp.lat)) ? Number(cp.lat) : null,
+      lng: cp.lng !== "" && cp.lng !== null && !Number.isNaN(Number(cp.lng)) ? Number(cp.lng) : null,
+      fence: Number(cp.geofence_m) || 85,
+      isMeta: false,
+    }));
+    const mLat = rbEls.metaLat && rbEls.metaLat.value !== "" ? Number(rbEls.metaLat.value) : null;
+    const mLng = rbEls.metaLng && rbEls.metaLng.value !== "" ? Number(rbEls.metaLng.value) : null;
+    pts.push({
+      idx: -1,
+      label: "★",
+      name: (rbEls.metaTitle && rbEls.metaTitle.value.trim()) || "终极汇合关",
+      lat: mLat !== null && !Number.isNaN(mLat) ? mLat : null,
+      lng: mLng !== null && !Number.isNaN(mLng) ? mLng : null,
+      fence: Number(rbEls.metaFence && rbEls.metaFence.value) || 100,
+      isMeta: true,
+    });
+
+    const W = 640, H = 190, PAD = 48;
+    const validGeo = pts.filter((p) => p.lat !== null && p.lng !== null);
+    let coords = [];
+    if (validGeo.length >= 2) {
+      const lats = validGeo.map((p) => p.lat);
+      const lngs = validGeo.map((p) => p.lng);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+      const spanLat = Math.max(0.0008, maxLat - minLat);
+      const spanLng = Math.max(0.0008, maxLng - minLng);
+      coords = pts.map((p, i) => {
+        if (p.lat === null || p.lng === null) {
+          return { ...p, x: PAD + ((W - PAD * 2) * i) / Math.max(1, pts.length - 1), y: H - 28 };
+        }
+        const x = PAD + ((p.lng - minLng) / spanLng) * (W - PAD * 2);
+        const y = H - PAD - ((p.lat - minLat) / spanLat) * (H - PAD * 2);
+        return { ...p, x, y };
+      });
+      if (rbEls.topoSummary) rbEls.topoSummary.textContent = `已接入 ${validGeo.length}/${pts.length} 个 WGS-84 实景坐标点 · 按真实方位投影`;
+    } else {
+      coords = pts.map((p, i) => ({
+        ...p,
+        x: PAD + ((W - PAD * 2) * i) / Math.max(1, pts.length - 1),
+        y: H / 2 + (i % 2 === 0 ? -18 : 18),
+      }));
+      if (rbEls.topoSummary) rbEls.topoSummary.textContent = `共 ${rbState.checkpoints.length} 站 + 1 终极关（填入 2 个以上经纬度即可切换为真实 WGS-84 拓扑投影）`;
+    }
+
+    const gridLines = [];
+    for (let x = 64; x < W; x += 64) gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="rgba(214,178,110,0.08)" stroke-width="1"/>`);
+    for (let y = 38; y < H; y += 38) gridLines.push(`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="rgba(214,178,110,0.08)" stroke-width="1"/>`);
+
+    const polyPts = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const nodesSvg = coords.map((p) => {
+      const fill = p.isMeta ? "#d6b26e" : "#111520";
+      const stroke = p.isMeta ? "#f2d9a2" : "#5eead4";
+      const textFill = p.isMeta ? "#07090d" : "#f2d9a2";
+      const r = p.isMeta ? 14 : 12;
+      const shortName = p.name.length > 8 ? p.name.slice(0, 8) + "…" : p.name;
+      return `
+        <g class="rb-topo-node" data-idx="${p.idx}" style="cursor:pointer;">
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 9}" fill="none" stroke="${stroke}" stroke-opacity="0.22" stroke-dasharray="3 3"/>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" fill="${textFill}" font-size="10.5" font-weight="700" font-family="monospace">${p.label}</text>
+          <text x="${p.x.toFixed(1)}" y="${(p.y + r + 15).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10">${shortName.replace(/</g, "&lt;")}</text>
+        </g>
+      `;
+    }).join("");
+
+    rbEls.topoSvg.innerHTML = `
+      ${gridLines.join("")}
+      <polyline points="${polyPts}" fill="none" stroke="#d6b26e" stroke-width="1.6" stroke-dasharray="5 4" stroke-opacity="0.72"/>
+      ${nodesSvg}
+    `;
+    rbEls.topoSvg.querySelectorAll(".rb-topo-node").forEach((g) => {
+      g.addEventListener("click", () => {
+        const idx = Number(g.dataset.idx);
+        if (idx >= 0 && rbEls.checkpointsList) {
+          const card = rbEls.checkpointsList.querySelector(`details[data-cp-idx="${idx}"]`);
+          if (card) {
+            card.open = true;
+            card.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
+      });
+    });
+  }
+
+  function rbRenderCheckpoints() {
+    if (!rbEls.checkpointsList) return;
+    rbEls.checkpointsList.innerHTML = "";
+    const modeOptions = [
+      ["grid", "网格立面 (grid)"],
+      ["symmetry", "中轴对称 (symmetry)"],
+      ["circle", "圆环穹顶 (circle)"],
+      ["perspective", "纵深透视 (perspective)"],
+      ["glyph", "象形汉字 (glyph)"],
+    ];
+    rbState.checkpoints.forEach((cp, idx) => {
+      const det = document.createElement("details");
+      det.className = "rb-cp-card";
+      det.dataset.cpIdx = String(idx);
+      if (idx === 0) det.open = true;
+
+      const sampleOptsHtml = rbState.sampleOptions.map((s) => `<option value="${s}" ${cp.sample_image === s ? "selected" : ""}>${s}</option>`).join("");
+      const modeOptsHtml = modeOptions.map(([val, lbl]) => `<option value="${val}" ${cp.expected_mode === val ? "selected" : ""}>${lbl}</option>`).join("");
+
+      det.innerHTML = `
+        <summary>
+          <div class="rb-cp-title-row">
+            <span class="tag tag-brass">ST-0${idx + 1}</span>
+            <span class="rb-cp-title-text">${(cp.name || `第 ${idx + 1} 站`).replace(/</g, "&lt;")}</span>
+            <span class="tag tag-teal">${cp.expected_mode || "grid"}</span>
+            <span class="section-meta">残片「${(cp.fragment_char || "").replace(/</g, "&lt;")}」</span>
+          </div>
+          <div class="rb-cp-actions">
+            <button type="button" class="btn-secondary btn-sm rb-cp-up" ${idx === 0 ? "disabled" : ""}>上移</button>
+            <button type="button" class="btn-secondary btn-sm rb-cp-down" ${idx === rbState.checkpoints.length - 1 ? "disabled" : ""}>下移</button>
+            <button type="button" class="btn-secondary btn-sm rb-cp-del" ${rbState.checkpoints.length <= 2 ? "disabled" : ""}>删除</button>
+          </div>
+        </summary>
+        <div class="rb-cp-body">
+          <div class="rb-grid-2">
+            <div class="rb-field">
+              <label>站点名称</label>
+              <input type="text" class="text-input rb-in-name" value="${String(cp.name || "").replace(/"/g, "&quot;")}" maxlength="48" />
+            </div>
+            <div class="rb-field">
+              <label>实地地标位置</label>
+              <input type="text" class="text-input rb-in-loc" value="${String(cp.location_name || "").replace(/"/g, "&quot;")}" maxlength="80" />
+            </div>
+          </div>
+          <div class="rb-grid-3">
+            <div class="rb-field">
+              <label>纬度 lat（WGS-84）</label>
+              <input type="number" step="0.000001" class="text-input rb-in-lat" value="${cp.lat ?? ""}" placeholder="31.024720" />
+            </div>
+            <div class="rb-field">
+              <label>经度 lng（WGS-84）</label>
+              <input type="number" step="0.000001" class="text-input rb-in-lng" value="${cp.lng ?? ""}" placeholder="121.430180" />
+            </div>
+            <div class="rb-field">
+              <label>围栏半径（米）& GPS 采点</label>
+              <div style="display:flex;gap:6px;">
+                <input type="number" min="20" max="500" class="text-input rb-in-fence" value="${cp.geofence_m || 85}" style="width:90px;" />
+                <button type="button" class="btn-secondary btn-brass-ghost btn-sm rb-in-gps" style="flex:1;">定位采点</button>
+              </div>
+            </div>
+          </div>
+          <div class="rb-grid-3">
+            <div class="rb-field">
+              <label>目标建筑几何模式</label>
+              <select class="text-input rb-in-mode">${modeOptsHtml}</select>
+            </div>
+            <div class="rb-field">
+              <label>过关奖励残片（字/词）</label>
+              <input type="text" class="text-input rb-in-frag" value="${String(cp.fragment_char || "").replace(/"/g, "&quot;")}" maxlength="16" />
+            </div>
+            <div class="rb-field">
+              <label>打卡实景样本图</label>
+              <select class="text-input rb-in-sample">${sampleOptsHtml}</select>
+            </div>
+          </div>
+          <div class="rb-grid-2">
+            <div class="rb-field">
+              <label>实景打卡导航线索</label>
+              <textarea class="rb-textarea rb-in-nav" maxlength="300">${String(cp.navigation_clue || "").replace(/</g, "&lt;")}</textarea>
+            </div>
+            <div class="rb-field">
+              <label>本站剧情文案 / 下站指引</label>
+              <textarea class="rb-textarea rb-in-story" maxlength="500">${String(cp.story_text || "").replace(/</g, "&lt;")}</textarea>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const stopToggle = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+      det.querySelector(".rb-cp-up").addEventListener("click", (ev) => {
+        stopToggle(ev);
+        if (idx > 0) {
+          [rbState.checkpoints[idx - 1], rbState.checkpoints[idx]] = [rbState.checkpoints[idx], rbState.checkpoints[idx - 1]];
+          rbRenderCheckpoints();
+        }
+      });
+      det.querySelector(".rb-cp-down").addEventListener("click", (ev) => {
+        stopToggle(ev);
+        if (idx < rbState.checkpoints.length - 1) {
+          [rbState.checkpoints[idx + 1], rbState.checkpoints[idx]] = [rbState.checkpoints[idx], rbState.checkpoints[idx + 1]];
+          rbRenderCheckpoints();
+        }
+      });
+      det.querySelector(".rb-cp-del").addEventListener("click", (ev) => {
+        stopToggle(ev);
+        if (rbState.checkpoints.length <= 2) return;
+        rbState.checkpoints.splice(idx, 1);
+        rbRenderCheckpoints();
+      });
+
+      const bindField = (sel, key, isSummary) => {
+        const el = det.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          cp[key] = el.value;
+          if (isSummary) {
+            const tEl = det.querySelector(".rb-cp-title-text");
+            if (tEl) tEl.textContent = cp.name || `第 ${idx + 1} 站`;
+          }
+          rbRenderTopoPreview();
+        });
+      };
+      bindField(".rb-in-name", "name", true);
+      bindField(".rb-in-loc", "location_name", false);
+      bindField(".rb-in-lat", "lat", false);
+      bindField(".rb-in-lng", "lng", false);
+      bindField(".rb-in-fence", "geofence_m", false);
+      bindField(".rb-in-mode", "expected_mode", false);
+      bindField(".rb-in-frag", "fragment_char", false);
+      bindField(".rb-in-sample", "sample_image", false);
+      bindField(".rb-in-nav", "navigation_clue", false);
+      bindField(".rb-in-story", "story_text", false);
+
+      det.querySelector(".rb-in-gps").addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          rbShowFeedback("当前浏览器不支持地理定位 API", true);
+          return;
+        }
+        showToast("正在获取当前 GPS 经纬度…");
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = Number(pos.coords.latitude.toFixed(6));
+            const lng = Number(pos.coords.longitude.toFixed(6));
+            cp.lat = lat;
+            cp.lng = lng;
+            det.querySelector(".rb-in-lat").value = String(lat);
+            det.querySelector(".rb-in-lng").value = String(lng);
+            rbRenderTopoPreview();
+            showToast(`已采集第 ${idx + 1} 站坐标：${lat}, ${lng}`);
+          },
+          () => rbShowFeedback("无法获取定位，请检查浏览器位置权限或手动输入经纬度", true),
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+
+      rbEls.checkpointsList.appendChild(det);
+    });
+    rbRenderTopoPreview();
+  }
+
+  function rbPopulateForm(def, isCustom) {
+    rbState.isCustomLoaded = Boolean(isCustom);
+    const cid = def.campaign_id || "";
+    if (rbEls.campaignId) rbEls.campaignId.value = isCustom ? cid : (cid ? `${cid}_custom` : "");
+    if (rbEls.title) rbEls.title.value = isCustom ? (def.title || "") : (def.title ? `${def.title}（自定义版）` : "");
+    if (rbEls.subtitle) rbEls.subtitle.value = def.subtitle || "";
+    if (rbEls.campus) rbEls.campus.value = def.campus || "";
+    if (rbEls.storyIntro) rbEls.storyIntro.value = def.story_intro || "";
+
+    rbState.checkpoints = (def.checkpoints || []).map((cp, idx) => ({
+      ...rbDefaultCheckpoint(idx),
+      ...cp,
+      lat: cp.lat ?? "",
+      lng: cp.lng ?? "",
+      geofence_m: cp.geofence_m || 85,
+    }));
+    if (rbState.checkpoints.length < 2) {
+      rbState.checkpoints = [rbDefaultCheckpoint(0), rbDefaultCheckpoint(1)];
+    }
+
+    const meta = def.meta_puzzle || {};
+    if (rbEls.metaTitle) rbEls.metaTitle.value = meta.title || "终极星盘汇合";
+    if (rbEls.metaAnswers) rbEls.metaAnswers.value = Array.isArray(meta.accepted_answers) ? meta.accepted_answers.join(", ") : "";
+    if (rbEls.metaLat) rbEls.metaLat.value = meta.lat ?? "";
+    if (rbEls.metaLng) rbEls.metaLng.value = meta.lng ?? "";
+    if (rbEls.metaFence) rbEls.metaFence.value = meta.geofence_m || 100;
+    if (rbEls.metaPrompt) rbEls.metaPrompt.value = meta.riddle_prompt || "";
+    if (rbEls.metaHints) rbEls.metaHints.value = Array.isArray(meta.hints) ? meta.hints.join("\n") : "";
+    if (rbEls.certTitle) rbEls.certTitle.value = meta.certificate_title || "";
+    if (rbEls.certQuote) rbEls.certQuote.value = meta.certificate_quote || "";
+
+    if (rbEls.modeBadge) {
+      rbEls.modeBadge.textContent = isCustom ? `编辑自定义路线 · ${cid}` : (cid ? `克隆自「${def.title || cid}」` : "新建自定义路线");
+    }
+    if (rbEls.deleteRouteBtn) {
+      rbEls.deleteRouteBtn.classList.toggle("hidden", !isCustom);
+    }
+    rbRenderCheckpoints();
+    rbShowFeedback("", false);
+  }
+
+  function rbCollectPayload() {
+    return {
+      campaign_id: (rbEls.campaignId && rbEls.campaignId.value || "").trim(),
+      title: (rbEls.title && rbEls.title.value || "").trim(),
+      subtitle: (rbEls.subtitle && rbEls.subtitle.value || "").trim(),
+      campus: (rbEls.campus && rbEls.campus.value || "").trim(),
+      story_intro: (rbEls.storyIntro && rbEls.storyIntro.value || "").trim(),
+      checkpoints: rbState.checkpoints.map((cp, idx) => ({
+        ...cp,
+        id: `cp_${String(idx + 1).padStart(2, "0")}`,
+        code: `ST-${String(idx + 1).padStart(2, "0")}`,
+        lat: cp.lat === "" ? null : Number(cp.lat),
+        lng: cp.lng === "" ? null : Number(cp.lng),
+        geofence_m: Number(cp.geofence_m) || 85,
+      })),
+      meta_puzzle: {
+        title: (rbEls.metaTitle && rbEls.metaTitle.value || "").trim() || "终极星盘汇合",
+        lat: rbEls.metaLat && rbEls.metaLat.value !== "" ? Number(rbEls.metaLat.value) : null,
+        lng: rbEls.metaLng && rbEls.metaLng.value !== "" ? Number(rbEls.metaLng.value) : null,
+        geofence_m: Number(rbEls.metaFence && rbEls.metaFence.value) || 100,
+        riddle_prompt: (rbEls.metaPrompt && rbEls.metaPrompt.value || "").trim(),
+        hints: (rbEls.metaHints && rbEls.metaHints.value || "").split("\n").map((s) => s.trim()).filter(Boolean),
+        accepted_answers: (rbEls.metaAnswers && rbEls.metaAnswers.value || "").split(/[,，;；\n]+/).map((s) => s.trim()).filter(Boolean),
+        certificate_title: (rbEls.certTitle && rbEls.certTitle.value || "").trim(),
+        certificate_quote: (rbEls.certQuote && rbEls.certQuote.value || "").trim(),
+      },
+    };
+  }
+
+  function initRouteBuilder() {
+    if (!rbEls.section) return;
+    rbRefreshTemplateSelect();
+    rbPopulateForm({ checkpoints: [rbDefaultCheckpoint(0), rbDefaultCheckpoint(1)] }, false);
+
+    if (rbEls.openFromLobbyBtn) {
+      rbEls.openFromLobbyBtn.addEventListener("click", () => {
+        switchTab("studio", { scrollTop: false });
+        setTimeout(() => rbEls.section.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      });
+    }
+    if (rbEls.loadTemplateBtn) {
+      rbEls.loadTemplateBtn.addEventListener("click", async () => {
+        const cid = rbEls.templateSelect && rbEls.templateSelect.value;
+        if (!cid) return;
+        try {
+          const resp = await fetch(`/api/campaigns/${encodeURIComponent(cid)}/definition`);
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.detail || "载入路线失败");
+          rbPopulateForm(data.definition || {}, Boolean(data.is_custom));
+          showToast(data.is_custom ? `已载入自定义路线「${data.definition.title}」` : `已克隆内置路线「${data.definition.title}」为草稿`);
+        } catch (err) {
+          rbShowFeedback(err.message || "载入路线配置失败", true);
+        }
+      });
+    }
+    if (rbEls.newRouteBtn) {
+      rbEls.newRouteBtn.addEventListener("click", () => {
+        rbPopulateForm({ checkpoints: [rbDefaultCheckpoint(0), rbDefaultCheckpoint(1)] }, false);
+        showToast("已切换为空白自定义路线草稿");
+      });
+    }
+    if (rbEls.addCheckpointBtn) {
+      rbEls.addCheckpointBtn.addEventListener("click", () => {
+        if (rbState.checkpoints.length >= 8) {
+          rbShowFeedback("单条路线最多支持 8 个定向站点", true);
+          return;
+        }
+        rbState.checkpoints.push(rbDefaultCheckpoint(rbState.checkpoints.length));
+        rbRenderCheckpoints();
+      });
+    }
+    if (rbEls.exportJsonBtn) {
+      rbEls.exportJsonBtn.addEventListener("click", () => {
+        const payload = rbCollectPayload();
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${payload.campaign_id || "custom_route"}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        showToast("已导出路线 JSON 配置文件");
+      });
+    }
+    if (rbEls.importJsonBtn && rbEls.importFileInput) {
+      rbEls.importJsonBtn.addEventListener("click", () => {
+        rbEls.importFileInput.value = "";
+        rbEls.importFileInput.click();
+      });
+      rbEls.importFileInput.addEventListener("change", async () => {
+        const f = rbEls.importFileInput.files && rbEls.importFileInput.files[0];
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          rbPopulateForm(parsed, false);
+          showToast(`已导入路线 JSON「${parsed.title || f.name}」`);
+        } catch (_) {
+          rbShowFeedback("JSON 文件解析失败，请确认格式合法", true);
+        }
+      });
+    }
+    if (rbEls.savePublishBtn) {
+      rbEls.savePublishBtn.addEventListener("click", async () => {
+        rbShowFeedback("", false);
+        const payload = rbCollectPayload();
+        rbEls.savePublishBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/campaigns/custom", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.detail || "保存失败");
+          if (Array.isArray(data.campaigns)) {
+            campState.campaigns = data.campaigns;
+            rbRefreshTemplateSelect();
+            const created = campState.campaigns.find((c) => c.campaign_id === data.campaign_id);
+            if (created) renderLobby(created);
+          }
+          rbPopulateForm(data.definition || payload, true);
+          rbShowFeedback(`路线「${data.definition.title}」已保存并热发布至闯关大厅！可立即切换至「城市定向闯关」开玩。`, false);
+          showToast("自定义路线已发布至闯关大厅");
+        } catch (err) {
+          rbShowFeedback(err.message || "保存自定义路线失败", true);
+        } finally {
+          rbEls.savePublishBtn.disabled = false;
+        }
+      });
+    }
+    if (rbEls.deleteRouteBtn) {
+      rbEls.deleteRouteBtn.addEventListener("click", async () => {
+        const cid = (rbEls.campaignId && rbEls.campaignId.value || "").trim();
+        if (!cid || !rbState.isCustomLoaded) return;
+        if (!window.confirm(`确认删除自定义路线「${cid}」？删除后将从闯关大厅移除。`)) return;
+        try {
+          const resp = await fetch(`/api/campaigns/custom/${encodeURIComponent(cid)}`, { method: "DELETE" });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.detail || "删除失败");
+          if (Array.isArray(data.campaigns)) {
+            campState.campaigns = data.campaigns;
+            rbRefreshTemplateSelect();
+            if (campState.campaigns.length) renderLobby(campState.campaigns[0]);
+          }
+          rbPopulateForm({ checkpoints: [rbDefaultCheckpoint(0), rbDefaultCheckpoint(1)] }, false);
+          rbShowFeedback(`已删除自定义路线「${cid}」`, false);
+        } catch (err) {
+          rbShowFeedback(err.message || "删除路线失败", true);
+        }
+      });
+    }
+    [rbEls.metaTitle, rbEls.metaLat, rbEls.metaLng, rbEls.metaFence].forEach((el) => {
+      if (el) el.addEventListener("input", rbRenderTopoPreview);
+    });
   }
 
   bootstrap();
