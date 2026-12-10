@@ -115,8 +115,8 @@ else
 fi
 args=(
     --pairs "$train" --image-root "$root" --output-dir "$run/adapter"
-    --device "$device" --epochs "$epochs" --batch-size "$batch" --gradient-accumulation-steps 2
-    --learning-rate 1.5e-4 --rank 16 --alpha 32 --lora-scope "$lora_scope" --use-rslora
+    --device "$device" --epochs "$epochs" --batch-size "$batch" --gradient-accumulation-steps "$grad_accum"
+    --learning-rate "$lr" --rank 16 --alpha 32 --lora-scope "$lora_scope" --use-rslora
 )
 if [[ "$use_dora" == 1 ]]; then args+=(--use-dora); fi
 if [[ "$mode" != smoke ]]; then
