@@ -815,7 +815,7 @@ class OrientalBaguaArchitectureCipher(CipherPlugin):
         ]
         solution_steps = [
             f"1. 读取照片象形印章「{glyph_char}」({stroke_count}画)与左侧楼层刻度 R={rows}，得天干行步长 dr = (({stroke_count}+{rows}) mod 5) + 1 = {dr}。",
-            f"2. 读取照片罗盘长针钟点 {clock_hour} 与朱红方位星「{compass_label}」(序数 {compass_idx})，得地支列步长 dc = (({clock_hour}+{compass_idx}) mod 5) + 1 = {dc}。",
+            f"2. 读取照片罗盘长针钟点 {clock_hour} 与朱红方位星「{compass_label}」(序数 {compass_idx})，得地支列步长 dc = (({clock_hour}+{compass_idx}) mod 2) + 1 = {dc}。",
             f"3. 观察朱红破缺圈位于中轴 {'右翼（阳 ☉，行减 dr、列减 dc 模 6）' if direction > 0 else '左翼（阴 ☽，行加 dr、列加 dc 模 6）'}。",
             f"4. 将四枚朱砂印章 {', '.join(s['label'] for s in seals)} 在 6×6 星宿矩阵中归位，依次读出四字成语「{answer}」。",
         ]
@@ -844,7 +844,7 @@ class OrientalBaguaArchitectureCipher(CipherPlugin):
                 },
                 "feature_clues": [
                     {"icon": "干", "title": "维度一 · 象形印章与刻度 (dr)", "desc": "dr = ((右上角象形印章笔画 + 左侧金色刻度层数 R) mod 5) + 1"},
-                    {"icon": "支", "title": "维度二 · 实景星宿罗盘 (dc)", "desc": "dc = ((金色长针钟点 1~12 + 朱红方位星序数 0~7) mod 5) + 1"},
+                    {"icon": "支", "title": "维度二 · 实景星宿罗盘 (dc)", "desc": "dc = ((金色长针钟点 1~12 + 朱红方位星序数 0~7) mod 2) + 1"},
                     {"icon": "☯", "title": "维度三 · 朱红破缺取景圈", "desc": "红圈在右翼（阳 ☉）→ 减 (dr,dc)；左翼（阴 ☽）→ 加 (dr,dc) 模 6"},
                 ],
                 "photo_metrics_hidden_for_audit": {
