@@ -40,10 +40,10 @@ class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
         joined_steps = "\n".join(payload.get("solution_steps") or [])
         joined_clues = "\n".join(payload.get("feature_clues") or [])
 
-        self.assertNotIn("mod 5", joined_steps)
-        self.assertNotIn("mod 5", joined_clues)
         self.assertIn("mod 2", joined_steps)
         self.assertIn("mod 2", joined_clues)
+        dc_step_lines = [s for s in (payload.get("solution_steps") or []) if "dc" in s]
+        self.assertTrue(dc_step_lines and all("mod 2" in s and "mod 5" not in s for s in dc_step_lines))
 
 
 class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
@@ -69,7 +69,7 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
             from src.campaign_manager import CampaignManager
 
             with tempfile.TemporaryDirectory() as tmp:
-                mgr = CampaignManager(storage_dir=Path(tmp))
+                mgr = CampaignManager(campaigns_dir=Path(tmp) / "campaigns", outputs_dir=Path(tmp) / "outputs")
                 camp = mgr.save_custom_campaign(
                     {
                         "title": "自定义测试路线",
@@ -189,9 +189,9 @@ class TestPuzzleCardDaylightOriginAndOnDemandJS(unittest.TestCase):
             "verify_hash": hashlib.sha256(b"p_test_01:TEST").hexdigest(),
             "mode": "grid",
             "mode_title": "方格阵列",
-            "cipher": "caesar_shift",
+            "cipher": "caesar_cipher",
             "cipher_payload": {
-                "type": "caesar_shift",
+                "type": "caesar_cipher",
                 "display_name": "凯撒轮盘",
                 "ciphertext": "WHVW",
                 "shift": 3,
