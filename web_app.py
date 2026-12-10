@@ -325,16 +325,23 @@ class InferenceLimiter:
 
 
 class SafeOutputsStaticFiles(StaticFiles):
-    """Serve generated HTML cards & diagnostic images while blocking sensitive JSON/JSONL records."""
+    """Serve only allowlisted public cards/images while strictly blocking private keys, certs, logs & JSON."""
 
-    BLOCKED_SUFFIXES = (".json", ".jsonl")
+    ALLOWED_SUFFIXES = (".html", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".css", ".js")
+    BLOCKED_SEGMENTS = {"certs", ".private", "sessions", "campaigns", "logs"}
 
     async def get_response(self, path: str, scope) -> Any:
-        lowered = str(path or "").strip().lower()
-        if any(lowered.endswith(ext) for ext in self.BLOCKED_SUFFIXES):
+        norm = str(path or "").strip().replace("\\", "/").lstrip("/")
+        parts = [p.lower() for p in norm.split("/") if p]
+        lowered = norm.lower()
+        if (
+            not parts
+            or any(p.startswith(".") or p in self.BLOCKED_SEGMENTS for p in parts)
+            or not any(lowered.endswith(ext) for ext in self.ALLOWED_SUFFIXES)
+        ):
             return JSONResponse(
                 status_code=403,
-                content={"detail": "禁止通过静态目录直接访问谜题答案或会话 JSON 文件。"},
+                content={"detail": "禁止通过静态目录直接访问私有产物、证书密钥或会话数据。"},
             )
         return await super().get_response(path, scope)
 
@@ -1917,10 +1924,11 @@ def main() -> int:
         ssl_kwargs["ssl_certfile"] = str(Path(args.ssl_certfile).expanduser().resolve())
         ssl_kwargs["ssl_keyfile"] = str(Path(args.ssl_keyfile).expanduser().resolve())
     elif args.https:
-        cert_p, key_p = _ensure_self_signed_lan_cert(DEFAULT_OUTPUTS_DIR / "certs")
+        private_certs_dir = PROJECT_ROOT / ".private" / "certs"
+        cert_p, key_p = _ensure_self_signed_lan_cert(private_certs_dir)
         ssl_kwargs["ssl_certfile"] = str(cert_p)
         ssl_kwargs["ssl_keyfile"] = str(key_p)
-        print(f"[城隅几何眼] 已启用局域网 HTTPS 自签名证书：{cert_p}")
+        print(f"[城隅几何眼] 已启用局域网 HTTPS 自签名证书（私有目录）：{cert_p}")
 
     print(
         f"[城隅几何眼] 设备={info['device']} | LoRA={info['clip_lora_name']} | "

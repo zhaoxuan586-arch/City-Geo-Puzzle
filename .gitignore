@@ -10,6 +10,7 @@ __pycache__/
 
 # Runtime Outputs & Caches
 outputs/
+.private/
 data/.eastern_addon_state.json
 data/.shanghai_sjtu_addon_state.json
 data/kb/.embeddings_cache/

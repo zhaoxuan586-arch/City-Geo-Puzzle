@@ -286,20 +286,25 @@ def extract_multifeature_profile(
     h, w = image_bgr.shape[:2]
     lines = list(wireframe_lines) if wireframe_lines else detect_opencv_lines(image_bgr)
 
-    # 1) Grid dimension — clamped to unmistakable 2..5 countable bays + facade bbox
+    # 1) Grid dimension — reuse primary analysis metrics first, then call real analyzer with valid signature
     raw_rows, raw_cols, grid_rel = 3, 4, False
-    try:
-        g_res = analyze_grid(image_bgr)
-        gm = g_res.get("metrics") or {}
-        if gm.get("rows") and gm.get("cols"):
-            raw_rows = int(gm["rows"])
-            raw_cols = int(gm["cols"])
-            grid_rel = bool(gm.get("reliable", False))
-    except Exception:
-        pass
+    grid_source = "preset_fallback"
     if base_metrics.get("rows") and base_metrics.get("cols"):
         raw_rows = int(base_metrics["rows"])
         raw_cols = int(base_metrics["cols"])
+        grid_rel = bool(base_metrics.get("reliable", True))
+        grid_source = "photo_detected" if grid_rel else "preset_fallback"
+    else:
+        try:
+            g_res = analyze_grid(image_bgr, None, lines)
+            gm = g_res.get("metrics") or {}
+            if gm.get("rows") and gm.get("cols"):
+                raw_rows = int(gm["rows"])
+                raw_cols = int(gm["cols"])
+                grid_rel = bool(gm.get("reliable", False))
+                grid_source = "photo_detected" if grid_rel else "preset_fallback"
+        except Exception:
+            pass
     grid_rows = _compress_countable_grid(raw_rows, 2, 5)
     grid_cols = _compress_countable_grid(raw_cols, 2, 5)
     bbox_norm = _estimate_facade_bbox_norm(lines, w, h)
@@ -309,31 +314,64 @@ def extract_multifeature_profile(
         estimate_symmetry_axis_x,
     )
 
-    # 2) Symmetry dimension + exact break location
+    # 2) Symmetry dimension + exact break location (reuse primary metrics or compute OpenCV mirror score)
     sym_score = 0.72
-    axis_x = estimate_symmetry_axis_x(image_bgr)
+    sym_rel = False
+    sym_source = "preset_fallback"
+    axis_x = base_metrics.get("symmetry_axis_x")
+    if axis_x is None:
+        axis_x = estimate_symmetry_axis_x(image_bgr)
     if axis_x is None:
         axis_x = 0.50
-    try:
-        s_res = analyze_symmetry(image_bgr)
-        sm = s_res.get("metrics") or {}
-        if sm.get("symmetry_score") is not None:
-            sym_score = float(sm["symmetry_score"])
-    except Exception:
-        pass
+    else:
+        sym_source = "photo_detected"
+    if base_metrics.get("symmetry_score") is not None:
+        sym_score = float(base_metrics["symmetry_score"])
+        sym_rel = bool(base_metrics.get("reliable", sym_score >= 0.6))
+        sym_source = "photo_detected"
+    else:
+        try:
+            gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+            small = cv2.resize(gray, (128, 128), interpolation=cv2.INTER_AREA).astype(np.float32)
+            ax_px = max(16, min(112, int(round(float(axis_x) * 128))))
+            half = min(ax_px, 128 - ax_px)
+            if half >= 16:
+                left = small[:, ax_px - half : ax_px]
+                right = np.fliplr(small[:, ax_px : ax_px + half])
+                diff = float(np.mean(np.abs(left - right)) / 255.0)
+                sym_score = max(0.0, min(1.0, 1.0 - diff * 1.6))
+                sym_rel = sym_score >= 0.58
+                sym_source = "photo_detected"
+        except Exception:
+            pass
     break_side, break_ratio, break_pt_norm = _estimate_break_side_and_point(image_bgr, float(axis_x))
 
-    # 3) Perspective & depth strata dimension (snapped cleanly away from 1/3 borders)
+    # 3) Perspective & depth strata dimension — reuse primary VP or call analyze_perspective(image_bgr, lines)
     vx_raw, vy_raw = 0.50, 0.44
-    try:
-        p_res = analyze_perspective(image_bgr)
-        pm = p_res.get("metrics") or {}
-        vp = pm.get("vanishing_point")
-        if isinstance(vp, (list, tuple)) and len(vp) >= 2:
-            vx_raw = max(0.10, min(0.90, float(vp[0]) / max(1, w)))
-            vy_raw = max(0.10, min(0.90, float(vp[1]) / max(1, h)))
-    except Exception:
-        pass
+    vp_rel = False
+    vp_source = "preset_fallback"
+    vp_candidate = base_metrics.get("vanishing_point")
+    if isinstance(vp_candidate, (list, tuple)) and len(vp_candidate) >= 2 and bool(base_metrics.get("reliable", True)):
+        vx_val, vy_val = float(vp_candidate[0]), float(vp_candidate[1])
+        # Support both pixel coordinates and already-normalized [0..1] coordinates
+        vx_raw = vx_val if 0.0 <= vx_val <= 1.0 and 0.0 <= vy_val <= 1.0 else vx_val / max(1, w)
+        vy_raw = vy_val if 0.0 <= vx_val <= 1.0 and 0.0 <= vy_val <= 1.0 else vy_val / max(1, h)
+        vx_raw = max(0.01, min(0.99, vx_raw))
+        vy_raw = max(0.01, min(0.99, vy_raw))
+        vp_rel = True
+        vp_source = "photo_detected"
+    else:
+        try:
+            p_res = analyze_perspective(image_bgr, lines)
+            pm = p_res.get("metrics") or {}
+            vp = pm.get("vanishing_point")
+            if isinstance(vp, (list, tuple)) and len(vp) >= 2:
+                vx_raw = max(0.01, min(0.99, float(vp[0]) / max(1, w)))
+                vy_raw = max(0.01, min(0.99, float(vp[1]) / max(1, h)))
+                vp_rel = bool(pm.get("reliable", False))
+                vp_source = "photo_detected" if vp_rel else "preset_fallback"
+        except Exception:
+            pass
     vp_zone, vp_zone_label, compass_idx, vp_norm = _vp_to_zone_and_compass(vx_raw, vy_raw)
 
     depth_layers = 3
@@ -345,18 +383,42 @@ def extract_multifeature_profile(
         pass
     depth_markers_norm = _build_depth_markers(depth_layers, vp_norm)
 
-    # 4) Circle / dominant angle dimension
+    # 4) Circle / dominant angle dimension — call analyze_circle_angle(image_bgr, lines) and read angle_deg
     spoke_count = 0
     dom_angle = _dominant_architectural_angle(lines, w, h)
-    try:
-        c_res = analyze_circle_angle(image_bgr)
-        cm = c_res.get("metrics") or {}
-        if cm.get("spoke_count"):
-            spoke_count = int(cm["spoke_count"])
-        if cm.get("pointer_angle_deg") is not None:
-            dom_angle = float(cm["pointer_angle_deg"]) % 180.0
-    except Exception:
-        pass
+    circle_rel = False
+    circle_source = "preset_fallback"
+    circle_mode = "line_fallback"
+    if base_metrics.get("spoke_count") or base_metrics.get("angle_deg") is not None:
+        if base_metrics.get("spoke_count"):
+            spoke_count = int(base_metrics["spoke_count"])
+            circle_mode = "spokes"
+        if base_metrics.get("angle_deg") is not None:
+            dom_angle = float(base_metrics["angle_deg"]) % 180.0
+            circle_mode = "pointer"
+        elif base_metrics.get("pointer_angle_deg") is not None:
+            dom_angle = float(base_metrics["pointer_angle_deg"]) % 180.0
+            circle_mode = "pointer"
+        circle_rel = bool(base_metrics.get("reliable", True))
+        circle_source = "photo_detected" if circle_rel else "preset_fallback"
+    else:
+        try:
+            c_res = analyze_circle_angle(image_bgr, lines)
+            cm = c_res.get("metrics") or {}
+            if cm.get("spoke_count"):
+                spoke_count = int(cm["spoke_count"])
+                circle_mode = "spokes"
+            angle_val = cm.get("angle_deg")
+            if angle_val is None:
+                angle_val = cm.get("pointer_angle_deg")
+            if angle_val is not None:
+                dom_angle = float(angle_val) % 180.0
+                circle_mode = "pointer"
+            circle_rel = bool(cm.get("reliable", False))
+            if circle_rel:
+                circle_source = "photo_detected"
+        except Exception:
+            pass
     if spoke_count <= 0:
         spoke_count = max(4, min(12, int(round(dom_angle / 15.0)) % 9 + 4))
     clock_hour = max(1, min(12, int(round((dom_angle * 2.0) / 30.0)) % 12 or 12))
@@ -372,6 +434,7 @@ def extract_multifeature_profile(
             g_list = []
     top_char = str(g_list[0]["char"]) if g_list else "门"
     top_score = float(g_list[0].get("score", 0.50)) if g_list else 0.50
+    glyph_source = "photo_detected" if g_list and top_score >= 0.45 else "preset_fallback"
     skeleton_segs = _extract_top_skeleton_segments(lines, w, h, max_segments=10)
 
     return {
@@ -379,11 +442,14 @@ def extract_multifeature_profile(
             "rows": grid_rows,
             "cols": grid_cols,
             "reliable": grid_rel,
+            "source": grid_source,
             "bbox_norm": bbox_norm,
         },
         "symmetry": {
             "score": round(sym_score, 4),
             "axis_x": round(float(axis_x), 4),
+            "reliable": sym_rel,
+            "source": sym_source,
             "break_side": break_side,
             "break_ratio": break_ratio,
             "break_pt_norm": break_pt_norm,
@@ -393,6 +459,8 @@ def extract_multifeature_profile(
             "vp_norm": vp_norm,
             "vp_zone": vp_zone,
             "vp_zone_label": vp_zone_label,
+            "reliable": vp_rel,
+            "source": vp_source,
             "compass_idx": compass_idx,
             "compass_label": COMPASS_8[compass_idx],
             "depth_layers": depth_layers,
@@ -403,11 +471,22 @@ def extract_multifeature_profile(
             "dominant_angle_deg": round(dom_angle, 1),
             "clock_hour": clock_hour,
             "element": elem,
+            "reliable": circle_rel,
+            "detection_mode": circle_mode,
+            "source": circle_source,
         },
         "glyph": {
             "char": top_char,
             "stroke_count": GLYPH_STROKE_COUNTS.get(top_char, 4),
             "score": round(top_score, 3),
+            "source": glyph_source,
             "skeleton_segments_norm": skeleton_segs,
+        },
+        "feature_sources": {
+            "grid": grid_source,
+            "symmetry": sym_source,
+            "perspective": vp_source,
+            "circle_angle": circle_source,
+            "glyph": glyph_source,
         },
     }
