@@ -22,6 +22,7 @@ if ! "$python" -c "import fastapi, uvicorn, multipart" >/dev/null 2>&1; then
 fi
 
 port="8000"
+scheme="http"
 prev=""
 for arg in "$@"; do
     if [[ "$prev" == "--port" ]]; then
@@ -32,6 +33,7 @@ for arg in "$@"; do
     case "$arg" in
         --port) prev="--port" ;;
         --port=*) port="${arg#--port=}" ;;
+        --https|--ssl-certfile|--ssl-certfile=*) scheme="https" ;;
     esac
 done
 
@@ -57,8 +59,11 @@ echo "================================================================"
 echo "  城隅几何眼 · 实景出题工坊（本地 Web 工作台）"
 echo "----------------------------------------------------------------"
 echo "  Python 环境 : $python"
-echo "  本机访问地址: http://127.0.0.1:${port}"
-echo "  局域网地址  : http://${lan_ip}:${port}  (手机同 Wi-Fi 可直接访问)"
+echo "  本机访问地址: ${scheme}://127.0.0.1:${port}"
+echo "  局域网地址  : ${scheme}://${lan_ip}:${port}  (手机同 Wi-Fi 可直接访问)"
+if [[ "$scheme" == "http" ]]; then
+    echo "  提示        : 户外手机使用 GPS/PWA 请加 --https 参数启动"
+fi
 echo "================================================================"
 
 exec "$python" -u "$root/web_app.py" "$@"
