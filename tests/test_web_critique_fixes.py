@@ -276,6 +276,204 @@ class TestLazyPipelineDecisionAndStaticContracts(unittest.TestCase):
         self.assertIn("--https", run_sh)
         self.assertIn("--ssl-certfile", run_sh)
 
+        web_src = (ROOT / "web_app.py").read_text(encoding="utf-8")
+        self.assertIn('PROJECT_ROOT / ".private" / "certs"', web_src)
+        self.assertNotIn('DEFAULT_OUTPUTS_DIR / "certs"', web_src)
+        self.assertIn("ALLOWED_SUFFIXES", web_src)
+
+
+class TestAuditFixesBatch1And2And3(unittest.TestCase):
+    def test_multifeature_perspective_samples_separate_left_and_right(self) -> None:
+        import cv2
+        import numpy as np
+        from src.multifeature_extractor import extract_multifeature_profile
+
+        p1 = ROOT / "data/images/perspective/perspective_001.jpg"
+        p2 = ROOT / "data/images/perspective/perspective_002.jpg"
+        if p1.is_file() and p2.is_file():
+            prof1 = extract_multifeature_profile(cv2.imread(str(p1)))
+            prof2 = extract_multifeature_profile(cv2.imread(str(p2)))
+            self.assertEqual(prof1["perspective"]["vp_zone"], 4)
+            self.assertEqual(prof1["perspective"]["vp_zone_label"], "左中")
+            self.assertTrue(prof1["perspective"]["reliable"])
+            self.assertEqual(prof1["feature_sources"]["perspective"], "photo_detected")
+
+            self.assertEqual(prof2["perspective"]["vp_zone"], 6)
+            self.assertEqual(prof2["perspective"]["vp_zone_label"], "右中")
+            self.assertTrue(prof2["perspective"]["reliable"])
+            self.assertEqual(prof2["feature_sources"]["perspective"], "photo_detected")
+
+        blank = np.full((300, 400, 3), 180, dtype=np.uint8)
+        prof_blank = extract_multifeature_profile(blank)
+        self.assertFalse(prof_blank["perspective"]["reliable"])
+        self.assertEqual(prof_blank["feature_sources"]["perspective"], "preset_fallback")
+
+    def test_literary_excerpt_anti_spoiler_seals_overlapping_answer(self) -> None:
+        from src.puzzle_card import render_puzzle_card_html
+
+        puzzle = {
+            "puzzle_id": "p_spoiler_test",
+            "riddle_title": "星战防剧透测试",
+            "riddle_body": "请解开 5x5 星战棋盘",
+            "answer": "床前明月光",
+            "verify_hash": hashlib.sha256("p_spoiler_test:床前明月光".encode("utf-8")).hexdigest(),
+            "mode": "grid",
+            "mode_title": "方格阵列",
+            "cipher": "caesar_cipher",
+            "literature": {
+                "author": "李白",
+                "work": "《静夜思》",
+                "excerpt": "床前明月光，疑是地上霜。",
+            },
+            "cipher_payload": {"type": "caesar_cipher", "ciphertext": "ABCD", "shift": 1},
+            "hints": ["提示一"],
+        }
+        html = render_puzzle_card_html(puzzle)
+        unlock_idx = html.index('id="unlockPanel"')
+        pre_solve_html = html[:unlock_idx]
+        post_solve_html = html[unlock_idx:]
+        self.assertNotIn("床前明月光", pre_solve_html)
+        self.assertIn("lit-quote-sealed", pre_solve_html)
+        self.assertIn("床前明月光", post_solve_html)
+
+    def test_official_mode_idempotency_and_unlocked_inference(self) -> None:
+        import threading
+        import time
+
+        injected_stub = False
+        if "fastapi" not in sys.modules:
+            try:
+                __import__("fastapi")
+            except ModuleNotFoundError:
+                stub = types.ModuleType("fastapi")
+
+                class _HTTPException(Exception):
+                    def __init__(self, status_code: int = 400, detail: str = ""):
+                        super().__init__(detail)
+                        self.status_code = status_code
+                        self.detail = detail
+
+                stub.HTTPException = _HTTPException
+                sys.modules["fastapi"] = stub
+                injected_stub = True
+
+        try:
+            from src.campaign_manager import CampaignManager
+
+            with tempfile.TemporaryDirectory() as tmp:
+                mgr = CampaignManager(
+                    campaigns_dir=Path(tmp) / "campaigns",
+                    outputs_dir=Path(tmp) / "outputs",
+                )
+                camp = mgr.save_custom_campaign(
+                    {
+                        "title": "正式赛并发与幂等测试",
+                        "checkpoints": [
+                            {
+                                "name": "第一站",
+                                "expected_mode": "grid",
+                                "location_name": "图书馆",
+                                "clue": "拍立面",
+                                "fragment_char": "思",
+                            },
+                            {
+                                "name": "第二站",
+                                "expected_mode": "symmetry",
+                                "location_name": "校门",
+                                "clue": "拍中轴",
+                                "fragment_char": "源",
+                            },
+                        ],
+                        "meta_puzzle": {
+                            "title": "终局",
+                            "riddle_prompt": "合二字",
+                            "accepted_answers": ["思源"],
+                        },
+                    }
+                )
+                cid = camp["campaign_id"]
+                off_sess = mgr.start_session(cid, "正式参赛队", session_mode="official")
+                prac_sess = mgr.start_session(cid, "演练测试队", session_mode="practice")
+                self.assertEqual(off_sess["session_mode"], "official")
+                self.assertEqual(prac_sess["session_mode"], "practice")
+
+                dummy_img = Path(tmp) / "real.jpg"
+                dummy_img.write_bytes(b"\xff\xd8\xff\xd9")
+
+                started_evt = threading.Event()
+                release_evt = threading.Event()
+                gen_calls = []
+
+                class _SlowService:
+                    def verify_checkin_geometry(self, **kwargs):
+                        return {"strict_passed": True, "passed": True, "clip_predicted_mode": "grid"}
+
+                    def generate_puzzle(self, **kwargs):
+                        gen_calls.append(1)
+                        started_evt.set()
+                        release_evt.wait(timeout=2.0)
+                        return {
+                            "puzzle_id": "pid_unique_1",
+                            "card_url": "/outputs/pid_unique_1.html",
+                            "cipher": "facade_star_battle",
+                            "mode": "grid",
+                        }
+
+                svc = _SlowService()
+                with self.assertRaises(Exception):
+                    mgr.checkin_stage(
+                        off_sess["session_id"],
+                        puzzle_service=svc,
+                        image_path=dummy_img,
+                        source_rel_path="real.jpg",
+                        is_sample=True,
+                    )
+
+                result_holder: dict[str, object] = {}
+
+                def _worker() -> None:
+                    result_holder["res"] = mgr.checkin_stage(
+                        off_sess["session_id"],
+                        puzzle_service=svc,
+                        image_path=dummy_img,
+                        source_rel_path="real.jpg",
+                        is_sample=False,
+                    )
+
+                t = threading.Thread(target=_worker)
+                t.start()
+                self.assertTrue(started_evt.wait(timeout=2.0))
+                t0 = time.monotonic()
+                other_view = mgr.get_session(prac_sess["session_id"])
+                read_dt = time.monotonic() - t0
+                self.assertEqual(other_view["session_id"], prac_sess["session_id"])
+                self.assertLess(read_dt, 0.5)
+                release_evt.set()
+                t.join(timeout=2.0)
+                first_res = result_holder["res"]
+                self.assertTrue(first_res["passed"])
+                self.assertEqual(len(gen_calls), 1)
+
+                second_res = mgr.checkin_stage(
+                    off_sess["session_id"],
+                    puzzle_service=svc,
+                    image_path=dummy_img,
+                    source_rel_path="real.jpg",
+                    is_sample=False,
+                )
+                self.assertTrue(second_res["passed"])
+                self.assertTrue(second_res.get("idempotent"))
+                self.assertEqual(second_res["puzzle"]["puzzle_id"], "pid_unique_1")
+                self.assertEqual(len(gen_calls), 1)
+
+                lb_off = mgr.get_leaderboard(cid, session_mode="official")
+                lb_prac = mgr.get_leaderboard(cid, session_mode="practice")
+                self.assertEqual(lb_off["active_teams"], 1)
+                self.assertEqual(lb_prac["active_teams"], 1)
+        finally:
+            if injected_stub:
+                sys.modules.pop("fastapi", None)
+
 
 if __name__ == "__main__":
     unittest.main()
