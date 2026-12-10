@@ -31,8 +31,8 @@
 建议 **Python 3.10 或 3.11**。克隆仓库后先建虚拟环境，安装匹配平台的 PyTorch / torchvision，再安装项目依赖：
 
 ```bash
-git clone <仓库地址>
-cd City-Geo-Puzzl
+git clone git@github.com:zhaoxuan586-arch/City-Geo-Puzzle.git
+cd City-Geo-Puzzle
 
 python3.11 -m venv .venv
 source .venv/bin/activate
