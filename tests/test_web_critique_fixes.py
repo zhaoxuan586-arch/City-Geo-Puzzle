@@ -551,7 +551,7 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
 
             with tempfile.TemporaryDirectory() as tmp:
                 mgr = CampaignManager(
-                    campaigns_dir=ROOT / "campaigns",
+                    campaigns_dir=ROOT / "data" / "campaigns",
                     outputs_dir=Path(tmp),
                 )
                 cid = mgr.list_campaigns()[0]["campaign_id"]
@@ -635,15 +635,16 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
         exec(compile(ast.Module(body=[fn_node], type_ignores=[]), "web_app.py", "exec"), ns)
         sym_fn = ns["_analyze_symmetry_opencv_fallback"]
 
-        # Build a symmetric bright facade with a DARK textured anomaly on the RIGHT half
-        img = np.full((256, 256, 3), 210, dtype=np.uint8)
-        for x in (32, 64, 96):
-            cv2.rectangle(img, (x, 40), (x + 16, 210), (150, 150, 150), 2)
-            mx = 256 - x - 16
-            cv2.rectangle(img, (mx, 40), (mx + 16, 210), (150, 150, 150), 2)
-        cv2.rectangle(img, (165, 90), (225, 165), (25, 25, 25), -1)
-        cv2.line(img, (165, 90), (225, 165), (240, 240, 240), 2)
-        cv2.line(img, (225, 90), (165, 165), (240, 240, 240), 2)
+        # Build a strongly symmetric architectural facade with a DARK textured anomaly on the RIGHT half
+        img = np.full((256, 256, 3), 215, dtype=np.uint8)
+        cv2.rectangle(img, (24, 24), (232, 232), (80, 80, 80), 4)
+        for x in (36, 68, 100):
+            cv2.rectangle(img, (x, 40), (x + 20, 216), (90, 90, 90), -1)
+            mx = 256 - x - 20
+            cv2.rectangle(img, (mx, 40), (mx + 20, 216), (90, 90, 90), -1)
+        cv2.rectangle(img, (176, 102), (210, 148), (20, 20, 20), -1)
+        cv2.line(img, (176, 102), (210, 148), (240, 240, 240), 2)
+        cv2.line(img, (210, 102), (176, 148), (240, 240, 240), 2)
 
         sym_res = sym_fn(img)
         self.assertEqual(sym_res["metrics"]["anomaly_side"], "right")
