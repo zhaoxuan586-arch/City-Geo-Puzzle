@@ -40,21 +40,22 @@
 
 ### 2.1 建筑几何视觉数据集（用于 Chinese-CLIP LoRA 微调）
 
-- **总规模**：**490 张**真实建筑摄影照片（RGB JPEG，长边 ≤ 1024px，宽/高 ≥ 320px，平均分辨率 `927 × 815 px`）。
-  - 初始通用子集：270 张（训练 216 / 验证 54）
-  - 新增东方传统建筑与日常校园/街景子集（`add_eastern_dataset.py`）：220 张（训练 176 / 验证 44），来自 Wikimedia Commons 与 Openverse 开放许可图库（CC BY-SA 4.0/2.0/3.0、CC0、Public Domain 等）。
-- **防泄漏校验**：全局 MD5 与 SHA-256 严格去重，训练集与验证集跨集合重复图为 **0 张**。
-- **数据集切分与多标签文件**：
-  - 单标签图文对：`data/train_pairs.jsonl`（392 条，80%）/ `data/val_pairs.jsonl`（98 条，20%）
-  - 多标签图文对（`src/build_multilabel_dataset.py --clip-lora run-v2-cls`）：`data/train_multilabel.jsonl`（392 条，其中双标签 6 条 / 1.5%）/ `data/val_multilabel.jsonl`（98 条，其中双标签 14 条 / 14.3%）
+- **总规模**：**916 张**真实建筑摄影照片（RGB JPEG，长边 ≤ 1024px，宽/高 ≥ 320px，平均分辨率 `938 × 796 px`，完整统计见 `data/dataset_summary.txt`，版权署名见根目录 `ATTRIBUTIONS.md`）。
+  - 初始通用子集：270 张
+  - 东方传统建筑与日常校园/街景子集（`add_eastern_dataset.py`）：220 张
+  - 上海与交大校园/周边专题子集（`add_shanghai_sjtu_dataset.py`）：426 张（交大校园 41 / 上海高校 46 / 交大周边 76 / 上海街道 54 / 上海地标与地铁 209）
+- **防泄漏校验**：全局 MD5 / SHA-256 精确去重 + 64-bit dHash 感知去重，训练集与验证集跨集合重复图为 **0 张**。
+- **数据集切分**：
+  - 单标签图文对：`data/train_pairs.jsonl`（733 条，80.0%）/ `data/val_pairs.jsonl`（183 条，20.0%）
+  - 多标签图文对：`data/train_multilabel.jsonl` / `data/val_multilabel.jsonl`
 
-| 几何类别 | 总图片数 | 训练集 | 验证集 | 东方传统 + 校园街景新增 | 平均分辨率 |
+| 几何类别 | 总图片数 | 训练集 | 验证集 | 上海与交大专题新增 | 平均分辨率 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `grid`（网格立面） | 125 | 100 | 25 | 28 + 27 = 55 | 895 × 859 |
-| `circle`（圆环/穹顶/拱券） | 125 | 100 | 25 | 28 + 27 = 55 | 925 × 829 |
-| `symmetry`（中轴对称） | 120 | 96 | 24 | 28 + 27 = 55 | 945 × 776 |
-| `perspective`（纵深透视） | 120 | 96 | 24 | 28 + 27 = 55 | 943 × 793 |
-| **合计** | **490** | **392** | **98** | **220** | **927 × 815** |
+| `grid`（网格立面） | 234 | 187 | 47 | 109 | 913 × 824 |
+| `circle`（圆环/穹顶/拱券） | 226 | 181 | 45 | 101 | 933 × 811 |
+| `symmetry`（中轴对称） | 225 | 180 | 45 | 105 | 953 × 774 |
+| `perspective`（纵深透视） | 231 | 185 | 46 | 111 | 953 × 774 |
+| **合计** | **916** | **733** | **183** | **426** | **938 × 796** |
 
 ### 2.2 文学典籍与汉字谜题知识库
 
@@ -157,8 +158,9 @@
 - **`dual_geo_chain`（一图双关）**：当多标签分类器检测到同一张建筑同时具备两种几何结构时触发，先由第一重几何提取密钥 $K_1$，再代入第二重几何机关完成二级解密。
 
 ### 难度与安全防剧透机制
-- **`normal` / `hard` / `mastermind`**：`hard` 模式通过 `src/ciphers/hard_mode.py` 为经典密码追加双层套娃加密；全系列卡片采用纯 JS SHA-256（`verify_hash`）本地验真，网页 DOM 与 API 返回体均不泄露明文答案，且严格满足 **Zero-CDN（0 外部 `http://`/`https://` 依赖）**。
-- **静态资源安全隔离**：`web_app.py` 通过 `SafeOutputsStaticFiles` 挂载 `/outputs`，放行交互 `.html` 谜题卡与 `.png`/`.jpg` 诊断图，直接拦截所有 `.json`/`.jsonl`（如 `*_puzzle.json`、`sessions.json`、外设日志）并返回 `HTTP 403`。
+- **`normal` / `hard` / `mastermind`**：`hard` 模式通过 `src/ciphers/hard_mode.py` 为经典密码追加双层套娃加密；全系列卡片支持纯 JS SHA-256（`verify_hash`）验真且严格满足 **Zero-CDN（0 外部 `http://`/`https://` 依赖）**。
+- **比赛题卡去明文解答 & 服务端提示托管**：定向闯关题卡默认启用 `strip_solution=True`，HTML 内不嵌入明文解题步骤与完整文学原句，须通过 `/api/verify` 验真后动态拉取；提示阶数与终极关提示由 `POST /api/campaigns/session/{session_id}/hint` 服务端按阶递进下发并单调计扣分。
+- **静态资源与接口权限隔离**：`web_app.py` 通过 `SafeOutputsStaticFiles` 挂载 `/outputs`，仅放行白名单静态资源，拦截 `.json`/`.jsonl` 与 `.private`/证书目录并返回 `HTTP 403`；路线完整定义、全局队伍总览、全量历史与外设触发接口均受管理员鉴权保护。
 
 ---
 

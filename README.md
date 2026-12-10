@@ -9,16 +9,18 @@
 ```text
 .
 ├── main.py                      # 视觉几何分析 CLI 入口（JSON + 2×2 诊断图）
-├── puzzle.py                    # 命令行出题、玩法目录与答案校验（36 种玩法）
+├── puzzle.py                    # 命令行出题、玩法目录与答案校验（41 种玩法）
 ├── web_app.py                   # FastAPI Web 工作台（出题 / 解密 / 校园定向闯关）
-├── run_web.sh                   # 一键启动 Web 工作台（自动探测虚拟环境）
+├── run_web.sh                   # 一键启动 Web 工作台（自动探测虚拟环境，支持 --https）
 ├── train.sh                     # 一键 Chinese-CLIP LoRA 微调与数据完整性校验
 ├── add_eastern_dataset.py       # 东方建筑/校园街景增量抓取与分层合并脚本
 ├── add_shanghai_sjtu_dataset.py # 上海与高校/街道专题增量抓取、质检与合并脚本
+├── LICENSE                      # 项目源码 MIT 许可协议
+├── ATTRIBUTIONS.md              # 数据集图片来源与 Creative Commons 版权署名清单
 ├── src/                         # 核心几何分析、密码引擎、模型封装与 Web 前端
 ├── data/                        # 916 张平衡数据集（train 733 / val 183）与典籍/字谜库
 ├── checkpoints/                 # 已筛选的 LoRA 权重（run-v2-cls / run-v3-multilabel）
-├── docs/                        # 阶段验收记录与技术说明
+├── docs/                        # 阶段验收记录、项目手册与 Orin 部署指南
 └── tests/                       # 几何、密码、Web、LoRA 与硬件桥接自动化测试
 ```
 
@@ -114,6 +116,9 @@ python main.py --image ./building.jpg --mode auto \
 # 一键启动（默认自动加载最新 LoRA、监听 0.0.0.0:8000，并打印本机与局域网手机访问地址）
 ./run_web.sh
 
+# 启用局域网 HTTPS（自动在 .private/certs/ 生成自签名证书，解锁手机端 GPS 定位与剪贴板）
+./run_web.sh --https
+
 # 指定端口或设备；8GB Jetson Orin Nano 部署时开启低显存卸载
 ./run_web.sh --port 8080 --device mps
 ./run_web.sh --low-memory
@@ -123,12 +128,12 @@ python main.py --image ./building.jpg --mode auto \
 ./run_web.sh --geometry-only
 ```
 
-启动后本机访问 `http://127.0.0.1:8000`，同 Wi-Fi 手机端访问终端打印的局域网 IP 地址。
+启动后本机访问 `http://127.0.0.1:8000`（启用 `--https` 时为 `https://...`），同 Wi-Fi 手机端访问终端打印的局域网 IP 地址。
 
 ### 2. 命令行出题、查看玩法与校验答案（`puzzle.py`）
 
 ```bash
-# 查看全部已注册玩法目录（36 种）
+# 查看全部已注册玩法目录（41 种）
 python puzzle.py --list-ciphers
 
 # 零识别误差 PuzzleCat 解谜工坊（5×5 星战 / 灯火数织 / 建筑 ISIS 提取）
@@ -168,19 +173,27 @@ python -m unittest discover -s tests -p "test_*.py" -v
 python -m tests.smoke_test --out outputs
 ```
 
-### 4. Web 安全、缓存与移动端优化说明
+### 4. Web 安全、防作弊、缓存与移动端说明
 
-- **防剧透静态目录隔离**：`web_app.py` 的 `/outputs` 挂载采用 `SafeOutputsStaticFiles`，放行交互 `.html` 卡片与 `.png`/`.jpg` 诊断图，拦截所有 `.json`/`.jsonl`（含 `*_puzzle.json`、`sessions.json`、外设日志）并返回 `HTTP 403`。
-- **定向打卡跨站防重复作弊**：`CampaignManager.checkin_stage()` 对打卡照片计算 SHA-256 摘要，严格模式下禁止跨站点重复上传同一张照片。
-- **视觉分析 LRU 缓存**：`PuzzleWebService` 按 `(image_sha256, effective_mode, full_diagnostic)` 缓存视觉分析与诊断图结果（上限 24 条），同图「换一种玩法重出」免重复推理。
-- **移动端上传压缩**：`src/web/index.html` 在上传前自动通过浏览器 Canvas 将超宽（> 1600px）或超大（> 1.5 MB）手机照片压缩为 JPEG，加速弱网打卡。
+- **正式计分与演练分榜隔离**：定向模式区分 `official`（正式计分，禁止内置样图、宽容模式与手动指定玩法）与 `practice`（课堂演示）双赛道独立计榜。
+- **比赛题卡零明文答案与服务端提示托管**：定向闯关题卡默认启用 `strip_solution=True`，HTML 源码不内嵌解题步骤与完整诗句，验真通过后由 `/api/verify` 按需返回；关卡与终极关提示由 `POST /api/campaigns/session/{session_id}/hint` 服务端递进下发并单调计扣分。
+- **接口鉴权与隐私隔离**：路线完整定义、全局队伍总览与外设触发接口强制管理员鉴权（`CITY_GEO_ADMIN_TOKEN`）；`/api/history` 按客户端本人 `puzzle_ids` 过滤，未指定时仅管理员可查询；`/outputs` 白名单拦截 `.json`/`.jsonl` 及 `.private`/证书目录并返回 `HTTP 403`；前端动态渲染统一做 HTML 转义。
+- **视觉打卡验真与防重复作弊**：`verify_checkin_geometry()` 自动拦截空白与纯随机噪点图，启用 CLIP 时以 CLIP 分类匹配为主判据（阈值默认 `0.38`，下限 `0.35`）；`CampaignManager.checkin_stage()` 基于 SHA-256 拦截跨站点重复照片，并采用“短锁校验 → 无锁推理 → 短锁提交”三段式防阻塞。
+- **视觉分析 LRU 缓存与移动端压图**：按 `(image_sha256, effective_mode, full_diagnostic)` 缓存视觉分析结果（上限 24 条），前端上传前自动 Canvas 压缩超宽（> 1600px）或超大（> 1.5 MB）照片。
 
 ## 协作开发规范
 
 1. **分支与提交流程**：建议从 `main` 切出功能分支（`git checkout -b feat/your-feature`），自测通过后再提 PR 或合并回 `main`。
 2. **提交前自检**：改动代码后运行 `python -m unittest discover -s tests -p "test_*.py" -v`；改动 `data/` 后运行 `./train.sh --check` 确认跨集合零重复。
-3. **版本跟踪边界**：`.venv/`、`outputs/`、`*.bak`、本地状态文件及临时训练输出 `checkpoints/cn_clip_geo_lora/run-*` 均已加入 `.gitignore`；仅在验证集指标有明确提升时，再将精选权重纳入仓库跟踪。
+3. **版本跟踪边界**：`.venv/`、`outputs/`、`.private/`、`*.bak`、本地状态文件及临时训练输出 `checkpoints/cn_clip_geo_lora/run-*` 均已加入 `.gitignore`；仅在验证集指标有明确提升时，再将精选权重纳入仓库跟踪。
 
-## 验收记录
+## 许可协议与版权署名
 
-见 [docs/validation.md](docs/validation.md)。
+- **项目源码**：采用 [MIT License](LICENSE)。
+- **数据集图片**：`data/images/` 下的 916 张建筑照片为第三方开放许可媒体（主要来自 Wikimedia Commons 的 CC BY / CC BY-SA / CC0 / Public Domain），逐张来源与许可明细见 [ATTRIBUTIONS.md](ATTRIBUTIONS.md)。
+
+## 文档与验收记录
+
+- 项目全貌手册：[docs/PROJECT_HANDBOOK.md](docs/PROJECT_HANDBOOK.md)
+- Jetson Orin Nano + OpenClaw 部署指南：[docs/ORIN_OPENCLAW_QUICKSTART.md](docs/ORIN_OPENCLAW_QUICKSTART.md)
+- 阶段实测验收记录：[docs/validation.md](docs/validation.md)

@@ -44,7 +44,7 @@ bash deploy/orin_setup.sh --warmup
 bash deploy/run_orin.sh
 ```
 
-启动后自动加载 `deploy/orin.env`、开启 `--low-memory`、挂载 `CAMPAIGN_COMPLETE_CMD` 外设桥接器。局域网手机或电脑直接访问 `http://<Orin_IP>:8000`。
+启动后自动通过 `set -a` 导出 `deploy/orin.env` 中的环境变量（含管理员令牌与外设配置）、开启 `--low-memory`、挂载 `CAMPAIGN_COMPLETE_CMD` 外设桥接器。局域网手机或电脑直接访问 `http://<Orin_IP>:8000`（需手机 GPS 时可加 `--https`）。
 
 3. **演示前 1 分钟体检**：
 
@@ -56,7 +56,7 @@ bash deploy/orin_check.sh
 
 4. **可选：开机自启（systemd）**：
 
-参考 `deploy/city-geo-puzzle.service.template`，将其中的 `<USER>` 与 `<PROJECT_DIR>` 替换为实际路径后复制到 `/etc/systemd/system/city-geo-puzzle.service`，执行 `sudo systemctl enable --now city-geo-puzzle`。
+参考 `deploy/city-geo-puzzle.service.template`，将其中的 `<ORIN_USER>` 与实际项目路径替换后复制到 `/etc/systemd/system/city-geo-puzzle.service`（或作为实例化模板使用），执行 `sudo systemctl enable --now city-geo-puzzle`。
 
 ## 三、接入 OpenClaw（小龙虾）
 
