@@ -5243,6 +5243,372 @@
     loadHistory();
     await bootstrapCampaign();
     initRouteBuilder();
+    initFieldUxEnhancements();
+  }
+
+  // ==================== P3: EXPEDITION REPLAY, CANVAS POSTER & FIELD UX ====================
+  const p3State = {
+    replayData: null,
+    deferredInstallPrompt: null,
+  };
+
+  const p3Els = {
+    netBanner: document.getElementById("netStatusBanner"),
+    pwaBanner: document.getElementById("pwaInstallBanner"),
+    pwaInstallBtn: document.getElementById("pwaInstallBtn"),
+    pwaDismissBtn: document.getElementById("pwaDismissBtn"),
+    replaySummary: document.getElementById("certReplaySummary"),
+    replayTimeline: document.getElementById("certReplayTimeline"),
+    genPosterBtn: document.getElementById("certGenPosterBtn"),
+    downloadPosterBtn: document.getElementById("certDownloadPosterBtn"),
+    posterWrap: document.getElementById("certPosterWrap"),
+    posterCanvas: document.getElementById("certPosterCanvas"),
+  };
+
+  async function loadSessionReplay(sessionId) {
+    if (!sessionId || !p3Els.replayTimeline) return;
+    p3Els.replayTimeline.innerHTML = "";
+    if (p3Els.posterWrap) p3Els.posterWrap.classList.add("hidden");
+    if (p3Els.downloadPosterBtn) p3Els.downloadPosterBtn.classList.add("hidden");
+    try {
+      const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(sessionId)}/replay`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      p3State.replayData = data;
+      const distKm = ((Number(data.total_distance_m) || 0) / 1000).toFixed(2);
+      const rankTxt = data.rank ? ` · 当前榜单第 ${data.rank} 名` : "";
+      if (p3Els.replaySummary) {
+        p3Els.replaySummary.textContent = `实测轨迹里程约 ${distKm} km · 共 ${(data.members || []).length || 1} 名队员完赛${rankTxt}`;
+      }
+      const statusMap = {
+        solved: { label: "已攻克", cls: "tag-emerald" },
+        skipped: { label: "应急放行", cls: "tag-brass" },
+        in_progress: { label: "进行中", cls: "tag-teal" },
+        locked: { label: "未解锁", cls: "" },
+      };
+      (data.timeline || []).forEach((item) => {
+        const st = statusMap[item.status] || statusMap.locked;
+        const card = document.createElement("div");
+        card.className = "replay-item";
+        const gpsText = item.gps_distance_m != null ? ` · GPS ${Math.round(item.gps_distance_m)}m` : "";
+        card.innerHTML = `
+          <div class="replay-item-head">
+            <span class="tag tag-brass">${item.code}</span>
+            <span class="tag ${st.cls}">${st.label}</span>
+          </div>
+          <div class="replay-item-title">${String(item.name || "").replace(/</g, "&lt;")}</div>
+          <div class="replay-item-meta">${item.expected_mode_label} · +${item.score_earned}分${item.fragment_char ? ` · 残片「${item.fragment_char}」` : ""}${gpsText}</div>
+        `;
+        p3Els.replayTimeline.appendChild(card);
+      });
+    } catch (_) {}
+  }
+
+  function renderExpeditionPoster(replay) {
+    const canvas = p3Els.posterCanvas;
+    if (!canvas || !replay) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // 1. Obsidian gradient background
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#07090d");
+    bg.addColorStop(0.5, "#0d121d");
+    bg.addColorStop(1, "#07090d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle brass grid
+    ctx.strokeStyle = "rgba(214, 178, 110, 0.06)";
+    ctx.lineWidth = 1;
+    for (let x = 60; x < W; x += 60) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 60; y < H; y += 60) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // Astrolabe glow circle top-right
+    ctx.strokeStyle = "rgba(214, 178, 110, 0.14)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(W - 140, 210, 170, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W - 140, 210, 118, 0, Math.PI * 2); ctx.stroke();
+
+    // Double brass surveying frame
+    ctx.strokeStyle = "rgba(214, 178, 110, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(42, 42, W - 84, H - 84);
+    ctx.strokeStyle = "rgba(214, 178, 110, 0.22)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(56, 56, W - 112, H - 112);
+
+    // Header kicker & title
+    ctx.fillStyle = "#d6b26e";
+    ctx.font = "600 22px monospace";
+    ctx.fillText("CITY GEO ORIENTEERING · SURVEY RECORD", 90, 126);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 54px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.fillText(String(replay.campaign_title || "城市几何定向").slice(0, 16), 90, 206);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "400 28px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.fillText(`${replay.campus || "城市实景片区"} · 邀请码 ${replay.join_code || "------"}`, 90, 256);
+
+    // Team & Members plaque
+    ctx.fillStyle = "rgba(17, 21, 32, 0.9)";
+    ctx.strokeStyle = "rgba(214, 178, 110, 0.36)";
+    ctx.lineWidth = 2;
+    ctx.fillRect(90, 300, W - 180, 148);
+    ctx.strokeRect(90, 300, W - 180, 148);
+
+    ctx.fillStyle = "#d6b26e";
+    ctx.font = "600 22px monospace";
+    ctx.fillText("EXPEDITION SQUAD", 122, 344);
+    ctx.fillStyle = "#f2d9a2";
+    ctx.font = "700 44px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.fillText(String(replay.team_name || "探险小队").slice(0, 18), 122, 400);
+    const memberNames = (replay.members || []).map((m) => m.name).filter(Boolean).join(" · ") || "领队";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "400 22px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.fillText(`成员：${memberNames.slice(0, 36)}`, 122, 434);
+
+    // 4 Metric cards
+    const distKm = ((Number(replay.total_distance_m) || 0) / 1000).toFixed(2);
+    const metrics = [
+      { label: "综合得分", val: `${replay.score || 0} 分` },
+      { label: "有效耗时", val: formatDuration(replay.effective_elapsed_sec || 0) },
+      { label: "测绘里程", val: `${distKm} km` },
+      { label: "榜单排名", val: replay.rank ? `#${replay.rank}` : "完赛" },
+    ];
+    const cardW = (W - 180 - 36) / 4;
+    metrics.forEach((m, i) => {
+      const x = 90 + i * (cardW + 12);
+      const y = 478;
+      ctx.fillStyle = "rgba(15, 20, 30, 0.92)";
+      ctx.strokeStyle = "rgba(214, 178, 110, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(x, y, cardW, 126);
+      ctx.strokeRect(x, y, cardW, 126);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 20px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+      ctx.fillText(m.label, x + 20, y + 44);
+      ctx.fillStyle = i === 0 ? "#f2d9a2" : "#5eead4";
+      ctx.font = "700 34px monospace";
+      ctx.fillText(m.val, x + 20, y + 96);
+    });
+
+    // WGS-84 Route Topology Canvas Panel
+    const mapX = 90, mapY = 642, mapW = W - 180, mapH = 440;
+    ctx.fillStyle = "rgba(6, 9, 14, 0.94)";
+    ctx.strokeStyle = "rgba(94, 234, 212, 0.3)";
+    ctx.lineWidth = 2;
+    ctx.fillRect(mapX, mapY, mapW, mapH);
+    ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+    ctx.fillStyle = "#5eead4";
+    ctx.font = "600 20px monospace";
+    ctx.fillText("SURVEY TRAJECTORY · WGS-84 ROUTE TOPOLOGY", mapX + 26, mapY + 42);
+
+    const tl = Array.isArray(replay.timeline) ? replay.timeline : [];
+    const pts = tl.map((t, i) => ({
+      label: `0${i + 1}`,
+      name: t.name || `第${i + 1}站`,
+      lat: t.lat != null ? Number(t.lat) : null,
+      lng: t.lng != null ? Number(t.lng) : null,
+      isMeta: false,
+    }));
+    pts.push({
+      label: "★",
+      name: "终极汇合关",
+      lat: replay.meta_lat != null ? Number(replay.meta_lat) : null,
+      lng: replay.meta_lng != null ? Number(replay.meta_lng) : null,
+      isMeta: true,
+    });
+
+    const validGeo = pts.filter((p) => p.lat !== null && p.lng !== null);
+    const padX = 86, padY = 92;
+    let plotted = [];
+    if (validGeo.length >= 2) {
+      const lats = validGeo.map((p) => p.lat);
+      const lngs = validGeo.map((p) => p.lng);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+      const spanLat = Math.max(0.0008, maxLat - minLat);
+      const spanLng = Math.max(0.0008, maxLng - minLng);
+      plotted = pts.map((p, i) => {
+        if (p.lat === null || p.lng === null) {
+          return { ...p, x: mapX + padX + ((mapW - padX * 2) * i) / Math.max(1, pts.length - 1), y: mapY + mapH - 64 };
+        }
+        return {
+          ...p,
+          x: mapX + padX + ((p.lng - minLng) / spanLng) * (mapW - padX * 2),
+          y: mapY + mapH - padY - ((p.lat - minLat) / spanLat) * (mapH - padY * 2),
+        };
+      });
+    } else {
+      plotted = pts.map((p, i) => ({
+        ...p,
+        x: mapX + padX + ((mapW - padX * 2) * i) / Math.max(1, pts.length - 1),
+        y: mapY + mapH / 2 + (i % 2 === 0 ? -45 : 45),
+      }));
+    }
+
+    if (plotted.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = "#d6b26e";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      plotted.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    plotted.forEach((p) => {
+      const r = p.isMeta ? 26 : 22;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r + 14, 0, Math.PI * 2);
+      ctx.strokeStyle = p.isMeta ? "rgba(214,178,110,0.3)" : "rgba(94,234,212,0.25)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = p.isMeta ? "#d6b26e" : "#111520";
+      ctx.fill();
+      ctx.strokeStyle = p.isMeta ? "#f2d9a2" : "#5eead4";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = p.isMeta ? "#07090d" : "#f2d9a2";
+      ctx.font = "700 20px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(p.label, p.x, p.y + 7);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 18px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+      const nm = p.name.length > 9 ? p.name.slice(0, 9) + "…" : p.name;
+      ctx.fillText(nm, p.x, p.y + r + 28);
+      ctx.textAlign = "left";
+    });
+
+    // Unlocked Clue Seal Vault strip
+    ctx.fillStyle = "#d6b26e";
+    ctx.font = "600 22px monospace";
+    ctx.fillText("UNLOCKED CLUE SEALS · 线索残片印匣", 90, 1142);
+
+    const frags = tl.map((t) => t.fragment_char).filter(Boolean);
+    const fCount = Math.max(1, frags.length);
+    const fW = Math.min(200, (W - 180 - (fCount - 1) * 16) / fCount);
+    frags.forEach((f, idx) => {
+      const fx = 90 + idx * (fW + 16);
+      const fy = 1170;
+      ctx.fillStyle = "rgba(214, 178, 110, 0.12)";
+      ctx.strokeStyle = "rgba(214, 178, 110, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.fillRect(fx, fy, fW, 108);
+      ctx.strokeRect(fx, fy, fW, 108);
+      ctx.fillStyle = "#f2d9a2";
+      ctx.font = f.length > 2 ? "700 28px -apple-system, 'PingFang SC', sans-serif" : "700 40px -apple-system, 'PingFang SC', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(f, fx + fW / 2, fy + 68);
+      ctx.textAlign = "left";
+    });
+
+    // Certificate quote & footer
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "italic 26px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.fillText(`“${String(replay.certificate_quote || "以几何测绘之眼，丈量城市脉络。").slice(0, 32)}”`, 90, 1368);
+
+    ctx.strokeStyle = "rgba(214, 178, 110, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(90, 1460); ctx.lineTo(W - 90, 1460); ctx.stroke();
+
+    const completedDate = replay.completed_at ? new Date(replay.completed_at).toLocaleString() : new Date().toLocaleString();
+    ctx.fillStyle = "#d6b26e";
+    ctx.font = "700 28px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.fillText("城隅几何眼 · City Geo Puzzle", 90, 1528);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "400 22px monospace";
+    ctx.fillText(`RECORDED AT ${completedDate}`, 90, 1572);
+
+    if (p3Els.posterWrap) p3Els.posterWrap.classList.remove("hidden");
+    if (p3Els.downloadPosterBtn) p3Els.downloadPosterBtn.classList.remove("hidden");
+  }
+
+  function initFieldUxEnhancements() {
+    // 1. Poster generator & download
+    if (p3Els.genPosterBtn) {
+      p3Els.genPosterBtn.addEventListener("click", async () => {
+        if (!p3State.replayData && campState.session && campState.session.session_id) {
+          await loadSessionReplay(campState.session.session_id);
+        }
+        if (!p3State.replayData) {
+          showToast("暂无可生成的完赛战绩数据");
+          return;
+        }
+        renderExpeditionPoster(p3State.replayData);
+        showToast("高清纪念海报已生成！");
+      });
+    }
+    if (p3Els.downloadPosterBtn && p3Els.posterCanvas) {
+      p3Els.downloadPosterBtn.addEventListener("click", () => {
+        const team = (p3State.replayData && p3State.replayData.team_name) || "squad";
+        const a = document.createElement("a");
+        a.href = p3Els.posterCanvas.toDataURL("image/png");
+        a.download = `city_geo_poster_${team}.png`;
+        a.click();
+        showToast("海报 PNG 已开始下载");
+      });
+    }
+
+    // 2. Network offline / online awareness
+    const updateNetStatus = (isOnline) => {
+      if (!p3Els.netBanner) return;
+      if (!isOnline) {
+        p3Els.netBanner.textContent = "⚠️ 当前处于离线状态 · 地图与已加载页面可继续浏览，恢复网络后将自动重连队伍同步";
+        p3Els.netBanner.classList.remove("hidden", "online");
+      } else {
+        p3Els.netBanner.textContent = "✅ 网络已恢复，正在同步最新队伍进度…";
+        p3Els.netBanner.classList.remove("hidden");
+        p3Els.netBanner.classList.add("online");
+        setTimeout(() => p3Els.netBanner.classList.add("hidden"), 3200);
+        if (campState.session && campState.session.session_id) {
+          connectCampaignSse(campState.session.session_id);
+        }
+      }
+    };
+    window.addEventListener("offline", () => updateNetStatus(false));
+    window.addEventListener("online", () => updateNetStatus(true));
+    if (navigator.onLine === false) updateNetStatus(false);
+
+    // 3. PWA install banner
+    window.addEventListener("beforeinstallprompt", (ev) => {
+      ev.preventDefault();
+      if (localStorage.getItem("city_geo_pwa_dismissed") === "1") return;
+      p3State.deferredInstallPrompt = ev;
+      if (p3Els.pwaBanner) p3Els.pwaBanner.classList.remove("hidden");
+    });
+    if (p3Els.pwaInstallBtn) {
+      p3Els.pwaInstallBtn.addEventListener("click", async () => {
+        if (!p3State.deferredInstallPrompt) return;
+        p3State.deferredInstallPrompt.prompt();
+        try { await p3State.deferredInstallPrompt.userChoice; } catch (_) {}
+        p3State.deferredInstallPrompt = null;
+        if (p3Els.pwaBanner) p3Els.pwaBanner.classList.add("hidden");
+      });
+    }
+    if (p3Els.pwaDismissBtn) {
+      p3Els.pwaDismissBtn.addEventListener("click", () => {
+        localStorage.setItem("city_geo_pwa_dismissed", "1");
+        if (p3Els.pwaBanner) p3Els.pwaBanner.classList.add("hidden");
+      });
+    }
   }
 
   // ==================== P2: CUSTOM ROUTE BUILDER LOGIC ====================
