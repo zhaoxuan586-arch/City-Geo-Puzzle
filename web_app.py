@@ -8,9 +8,11 @@ import contextlib
 import copy
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import io
 import json
 import logging
+import os
 from pathlib import Path
 import queue
 import sys
@@ -21,7 +23,7 @@ import uuid
 import warnings
 
 import cv2
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import numpy as np
@@ -183,6 +185,140 @@ def _file_sha256(path: Path) -> str:
         for chunk in iter(lambda: f.read(65536), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+LOCAL_ADMIN_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
+
+
+def _parse_int_env(name: str, default: int, *, minimum: int = 0) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, int(raw))
+    except ValueError:
+        return default
+
+
+def _parse_float_env(name: str, default: float, *, minimum: float = 0.1) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, float(raw))
+    except ValueError:
+        return default
+
+
+def _admin_token_configured() -> bool:
+    return bool(os.environ.get("CITY_GEO_ADMIN_TOKEN", "").strip())
+
+
+def _extract_admin_token(request: Request) -> str:
+    direct = (request.headers.get("X-Admin-Token") or "").strip()
+    if direct:
+        return direct
+    auth = (request.headers.get("Authorization") or "").strip()
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
+def _require_admin_access(request: Request) -> None:
+    """Protect admin/destructive endpoints via CITY_GEO_ADMIN_TOKEN or localhost-only fallback."""
+    expected = os.environ.get("CITY_GEO_ADMIN_TOKEN", "").strip()
+    if expected:
+        provided = _extract_admin_token(request)
+        if not provided or not hmac.compare_digest(provided, expected):
+            raise HTTPException(
+                status_code=403,
+                detail="管理接口鉴权失败：请提供有效的 X-Admin-Token 或 Authorization: Bearer 令牌。",
+            )
+        return
+    client_host = ((request.client.host if request.client else "") or "").strip().lower()
+    if client_host not in LOCAL_ADMIN_HOSTS:
+        raise HTTPException(
+            status_code=403,
+            detail="未配置 CITY_GEO_ADMIN_TOKEN，敏感管理接口仅允许本机访问。",
+        )
+
+
+class InferenceLimiter:
+    """Outer-route concurrency & queue limiter for heavy visual inference endpoints."""
+
+    def __init__(
+        self,
+        *,
+        max_concurrent: int = 1,
+        max_waiting: int = 8,
+        queue_timeout_sec: float = 15.0,
+    ) -> None:
+        self.max_concurrent = max(1, int(max_concurrent))
+        self.max_waiting = max(0, int(max_waiting))
+        self.queue_timeout_sec = max(0.1, float(queue_timeout_sec))
+        self._sem = threading.BoundedSemaphore(self.max_concurrent)
+        self._guard = threading.Lock()
+        self._active = 0
+        self._waiting = 0
+        self._rejected_queue_full = 0
+        self._rejected_timeout = 0
+
+    @classmethod
+    def from_env(cls) -> "InferenceLimiter":
+        return cls(
+            max_concurrent=_parse_int_env("MAX_CONCURRENT_INFERENCE", 1, minimum=1),
+            max_waiting=_parse_int_env("MAX_INFERENCE_WAITING", 8, minimum=0),
+            queue_timeout_sec=_parse_float_env("INFERENCE_QUEUE_TIMEOUT_SEC", 15.0, minimum=0.1),
+        )
+
+    @contextlib.contextmanager
+    def acquire_slot(self):
+        with self._guard:
+            if self._sem.acquire(blocking=False):
+                self._active += 1
+                acquired_immediately = True
+            else:
+                if self._waiting >= self.max_waiting:
+                    self._rejected_queue_full += 1
+                    raise HTTPException(
+                        status_code=429,
+                        detail="当前视觉推理排队已满，请稍后再试。",
+                    )
+                self._waiting += 1
+                acquired_immediately = False
+
+        if not acquired_immediately:
+            acquired = self._sem.acquire(timeout=self.queue_timeout_sec)
+            with self._guard:
+                self._waiting = max(0, self._waiting - 1)
+                if acquired:
+                    self._active += 1
+                else:
+                    self._rejected_timeout += 1
+            if not acquired:
+                raise HTTPException(
+                    status_code=503,
+                    detail="视觉推理队列繁忙且等待超时，请稍后重试。",
+                )
+
+        try:
+            yield
+        finally:
+            with self._guard:
+                self._active = max(0, self._active - 1)
+            self._sem.release()
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._guard:
+            return {
+                "max_concurrent": self.max_concurrent,
+                "max_waiting": self.max_waiting,
+                "queue_timeout_sec": self.queue_timeout_sec,
+                "active": self._active,
+                "waiting": self._waiting,
+                "rejected_queue_full": self._rejected_queue_full,
+                "rejected_timeout": self._rejected_timeout,
+            }
 
 
 class SafeOutputsStaticFiles(StaticFiles):
@@ -1255,8 +1391,10 @@ def create_app(
         description="城市/校园几何定向越野闯关系统与实景解谜本地 Web 工作台",
         version="2.0.0",
     )
+    limiter = InferenceLimiter.from_env()
     app.state.service = service
     app.state.campaigns = campaigns
+    app.state.inference_limiter = limiter
 
     @app.get("/", response_class=HTMLResponse)
     def index_page() -> HTMLResponse:
@@ -1286,7 +1424,10 @@ def create_app(
 
     @app.get("/api/health")
     def api_health() -> dict[str, Any]:
-        return service.health_info()
+        info = service.health_info()
+        info["inference_limiter"] = limiter.snapshot()
+        info["admin_token_configured"] = _admin_token_configured()
+        return info
 
     @app.get("/api/ciphers")
     def api_ciphers() -> dict[str, Any]:
@@ -1318,17 +1459,18 @@ def create_app(
             raise HTTPException(status_code=400, detail="请先上传一张建筑实景照片，或选择一张样例图。")
 
         try:
-            return service.generate_puzzle(
-                image_path=image_path,
-                source_rel_path=source_rel_path,
-                mode=mode,
-                cipher=cipher,
-                genre=genre,
-                difficulty=difficulty,
-                secret=secret,
-                full_diagnostic=full_diagnostic,
-                exclude_cipher=exclude_cipher,
-            )
+            with limiter.acquire_slot():
+                return service.generate_puzzle(
+                    image_path=image_path,
+                    source_rel_path=source_rel_path,
+                    mode=mode,
+                    cipher=cipher,
+                    genre=genre,
+                    difficulty=difficulty,
+                    secret=secret,
+                    full_diagnostic=full_diagnostic,
+                    exclude_cipher=exclude_cipher,
+                )
         except HTTPException:
             raise
         except Exception as exc:
@@ -1373,11 +1515,11 @@ def create_app(
     def api_get_campaign_definition(campaign_id: str) -> dict[str, Any]:
         return campaigns.get_campaign_definition(campaign_id)
 
-    @app.post("/api/campaigns/custom")
+    @app.post("/api/campaigns/custom", dependencies=[Depends(_require_admin_access)])
     def api_save_custom_campaign(payload: dict[str, Any]) -> dict[str, Any]:
         return campaigns.save_custom_campaign(payload)
 
-    @app.delete("/api/campaigns/custom/{campaign_id}")
+    @app.delete("/api/campaigns/custom/{campaign_id}", dependencies=[Depends(_require_admin_access)])
     def api_delete_custom_campaign(campaign_id: str) -> dict[str, Any]:
         return campaigns.delete_custom_campaign(campaign_id)
 
@@ -1423,11 +1565,11 @@ def create_app(
             },
         )
 
-    @app.post("/api/campaigns/session/{session_id}/broadcast")
+    @app.post("/api/campaigns/session/{session_id}/broadcast", dependencies=[Depends(_require_admin_access)])
     def api_campaign_broadcast(session_id: str, req: CampaignBroadcastRequest) -> dict[str, Any]:
         return campaigns.broadcast_message(session_id, sender=req.sender, message=req.message)
 
-    @app.post("/api/campaigns/session/{session_id}/skip-stage")
+    @app.post("/api/campaigns/session/{session_id}/skip-stage", dependencies=[Depends(_require_admin_access)])
     def api_campaign_skip_stage(session_id: str, req: CampaignSkipRequest) -> dict[str, Any]:
         return campaigns.skip_stage(session_id, reason=req.reason)
 
@@ -1455,17 +1597,18 @@ def create_app(
             raise HTTPException(status_code=400, detail="请先现场拍摄/上传照片，或选择内置实景测试图进行打卡。")
 
         try:
-            return campaigns.checkin_stage(
-                session_id,
-                puzzle_service=service,
-                image_path=image_path,
-                source_rel_path=source_rel_path,
-                lenient=lenient,
-                cipher_override=cipher,
-                user_lat=user_lat,
-                user_lng=user_lng,
-                gps_accuracy_m=gps_accuracy_m,
-            )
+            with limiter.acquire_slot():
+                return campaigns.checkin_stage(
+                    session_id,
+                    puzzle_service=service,
+                    image_path=image_path,
+                    source_rel_path=source_rel_path,
+                    lenient=lenient,
+                    cipher_override=cipher,
+                    user_lat=user_lat,
+                    user_lng=user_lng,
+                    gps_accuracy_m=gps_accuracy_m,
+                )
         except HTTPException:
             raise
         except Exception as exc:
@@ -1513,7 +1656,7 @@ def create_app(
             "last_device_trigger": last_trigger,
         }
 
-    @app.post("/api/device/trigger")
+    @app.post("/api/device/trigger", dependencies=[Depends(_require_admin_access)])
     def api_device_trigger(req: DeviceTriggerRequest) -> dict[str, Any]:
         from src.hardware_bridge import dispatch_device_trigger
 
