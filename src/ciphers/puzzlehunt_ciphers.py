@@ -369,7 +369,8 @@ class ArchISISExtractCipher(CipherPlugin):
 
         # Verify extraction invariant
         extracted = "".join(it["word"][int(it["index"]) - 1] for it in ordered_items)
-        assert extracted == answer, f"ISIS extraction mismatch: {extracted} != {answer}"
+        if extracted != answer:
+            raise RuntimeError(f"ISIS extraction mismatch: {extracted} != {answer}")
 
         # Place 4 unmistakable architectural landmark pins cleanly left-to-right across the facade
         pins: list[dict[str, Any]] = []
@@ -592,7 +593,8 @@ class FacadeStarBattleCipher(CipherPlugin):
         entry = STAR_BATTLE_5X5_BANK[rng.randrange(len(STAR_BATTLE_5X5_BANK))]
         regions = [list(row) for row in entry["regions"]]
         sols = solve_star_battle_5x5(regions)
-        assert len(sols) == 1 and sols[0] == tuple(entry["solution"]), "Star Battle uniqueness check failed"
+        if not (len(sols) == 1 and sols[0] == tuple(entry["solution"])):
+            raise RuntimeError("Star Battle uniqueness check failed")
         solution_cols = sols[0]
 
         if secret and len(secret.strip()) == 5 and all("\u4e00" <= ch <= "\u9fff" for ch in secret.strip()):
@@ -811,7 +813,8 @@ class FacadeNonogramCipher(CipherPlugin):
         row_clues = [list(nonogram_line_clues(r)) for r in mat]
         col_clues = [list(nonogram_line_clues([mat[r][c] for r in range(5)])) for c in range(5)]
         sols = solve_nonogram_5x5([tuple(r) for r in row_clues], [tuple(c) for c in col_clues])
-        assert len(sols) == 1 and sols[0] == mat, f"Nonogram uniqueness failed for {entry['id']}"
+        if not (len(sols) == 1 and sols[0] == mat):
+            raise RuntimeError(f"Nonogram uniqueness failed for {entry['id']}")
 
         glyph = str(entry["glyph"])
         answer = str(entry["answer"])

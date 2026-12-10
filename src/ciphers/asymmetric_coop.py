@@ -367,7 +367,8 @@ class AsymmetricCoopCipher(CipherPlugin):
 
         # Mathematically verify uniqueness of the main maze path
         sols = solve_coop_maze_5x5(pack["h_walls"], pack["v_walls"], pack["start"], pack["goal"])
-        assert len(sols) == 1 and sols[0] == pack["main_path"], f"Co-op maze uniqueness failed: {pack['id']}"
+        if not (len(sols) == 1 and sols[0] == pack["main_path"]):
+            raise RuntimeError(f"Co-op maze uniqueness failed: {pack['id']}")
 
         if secret and len(secret.strip()) == 4 and all("\u4e00" <= ch <= "\u9fff" for ch in secret.strip()):
             answer = secret.strip()

@@ -93,11 +93,24 @@ def _segments(lines: np.ndarray | None, h: int, w: int) -> list[Line]:
     return result
 
 
-def detect_opencv_lines(image_bgr: np.ndarray) -> list[Line]:
-    """Return OpenCV LSD endpoints in original-image pixels (no torch required)."""
+def detect_opencv_lines(image_bgr: np.ndarray, *, max_side: int = 640) -> list[Line]:
+    """Return OpenCV LSD endpoints in original-image pixels (canonicalized for scale stability)."""
     h, w = _check_image(image_bgr)
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
-    detected = cv2.createLineSegmentDetector(0).detect(gray)[0]
+    long_side = max(h, w)
+    scale = 1.0
+    if max_side > 0 and long_side > max_side:
+        scale = max_side / float(long_side)
+        work = cv2.resize(
+            gray,
+            (max(2, int(round(w * scale))), max(2, int(round(h * scale)))),
+            interpolation=cv2.INTER_AREA,
+        )
+    else:
+        work = gray
+    detected = cv2.createLineSegmentDetector(0).detect(work)[0]
+    if detected is not None and scale != 1.0:
+        detected = detected / scale
     return _segments(detected, h, w)
 
 

@@ -712,7 +712,8 @@ class VigenereDeductionCipher(CipherPlugin):
             answer = VIGENERE_SECRETS[rng.randrange(len(VIGENERE_SECRETS))]
 
         ciphertext = vigenere_encrypt(answer, keyword)
-        assert vigenere_decrypt(ciphertext, keyword) == answer
+        if vigenere_decrypt(ciphertext, keyword) != answer:
+            raise RuntimeError("Vigenere round-trip verification failed")
 
         # Zero-spoiler riddle & Tier 1-2 hints: NEVER leak the glyph, pinyin, or "维吉尼亚" before Tier 3!
         hints = [

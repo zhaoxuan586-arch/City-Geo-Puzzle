@@ -677,13 +677,105 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
             noise_path = Path(tmp) / "noise.png"
             cv2.imwrite(str(noise_path), noise)
 
-            svc = web_app.WebPuzzleService(
+            svc = web_app.PuzzleWebService(
                 geometry_only=True,
                 outputs_dir=Path(tmp) / "outputs",
             )
             ver = svc.verify_checkin_geometry(image_path=noise_path, expected_mode="circle")
             self.assertFalse(ver["strict_passed"])
             self.assertEqual(ver["geometry_status"], "noise_or_unstructured")
+
+    def test_audit3_circle_moon_gate_rejected_fast_and_zero_runtime_asserts(self) -> None:
+        import time
+        import cv2
+        from src.geometry_analyzers import analyze_circle_angle
+        from src.vision_models import detect_opencv_lines
+
+        # 1. Pointerless garden moon gate must be rejected quickly without fabricating a shift
+        moon_gate = ROOT / "data" / "images" / "circle" / "circle_cn_019.jpg"
+        if moon_gate.is_file():
+            img = cv2.imread(str(moon_gate))
+            t0 = time.perf_counter()
+            metrics = analyze_circle_angle(img, detect_opencv_lines(img))["metrics"]
+            dt = time.perf_counter() - t0
+            self.assertLess(dt, 2.5)
+            self.assertFalse(metrics["reliable"])
+            self.assertIsNone(metrics["caesar_shift"])
+
+        # 2. Zero runtime `assert` statements in src/ciphers/ so `python -O` never skips checks
+        for py_file in (ROOT / "src" / "ciphers").glob("*.py"):
+            tree = ast.parse(py_file.read_text(encoding="utf-8"))
+            assert_nodes = [n for n in ast.walk(tree) if isinstance(n, ast.Assert)]
+            self.assertEqual(assert_nodes, [], f"Found runtime assert in {py_file.name}")
+
+    def test_audit3_official_mode_enforce_geofence(self) -> None:
+        import os
+        import sys
+        import types
+
+        injected_stub = False
+        if "fastapi" not in sys.modules:
+            stub = types.ModuleType("fastapi")
+
+            class _HTTPException(Exception):
+                def __init__(self, status_code: int = 400, detail: str = "") -> None:
+                    super().__init__(detail)
+                    self.status_code = status_code
+                    self.detail = detail
+
+            stub.HTTPException = _HTTPException  # type: ignore[attr-defined]
+            sys.modules["fastapi"] = stub
+            injected_stub = True
+
+        prev_env = os.environ.get("CITY_GEO_ENFORCE_GEOFENCE")
+        os.environ["CITY_GEO_ENFORCE_GEOFENCE"] = "1"
+        try:
+            from src.campaign_manager import CampaignManager
+
+            with tempfile.TemporaryDirectory() as tmp:
+                mgr = CampaignManager(
+                    campaigns_dir=ROOT / "data" / "campaigns",
+                    outputs_dir=Path(tmp),
+                )
+                cid = mgr.list_campaigns()[0]["campaign_id"]
+                off_sess = mgr.start_session(cid, "围栏测试队", session_mode="official")
+                dummy_img = Path(tmp) / "real.jpg"
+                dummy_img.write_bytes(b"\xff\xd8\xff\xd9")
+
+                class _OkSvc:
+                    def verify_checkin_geometry(self, **kwargs):
+                        return {"strict_passed": True, "passed": True, "clip_predicted_mode": "grid"}
+
+                    def generate_puzzle(self, **kwargs):
+                        return {"puzzle_id": "pid_geo_1", "card_url": "/outputs/pid_geo_1.html", "mode": "grid"}
+
+                svc = _OkSvc()
+                res_missing = mgr.checkin_stage(
+                    off_sess["session_id"],
+                    puzzle_service=svc,
+                    image_path=dummy_img,
+                    source_rel_path="real.jpg",
+                )
+                self.assertFalse(res_missing["passed"])
+                self.assertIn("地理围栏", res_missing["reason"])
+
+                res_far = mgr.checkin_stage(
+                    off_sess["session_id"],
+                    puzzle_service=svc,
+                    image_path=dummy_img,
+                    source_rel_path="real.jpg",
+                    user_lat=0.0,
+                    user_lng=0.0,
+                )
+                self.assertFalse(res_far["passed"])
+                self.assertIn("地理围栏", res_far["reason"])
+        finally:
+            if prev_env is None:
+                os.environ.pop("CITY_GEO_ENFORCE_GEOFENCE", None)
+            else:
+                os.environ["CITY_GEO_ENFORCE_GEOFENCE"] = prev_env
+            if injected_stub:
+                sys.modules.pop("fastapi", None)
 
 
 if __name__ == "__main__":

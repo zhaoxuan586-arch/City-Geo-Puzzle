@@ -22,12 +22,17 @@ import uuid
 from fastapi import HTTPException
 
 import main as analyzer_main
+from src.pipeline import compute_image_dhash, dhash_hamming_distance
 from src.ciphers import normalize_answer
 
 logger = logging.getLogger("city_geo_puzzle.campaign")
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_CAMPAIGNS_DIR = ROOT_DIR / "data" / "campaigns"
+DEFAULT_CAMPAIGNS_DIR = (
+    Path(os.environ["CITY_GEO_CAMPAIGNS_DIR"]).expanduser()
+    if os.environ.get("CITY_GEO_CAMPAIGNS_DIR", "").strip()
+    else ROOT_DIR / "data" / "campaigns"
+)
 DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -53,6 +58,9 @@ DEFAULT_SAMPLE_BY_MODE = {
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+DHASH_DUPLICATE_MAX_HAMMING = 8
 
 
 def _file_sha256(path: Path) -> str:
@@ -1077,6 +1085,7 @@ class CampaignManager:
         same-stage check-ins idempotently.
         """
         photo_sha256 = _file_sha256(image_path)
+        photo_dhash = compute_image_dhash(image_path)
 
         # Phase 1 (short lock): validate state, mode rules, idempotency, and snapshot immutable inputs
         with self._lock:
@@ -1131,26 +1140,44 @@ class CampaignManager:
             cp_difficulty = str(cp.get("difficulty") or "normal").strip().lower()
             cp_genre = str(cp.get("genre") or "all").strip().lower()
 
-            # Cross-station duplicate photo anti-cheat check (SHA-256)
-            duplicate_station: tuple[int, str] | None = None
+            # Cross-station duplicate photo anti-cheat check (exact SHA-256 + perceptual dHash Hamming distance)
+            duplicate_station: tuple[int, str, str, int | None] | None = None
             for idx_str, st in (session.get("checkpoints") or {}).items():
                 if str(idx_str) == str(cur_idx):
                     continue
+                match_kind: str | None = None
+                hamming_dist: int | None = None
                 if st.get("photo_sha256") and st.get("photo_sha256") == photo_sha256:
+                    match_kind = "exact_sha256"
+                    hamming_dist = 0
+                elif photo_dhash and st.get("photo_dhash"):
+                    try:
+                        dist = dhash_hamming_distance(str(st["photo_dhash"]), photo_dhash)
+                        if dist <= DHASH_DUPLICATE_MAX_HAMMING:
+                            match_kind = "perceptual_dhash"
+                            hamming_dist = dist
+                    except ValueError:
+                        pass
+                if match_kind is not None:
                     prev_idx = int(idx_str)
                     prev_name = (
                         checkpoints_cfg[prev_idx].get("name", f"第 {prev_idx + 1} 站")
                         if 0 <= prev_idx < len(checkpoints_cfg)
                         else f"第 {prev_idx + 1} 站"
                     )
-                    duplicate_station = (prev_idx, str(prev_name))
+                    duplicate_station = (prev_idx, str(prev_name), match_kind, hamming_dist)
                     break
 
             if duplicate_station is not None and not lenient:
-                prev_idx, prev_name = duplicate_station
+                prev_idx, prev_name, match_kind, hamming_dist = duplicate_station
+                dup_desc = (
+                    f"与第 {prev_idx + 1} 站「{prev_name}」照片视觉高度相似（dHash 汉明距离={hamming_dist}）"
+                    if match_kind == "perceptual_dhash"
+                    else f"已在第 {prev_idx + 1} 站「{prev_name}」打卡使用过"
+                )
                 reason = (
-                    f"视觉防作弊拦截：该照片已在第 {prev_idx + 1} 站「{prev_name}」打卡使用过，"
-                    f"禁止跨站点重复上传同一张照片。请前往本站现场重新拍摄。"
+                    f"视觉防作弊拦截：该照片{dup_desc}，"
+                    f"禁止跨站点重复上传或截图复用同一张照片。请前往本站现场重新拍摄。"
                 )
                 diagnostics = {
                     "expected_mode": expected_mode,
@@ -1159,9 +1186,12 @@ class CampaignManager:
                     "strict_passed": False,
                     "passed": False,
                     "duplicate_photo": True,
+                    "duplicate_match_kind": match_kind,
+                    "duplicate_dhash_distance": hamming_dist,
                     "duplicate_station_index": prev_idx,
                     "duplicate_station_name": prev_name,
                     "photo_sha256": photo_sha256,
+                    "photo_dhash": photo_dhash,
                     "lenient_mode": False,
                     "lenient_override": False,
                     "reason": reason,
@@ -1180,6 +1210,7 @@ class CampaignManager:
             clip_threshold=clip_threshold,
         )
         verification["photo_sha256"] = photo_sha256
+        verification["photo_dhash"] = photo_dhash
         verification["duplicate_photo"] = duplicate_station is not None
 
         if (
@@ -1199,21 +1230,49 @@ class CampaignManager:
                 "within_geofence": bool(dist_m <= geofence_m),
             }
 
-        strict_passed = bool(verification.get("strict_passed", False)) and (duplicate_station is None)
+        enforce_geo = (
+            sess_mode == "official"
+            and cp_geo["lat"] is not None
+            and cp_geo["lng"] is not None
+            and (
+                bool(cp.get("enforce_geofence", False))
+                or os.environ.get("CITY_GEO_ENFORCE_GEOFENCE", "").strip() == "1"
+            )
+        )
+        gps_failed_reason: str | None = None
+        if enforce_geo:
+            gps_info = verification.get("gps")
+            if not isinstance(gps_info, dict):
+                gps_failed_reason = "正式模式已启用地理围栏校验，请允许浏览器获取 GPS 定位后再打卡。"
+            elif not gps_info.get("within_geofence"):
+                gps_failed_reason = (
+                    f"地理围栏未通过：当前定位距本站约 {gps_info['distance_m']:.0f} m"
+                    f"（允许半径 {gps_info['geofence_m']} m），请抵达点位附近再拍照打卡。"
+                )
+
+        strict_passed = (
+            bool(verification.get("strict_passed", False))
+            and (duplicate_station is None)
+            and (gps_failed_reason is None)
+        )
         passed = strict_passed or bool(lenient)
         verification["lenient_mode"] = bool(lenient)
         verification["lenient_override"] = bool(lenient and not strict_passed)
+        verification["geofence_enforced"] = enforce_geo
         verification["passed"] = passed
 
         if not passed:
-            expected_label = MODE_LABELS_ZH.get(expected_mode, expected_mode)
-            pred_mode = verification.get("clip_predicted_mode")
-            pred_label = MODE_LABELS_ZH.get(str(pred_mode), str(pred_mode)) if pred_mode else "其他结构"
-            tip = "请重新对准建筑主体拍摄。" if sess_mode == "official" else "请重新对准建筑主体拍摄，或开启演示「宽容模式」打卡。"
-            reason = (
-                f"视觉打卡未通过：本站需要拍摄「{expected_label} ({expected_mode})」结构，"
-                f"但当前照片识别偏向「{pred_label}」且几何可靠度不足。{tip}"
-            )
+            if gps_failed_reason:
+                reason = gps_failed_reason
+            else:
+                expected_label = MODE_LABELS_ZH.get(expected_mode, expected_mode)
+                pred_mode = verification.get("clip_predicted_mode")
+                pred_label = MODE_LABELS_ZH.get(str(pred_mode), str(pred_mode)) if pred_mode else "其他结构"
+                tip = "请重新对准建筑主体拍摄。" if sess_mode == "official" else "请重新对准建筑主体拍摄，或开启演示「宽容模式」打卡。"
+                reason = (
+                    f"视觉打卡未通过：本站需要拍摄「{expected_label} ({expected_mode})」结构，"
+                    f"但当前照片识别偏向「{pred_label}」且几何可靠度不足。{tip}"
+                )
             verification["reason"] = reason
             with self._lock:
                 session = self._get_session_or_404(session_id)
@@ -1290,6 +1349,7 @@ class CampaignManager:
                 "photo_url": puzzle.get("source_url"),
                 "photo_rel_path": source_rel_path,
                 "photo_sha256": photo_sha256,
+                "photo_dhash": photo_dhash,
                 "diagnostic_url": puzzle.get("diagnostic_url"),
                 "puzzle_id": puzzle.get("puzzle_id"),
                 "card_url": puzzle.get("card_url"),

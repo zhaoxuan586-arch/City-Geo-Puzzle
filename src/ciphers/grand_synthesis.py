@@ -484,7 +484,8 @@ class GreekPolybiusManuscriptCipher(CipherPlugin):
             boustrophedon=boustrophedon,
             final_shift=final_shift,
         )
-        assert decoded_check == answer, f"Polybius round-trip mismatch: {decoded_check} != {answer}"
+        if decoded_check != answer:
+            raise RuntimeError(f"Polybius round-trip mismatch: {decoded_check} != {answer}")
 
         riddle_body = (
             "这份残缺的古希腊建筑师手稿上，留着一组以希腊数字（Α=1 至 Ε=5）刻写的波利比奥斯双坐标密文。\n"
@@ -588,7 +589,8 @@ class AlchemyPigpenAstrolabeCipher(CipherPlugin):
             stroke_shift=stroke_shift,
             reverse_atbash=reverse_atbash,
         )
-        assert decoded_check == answer, f"Alchemy Pigpen round-trip mismatch: {decoded_check} != {answer}"
+        if decoded_check != answer:
+            raise RuntimeError(f"Alchemy Pigpen round-trip mismatch: {decoded_check} != {answer}")
 
         riddle_body = (
             "石碑上刻着一排源自中世纪圣殿骑士团的「猪圈暗码（Pigpen）」符文，但所有符文都已被建筑自身的炼金星盘扭转。\n"
@@ -693,7 +695,8 @@ class PeriodicMorseTelegraphCipher(CipherPlugin):
             delta=delta,
             reversed_stream=reversed_stream,
         )
-        assert decoded_check == chosen_word, f"Periodic Morse mismatch: {decoded_check} != {chosen_word}"
+        if decoded_check != chosen_word:
+            raise RuntimeError(f"Periodic Morse mismatch: {decoded_check} != {chosen_word}")
 
         riddle_body = (
             "建筑顶部的信号灯塔截获了一段由明暗点划（● / ▬）构成的国际摩斯数字密电，但频段被建筑的空间参数抬高了。\n"
@@ -798,7 +801,8 @@ class OrientalBaguaArchitectureCipher(CipherPlugin):
         matrix = build_oriental_matrix(answer, rng)
         seals = encode_oriental_bagua(answer, matrix, dr=dr, dc=dc, direction=direction)
         decoded_check = decode_oriental_bagua(seals, matrix, dr=dr, dc=dc, direction=direction)
-        assert decoded_check == answer, f"Oriental Bagua mismatch: {decoded_check} != {answer}"
+        if decoded_check != answer:
+            raise RuntimeError(f"Oriental Bagua mismatch: {decoded_check} != {answer}")
 
         riddle_body = (
             "古籍《营造法式》残页上钤有四枚朱砂干支印章（行坐标为天干 甲0~己5，列坐标为地支 子0~巳5），"

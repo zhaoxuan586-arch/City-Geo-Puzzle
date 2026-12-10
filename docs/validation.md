@@ -1,24 +1,20 @@
-# 第一阶段验收
+# 验收记录索引
 
-实测机器：Apple M4 / ARM64 / 24 GB Mac；Python 3.11、PyTorch 2.15.0、torchvision 0.29.2、Transformers 4.57.3、PEFT 0.18.0。没有用真实街景图片训练或验收算法精度。
+早期第一阶段（合成图与 API 连通性）验收记录已归档至：[docs/archive/validation_phase1.md](archive/validation_phase1.md)（归档日期：2026-12-09）。
 
-## 可离线复现
+当前项目的数据集规模、LoRA 评估口径与自动化测试说明，请统一参考：
+- 数据集统计脚本输出：[data/dataset_summary.txt](../data/dataset_summary.txt)
+- 项目全貌手册：[docs/PROJECT_HANDBOOK.md](PROJECT_HANDBOOK.md)
+- CI 自动化自检配置：[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 
-```sh
-python -m py_compile main.py src/*.py tests/*.py
-python -m unittest discover -s tests -v
-python -m tests.smoke_test --out outputs/
-```
+## 真实照片纯 OpenCV 路径基线复测（2026-12-10）
 
-15 项通过，其中几何和 CLI 8 项、LoRA 3 项、模型封装 4 项。几何-only 环境会跳过依赖 PyTorch/Transformers/PEFT 的测试。网格用内置 4×5 图得到唯一异常 `[2,3]`，另覆盖仅深度异常和空特征；钟盘夹角 90° 对应移位 3；透视交点误差在合成图上小于 6 px。设定阈值可查分析器顶部配置。
+针对外部评审指出的“纯 OpenCV 路径（`--geometry-only`）在真实街景照片上的稳定性与耗时问题”，本轮在内置数据集真实图片上完成了优化前后对比实测：
 
-## 官方权重与设备
-
-- Depth Anything V2 Small + DINOv2 Small：MPS 关闭 CPU fallback 时跑通 grid、symmetry 两条入口，归一化深度、DINO 热力图、JSON 与 1328×919 诊断 PNG 均输出。
-- Chinese-CLIP：合成网格走内置提示词路由到 grid（首次 OpenCV LSD 回退记录含四类分数），定位 `[2,3]`；这不是现实街景识别精度。
-- MLSD：`controlnet-aux 0.0.10` + 官方 Annotators 权重在 CPU 和 MPS 都返回 195 条线段（另一张合成立面）。完整 auto 在 MPS 中调用 MLSD、Chinese-CLIP、Depth Anything V2、DINOv2 四个官方权重，仍命中 4×5 网格的 `[2,3]`。测试故意使 MLSD 解码失败，确认走 OpenCV LSD。
-- LoRA：用官方 Chinese-CLIP、8 张合成图和 8 条文本，在 MPS FP32 做 1 次优化更新（实际批次 8、累积配置 2、最后一批正常更新），保存约 3.4 MiB 的 adapter-only safetensors；同一 adapter 在 MPS 复跑 auto 和 CPU 标准 PEFT 回载通过，CPU 对照类分数最大改变量约 0.01283。此 adapter 是测试产物，未装入默认生产路径。
-
-本轮拉取的官方快照：Depth `5426e4f`、DINOv2 `ed25f3a`、Chinese-CLIP `36e679e`、Annotators `982e7ed`。这些是本次实测记录，默认程序仍按 Hugging Face 的本地缓存/解析结果加载。
-
-没有实测 Jetson Orin、NVIDIA CUDA、16 GB Mac 的长期训练峰值或实景泛化效果。当前结果仅证明软件流程、模型 API 和本机 MPS/CPU 运行。
+- **圆环分析耗时与无指针误报（`analyze_circle_angle`）**：
+  - 将内部检测上限 `CircleConfig.max_detection_side` 从 `850` 下调至 `480`，并新增圆盘内边缘杂乱度门槛（`max_interior_edge_density = 0.12`）及提高辐条置信度阈值（`min_spoke_confidence = 0.62`）。
+  - 典型误报样本 `data/images/circle/circle_cn_019.jpg`（园林月洞门，无真实指针）：单图耗时从 **3.90 s** 降至 **0.41 s**（约 9.5× 加速），且不再输出虚假指针角或移位（返回 `reliable: false`, `status: cluttered_interior`）；8 张真实圆环样图合计耗时 **1.88 s**，误判为可靠的比例从 `7/8` 降至 `3/8`。
+- **网格尺度一致性与局限说明（`analyze_grid` + `detect_opencv_lines`）**：
+  - 在 `detect_opencv_lines()` 中将大图统一归一化至长边 `640 px` 再运行 LSD，并收紧 `GridConfig` 离群阈值（`luma_deviation: 0.20`, `mad_multiplier: 3.5`）。
+  - 20 张真实 `grid` 照片缩放到 80% 后的行列精确一致率从 **0/19** 提升至 **5/19**，但仍受街景纹理与抗锯齿影响。**结论**：纯 OpenCV 路径下 `grid` 的整数行列数与异常格坐标在开放街景中不具备 100% 尺度不变性，应定位于“视觉辅助证据”而非精确密码学密钥；涉及唯一解的赛题已统一使用逻辑求解器驱动的 PuzzleCat 玩法。
+- **运行期唯一解自检加固**：已将 `src/ciphers/` 中全部 11 处运行期 `assert` 替换为显式 `RuntimeError`，确保 `python -O` 模式下仍强制执行唯一解与编解码往返校验。

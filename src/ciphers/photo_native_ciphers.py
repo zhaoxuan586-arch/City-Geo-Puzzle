@@ -1111,7 +1111,8 @@ class WitnessTraceCipher(CipherPlugin):
         if solution_path is None:
             mandatory_nodes = mandatory_nodes[:2]
             solution_path = solve_witness_trace(nodes, edges, start_node, end_node, mandatory_nodes, [])
-        assert solution_path is not None
+        if solution_path is None:
+            raise RuntimeError("Unable to generate a valid witness_trace solution path")
 
         cell_markers = _place_dual_color_cell_markers(
             rows, cols, nodes, solution_path, rng, per_color_target=per_color_target
@@ -1152,7 +1153,8 @@ class WitnessTraceCipher(CipherPlugin):
             "constraint_summary": f"点亮 {len(mandatory_nodes)} 枚星标 · 彻底分隔 {gold_cnt} 金/{cyan_cnt} 青窗格 · 避开 {len(forbidden_edges)} 处断口",
             "solution_length": len(solution_path),
         }
-        assert verify_witness_trace(payload, solution_path)["passed"], "Generated witness_trace solution failed self-check!"
+        if not verify_witness_trace(payload, solution_path)["passed"]:
+            raise RuntimeError("Generated witness_trace solution failed self-check!")
 
         return {
             "submode": "witness_trace",

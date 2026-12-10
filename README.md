@@ -17,11 +17,13 @@
 ├── add_shanghai_sjtu_dataset.py # 上海与高校/街道专题增量抓取、质检与合并脚本
 ├── LICENSE                      # 项目源码 MIT 许可协议
 ├── ATTRIBUTIONS.md              # 数据集图片来源与 Creative Commons 版权署名清单
-├── src/                         # 核心几何分析、密码引擎、模型封装与 Web 前端
+├── src/                         # 共享编排管线、几何分析、密码引擎、模型封装与 Web 前端
 ├── data/                        # 916 张平衡数据集（train 733 / val 183）与典籍/字谜库
 ├── checkpoints/                 # 已筛选的 LoRA 权重（run-v2-cls / run-v3-multilabel）
-├── docs/                        # 阶段验收记录、项目手册与 Orin 部署指南
-└── tests/                       # 几何、密码、Web、LoRA 与硬件桥接自动化测试
+├── deploy/                      # Jetson Orin Nano 部署、systemd 模板与同步脚本
+├── openclaw_skill/              # OpenClaw 边缘代理 Skill 与外设联动桥接
+├── docs/                        # 项目手册、Orin 部署指南与历史归档验收记录
+└── tests/                       # 几何、密码、Web、安全加固、LoRA 与硬件桥接测试
 ```
 
 ## 快速开始（新设备 / 协作者）
@@ -68,14 +70,14 @@ python main.py --image ./building.jpg --mode auto \
     --clip-lora checkpoints/cn_clip_geo_lora/ --out outputs/
 ```
 
-完整运行下载并调用 [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf)、[DINOv2 Small](https://huggingface.co/facebook/dinov2-small)、可选 [MLSD](https://github.com/huggingface/controlnet_aux)，以及仅 auto 模式调用的 [Chinese-CLIP ViT-B/16](https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16)。完整权重需要额外磁盘空间。设 `--geometry-only` 时只支持 grid/circle/perspective，深度和 DINOv2 面板会明确标注不可用；如果完整模式中辅助模型加载失败，也会在 JSON 标明。symmetry 模式需要真实的 DINOv2 patch，不用其它方法冒充；auto 路由失败请手选模式。Auto 的 softmax 分数只是在内置四类中文提示间的相对匹配度，不是校准后的置信度。
+完整运行下载并调用 [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf)、[DINOv2 Small](https://huggingface.co/facebook/dinov2-small)、可选 [MLSD](https://github.com/huggingface/controlnet_aux)，以及仅 auto 模式调用的 [Chinese-CLIP ViT-B/16](https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16)。完整权重需要额外磁盘空间。CLI 在 `--geometry-only` 下仅支持 `grid`/`circle`/`perspective`（`symmetry` 严格依赖真实 DINOv2 patch，不做近似替代）；Web 工作台在 `--geometry-only` 演示模式下会显式标注 `backend="opencv_bilateral_fallback"` 提供降级对称演示。如果完整模式中辅助模型加载失败，也会在 JSON 标明；auto 路由失败请手选模式。Auto 的 softmax 分数只是在内置四类中文提示间的相对匹配度，不是校准后的置信度。
 
 每次输出 `<图名>_analysis.json` 及 `<图名>_diagnostic.png`。标准输出是同一份 JSON，进度/报错走 stderr。视图按 EXIF 方向校正后统一使用左上原点、x 向右、y 向下。
 - **grid**：行列边界按线段聚类，`anomalous_cells` 从 1 起算。亮度/相对深度是供人复核的证据，不自动断定亮灯或开窗。
 - **symmetry**：在近似正对建筑的前提下做局部特征容错，返回 0–1 分数和最大显著区域。框坐标同时给原图像素和相对图幅的归一化值；单张图无法定出真实异常侧时不强猜。重透视、遮挡和明显偏离画面中心的建筑需要先裁正。
-- **circle**：图像坐标从 12 点顺时针计角，shift = `round(angle_deg / 30) % 26`。这条指定公式对一圈只产生 0–12，不是均匀覆盖 26 个移位；没有可靠指针时不给移位。
+- **circle**：图像坐标从 12 点顺时针计角，按 12 扇区回绕量化 `sector = floor((angle_deg + 15) / 30) % 12`（359° 与 1° 均稳定归入 12 点扇区 `0`）；在 15°/45°/…/345° 扇区边界 ±4° 死区内标记 `status="boundary_ambiguous"`、`reliable=false`、`caesar_shift=null`，不硬取整。
 - **perspective**：只给主导斜线的消失点；它可能在画面外，画上会指示方向，不把坐标夹到边缘。证据不足时返回空值，不伪造锚点。
-- 几何阈值在 `src/geometry_analyzers.py` 文件顶部；Zero-shot 提示词在 `main.py`。
+- 几何阈值在 `src/geometry_analyzers.py` 文件顶部；Zero-shot 提示词与共享编排管线在 `src/pipeline.py`（`main.py` 保留兼容重导出）。
 
 ## Chinese-CLIP LoRA 微调与数据集
 
@@ -175,9 +177,9 @@ python -m tests.smoke_test --out outputs
 
 ### 4. Web 安全、防作弊、缓存与移动端说明
 
-- **正式计分与演练分榜隔离**：定向模式区分 `official`（正式计分，禁止内置样图、宽容模式与手动指定玩法）与 `practice`（课堂演示）双赛道独立计榜。
-- **比赛题卡零明文答案与服务端提示托管**：定向闯关题卡默认启用 `strip_solution=True`，HTML 源码不内嵌解题步骤与完整诗句，验真通过后由 `/api/verify` 按需返回；关卡与终极关提示由 `POST /api/campaigns/session/{session_id}/hint` 服务端递进下发并单调计扣分。
-- **接口鉴权与隐私隔离**：路线完整定义、全局队伍总览与外设触发接口强制管理员鉴权（`CITY_GEO_ADMIN_TOKEN`）；`/api/history` 按客户端本人 `puzzle_ids` 过滤，未指定时仅管理员可查询；`/outputs` 白名单拦截 `.json`/`.jsonl` 及 `.private`/证书目录并返回 `HTTP 403`；前端动态渲染统一做 HTML 转义。
+- **正式计分、强制地理围栏与私有赛题目录**：定向模式区分 `official`（正式计分，禁止内置样图、宽容模式与手动指定玩法）与 `practice`（课堂演示）双赛道独立计榜；设置 `CITY_GEO_ENFORCE_GEOFENCE=1`（或单站 `enforce_geofence: true`）可在正式模式强制拦截缺定位或超围栏打卡；正式赛事可通过 `CITY_GEO_CAMPAIGNS_DIR=/私有路径` 加载仓库外赛题，避免密匙暴露在公开仓库。
+- **正式题卡纯服务端验真与提示托管**：定向闯关及正式题卡默认启用 `strip_solution=True`，HTML 源码不内嵌明文解题步骤、完整诗句或 `verify_hash`，答案全部提交 `POST /api/verify` 由服务端核验（练习/离线题卡保留本地 SHA-256 校验，适合课堂演示而非对抗穷举）；提示由 `POST /api/campaigns/session/{session_id}/hint` 服务端按阶下发并单调计扣分。
+- **接口鉴权、输入边界与限流锁定**：管理接口默认 Fail-Closed——未设置 `CITY_GEO_ADMIN_TOKEN` 时自动生成启动临时令牌并打印到终端（仅显式设 `CITY_GEO_ALLOW_LOCALHOST_ADMIN=1` 且无代理头时允许本机免令牌）；`/api/verify`、`join`、`hint`、`solve` 均已启用字段长度上限与滑动窗口限流/连续失败锁定（HTTP 429 + `Retry-After`）；`/outputs` 白名单拦截 `.json`/`.jsonl` 及 `.private`/证书目录并返回 `HTTP 403`。
 - **视觉打卡验真与防重复作弊**：`verify_checkin_geometry()` 自动拦截空白与纯随机噪点图，启用 CLIP 时以 CLIP 分类匹配为主判据（阈值默认 `0.38`，下限 `0.35`）；`CampaignManager.checkin_stage()` 基于 SHA-256 拦截跨站点重复照片，并采用“短锁校验 → 无锁推理 → 短锁提交”三段式防阻塞。
 - **视觉分析 LRU 缓存与移动端压图**：按 `(image_sha256, effective_mode, full_diagnostic)` 缓存视觉分析结果（上限 24 条），前端上传前自动 Canvas 压缩超宽（> 1600px）或超大（> 1.5 MB）照片。
 
@@ -190,10 +192,11 @@ python -m tests.smoke_test --out outputs
 ## 许可协议与版权署名
 
 - **项目源码**：采用 [MIT License](LICENSE)。
-- **数据集图片**：`data/images/` 下的 916 张建筑照片为第三方开放许可媒体（主要来自 Wikimedia Commons 的 CC BY / CC BY-SA / CC0 / Public Domain），逐张来源与许可明细见 [ATTRIBUTIONS.md](ATTRIBUTIONS.md)。
+- **数据集图片**：`data/images/` 共 916 张建筑照片，其中 646 张已逐张记录 Wikimedia Commons 原始链接与许可协议（CC BY / CC BY-SA / CC0 / Public Domain），其余 270 张为早期基础样本（未记录单张 URL），完整清单与说明见 [ATTRIBUTIONS.md](ATTRIBUTIONS.md)。
 
 ## 文档与验收记录
 
 - 项目全貌手册：[docs/PROJECT_HANDBOOK.md](docs/PROJECT_HANDBOOK.md)
+- 数据集统计报告（脚本生成）：[data/dataset_summary.txt](data/dataset_summary.txt)
 - Jetson Orin Nano + OpenClaw 部署指南：[docs/ORIN_OPENCLAW_QUICKSTART.md](docs/ORIN_OPENCLAW_QUICKSTART.md)
-- 阶段实测验收记录：[docs/validation.md](docs/validation.md)
+- 历史归档：第一阶段合成图验收记录：[docs/archive/validation_phase1.md](docs/archive/validation_phase1.md)

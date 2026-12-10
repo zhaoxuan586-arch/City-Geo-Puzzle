@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import combinations
-from math import atan2, cos, degrees, hypot, pi, radians, sin
+from math import atan2, cos, degrees, floor, hypot, pi, radians, sin
 
 import cv2
 import numpy as np
@@ -24,9 +24,9 @@ class GridConfig:
     min_cell_fraction: float = 0.025
     ghost_pitch_ratio: float = 0.35
     interior_inset: float = 0.17
-    luma_deviation: float = 0.16
+    luma_deviation: float = 0.20
     depth_deviation: float = 0.14
-    mad_multiplier: float = 3.0
+    mad_multiplier: float = 3.5
     glare_cluster_min_cells: int = 3
     max_boundaries: int = 40
 
@@ -59,13 +59,30 @@ class CircleConfig:
     max_pointer_axis_gap: float = 0.095
     pointer_merge_degrees: float = 12.0
     ambiguity_ratio: float = 0.90
-    max_detection_side: int = 850
-    min_spoke_disk_support: float = 0.70
+    max_detection_side: int = 480
+    max_interior_edge_density: float = 0.12
+    min_spoke_disk_support: float = 0.78
     min_spokes: int = 4
     max_spokes: int = 24
     spoke_inner_fraction: float = 0.45
     spoke_outer_fraction: float = 0.85
-    min_spoke_confidence: float = 0.28
+    min_spoke_confidence: float = 0.62
+    angle_boundary_deadzone_deg: float = 4.0
+
+
+def quantize_circle_angle(angle_deg: float, *, deadzone_deg: float = 4.0) -> tuple[int | None, float]:
+    """Quantize clockwise angle [0, 360) into 12-hour sector 0..11 with boundary dead-zone.
+
+    Boundaries sit at 15, 45, ..., 345 deg (midway between 30 deg sectors).
+    Angles near 12 o'clock (e.g. 359 deg and 1 deg) both wrap cleanly to sector 0.
+    Returns (None, margin_deg) when within deadzone_deg of a sector boundary.
+    """
+    a = float(angle_deg) % 360.0
+    margin = abs((a % 30.0) - 15.0)
+    if deadzone_deg > 0.0 and margin <= float(deadzone_deg):
+        return None, float(margin)
+    sector = int(floor((a + 15.0) / 30.0)) % 12
+    return sector, float(margin)
 
 
 @dataclass(frozen=True)
@@ -981,14 +998,49 @@ def analyze_circle_angle(image_bgr, lines, *, config=CircleConfig()):
         return _result("circle", overlay, **metrics)
 
     angle = round(winner["mean_angle"], 4) % 360.0
-    shift = int(round(angle / 30.0)) % 26
+    sector, boundary_margin = quantize_circle_angle(
+        angle, deadzone_deg=config.angle_boundary_deadzone_deg
+    )
     margin_ratio = 1.0 - (competitor / max(winner["strength"], 1e-6))
     pointer_conf = round(float(np.clip(0.55 * support + 0.45 * margin_ratio, 0.0, 1.0)), 4)
+    yy, xx = np.ogrid[:edges.shape[0], :edges.shape[1]]
+    in_mask = ((xx - cx) ** 2 / max(a * a, 1.0) + (yy - cy) ** 2 / max(b * b, 1.0)) <= 0.75 ** 2
+    interior_edge_density = float(np.mean(edges[in_mask] > 0)) if np.any(in_mask) else 0.0
+    if len(clusters) >= 6 or pointer_conf < 0.50 or interior_edge_density > config.max_interior_edge_density:
+        fallback = _try_spoke_fallback()
+        if fallback is not None:
+            return fallback
+        metrics.update(
+            status="cluttered_interior",
+            reliable=False,
+            pointer_confidence=pointer_conf,
+            interior_edge_density=round(interior_edge_density, 4),
+        )
+        return _result("circle", overlay, **metrics)
 
     far = winner["far"]
     tip = (round((cx + far[0]) / scale), round((cy + far[1]) / scale))
     cv2.arrowedLine(overlay, disk_center, tip, RED, 3, cv2.LINE_AA, tipLength=0.15)
     cv2.line(overlay, disk_center, (disk_center[0], max(0, round((cy - radius) / scale))), INK, 2, cv2.LINE_AA)
+    if sector is None:
+        _label(
+            overlay,
+            f"{angle:.1f} deg | boundary",
+            (max(6, disk_center[0] - 64), max(22, disk_center[1] - 14)),
+            RED,
+        )
+        metrics.update(
+            status="boundary_ambiguous",
+            reliable=False,
+            angle_deg=angle,
+            caesar_shift=None,
+            boundary_margin_deg=round(boundary_margin, 3),
+            pointer_tip=list(tip),
+            pointer_confidence=pointer_conf,
+        )
+        return _result("circle", overlay, **metrics)
+
+    shift = int(sector)
     _label(
         overlay,
         f"{angle:.1f} deg | shift {shift}",
@@ -1000,6 +1052,7 @@ def analyze_circle_angle(image_bgr, lines, *, config=CircleConfig()):
         reliable=True,
         angle_deg=angle,
         caesar_shift=shift,
+        boundary_margin_deg=round(boundary_margin, 3),
         pointer_tip=list(tip),
         pointer_confidence=pointer_conf,
     )
