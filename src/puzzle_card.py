@@ -1741,13 +1741,46 @@ def render_puzzle_card_html(
     lit = puzzle.get("literature") or {}
     author = esc(str(lit.get("author", "")))
     work = esc(str(lit.get("work", "")))
-    excerpt = esc(str(lit.get("excerpt", "")))
+    raw_excerpt = str(lit.get("excerpt", ""))
+    excerpt = esc(raw_excerpt)
     sim_score = lit.get("similarity_score")
     sim_badge = (
         f'<span class="lit-sim">CLIP 相似度 {float(sim_score):.2f}</span>'
         if sim_score is not None
         else '<span class="lit-sim">离线文学匹配</span>'
     )
+
+    def _norm_for_spoiler(val: str) -> str:
+        return re.sub(r"[\s，。！？、；：‘’“”\"'《》（）()\[\]·\-—…,.!?;:]+", "", str(val or "")).upper()
+
+    candidate_answers: list[str] = []
+    for raw_a in (
+        puzzle.get("answer"),
+        *(puzzle.get("accepted_answers") or []),
+        payload_obj.get("answer") if isinstance(payload_obj, dict) else None,
+        payload_obj.get("target_phrase") if isinstance(payload_obj, dict) else None,
+        payload_obj.get("target_word") if isinstance(payload_obj, dict) else None,
+    ):
+        if raw_a:
+            candidate_answers.append(str(raw_a))
+    norm_excerpt = _norm_for_spoiler(raw_excerpt)
+    excerpt_leaks_answer = False
+    for cand in candidate_answers:
+        norm_cand = _norm_for_spoiler(cand)
+        if len(norm_cand) >= 2 and norm_cand in norm_excerpt:
+            excerpt_leaks_answer = True
+            break
+    if excerpt_leaks_answer:
+        epigraph_quote_html = '<p class="lit-quote lit-quote-sealed">「原诗节选与本题密语重合，已自动封缄；解开谜题后在下方解锁完整赏析」</p>'
+        unlocked_lit_html = (
+            '<blockquote class="lit-card" style="margin-top:14px;">'
+            f'<p class="lit-quote">“{excerpt}”</p>'
+            f'<div class="lit-meta"><span>—— {author} {work} · 原诗已解锁</span></div>'
+            '</blockquote>'
+        )
+    else:
+        epigraph_quote_html = f'<p class="lit-quote">“{excerpt}”</p>'
+        unlocked_lit_html = ""
 
     if is_coop_role_b:
         src_uri = None
@@ -5099,7 +5132,7 @@ def render_puzzle_card_html(
       <section class="arch-section arch-section-epigraph">
         <div class="section-kicker"><span class="kicker-num">01</span><span class="kicker-zh">诗境引子</span><span class="kicker-en">EPIGRAPH</span></div>
         <blockquote class="lit-card">
-          <p class="lit-quote">“{excerpt}”</p>
+          {epigraph_quote_html}
           <div class="lit-meta">
             <span>—— {author} {work}</span>
             {sim_badge}
@@ -5133,6 +5166,7 @@ def render_puzzle_card_html(
 
         <section id="unlockPanel" class="unlock-panel" aria-live="polite">
           <h2 class="unlock-title">解密成功 · 视觉几何全息解析已解锁</h2>
+          {unlocked_lit_html}
           {glyph_reveal_html if mode == 'glyph' else diag_img_html}
           <ol class="steps-list">
             {steps_html}
