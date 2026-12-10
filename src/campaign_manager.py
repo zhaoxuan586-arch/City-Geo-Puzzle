@@ -8,6 +8,8 @@ import logging
 import math
 import os
 from pathlib import Path
+import queue
+import secrets
 import shlex
 import subprocess
 import threading
@@ -26,6 +28,8 @@ logger = logging.getLogger("city_geo_puzzle.campaign")
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CAMPAIGNS_DIR = ROOT_DIR / "data" / "campaigns"
 DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
+
+JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 MODE_LABELS_ZH = {
     "grid": "网格立面",
@@ -100,6 +104,7 @@ class CampaignManager:
         self._lock = threading.RLock()
         self._campaigns: dict[str, dict[str, Any]] = {}
         self._sessions: dict[str, dict[str, Any]] = {}
+        self._subscribers: dict[str, list[queue.Queue]] = {}
         self.reload_campaigns()
         self._load_sessions()
 
@@ -125,6 +130,12 @@ class CampaignManager:
             raw = json.loads(self.sessions_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 self._sessions = raw
+                upgraded = False
+                for sess in self._sessions.values():
+                    if isinstance(sess, dict) and self._ensure_session_p1_fields(sess):
+                        upgraded = True
+                if upgraded:
+                    self._save_sessions()
             else:
                 self._sessions = {}
         except Exception as exc:
@@ -191,23 +202,100 @@ class CampaignManager:
             )
         return result
 
-    def start_session(self, campaign_id: str, team_name: str) -> dict[str, Any]:
+    def _generate_join_code(self, length: int = 6) -> str:
+        existing = {str(s.get("join_code", "")).upper() for s in self._sessions.values() if isinstance(s, dict)}
+        for _ in range(32):
+            code = "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(length))
+            if code not in existing:
+                return code
+        return uuid.uuid4().hex[:length].upper()
+
+    def _ensure_session_p1_fields(self, session: dict[str, Any]) -> bool:
+        changed = False
+        if not session.get("join_code"):
+            session["join_code"] = self._generate_join_code()
+            changed = True
+        if not isinstance(session.get("members"), list) or not session["members"]:
+            session["members"] = [
+                {
+                    "name": "领队",
+                    "role": "captain",
+                    "joined_at": session.get("started_at") or _now_iso(),
+                }
+            ]
+            changed = True
+        if not isinstance(session.get("dispatches"), list):
+            session["dispatches"] = []
+            changed = True
+        return changed
+
+    def _subscriber_count(self, session_id: str) -> int:
+        return len(self._subscribers.get(str(session_id).strip(), []))
+
+    def subscribe_session(self, session_id: str) -> tuple[queue.Queue, dict[str, Any]]:
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            q: queue.Queue = queue.Queue(maxsize=64)
+            self._subscribers.setdefault(session["session_id"], []).append(q)
+            public_session = self._build_public_session(session, camp)
+            return q, public_session
+
+    def unsubscribe_session(self, session_id: str, sub_q: queue.Queue) -> None:
+        with self._lock:
+            sid = str(session_id).strip()
+            subs = self._subscribers.get(sid)
+            if not subs:
+                return
+            self._subscribers[sid] = [q for q in subs if q is not sub_q]
+            if not self._subscribers[sid]:
+                self._subscribers.pop(sid, None)
+
+    def _publish_event(self, session_id: str, event_type: str, payload: dict[str, Any]) -> None:
+        with self._lock:
+            subs = list(self._subscribers.get(str(session_id).strip(), []))
+        if not subs:
+            return
+        envelope = {
+            "event": event_type,
+            "timestamp": _now_iso(),
+            "data": payload,
+        }
+        for q in subs:
+            try:
+                q.put_nowait(envelope)
+            except queue.Full:
+                try:
+                    q.get_nowait()
+                    q.put_nowait(envelope)
+                except Exception:
+                    pass
+
+    def start_session(self, campaign_id: str, team_name: str, member_name: str | None = None) -> dict[str, Any]:
         cleaned_team = str(team_name or "").strip()
         if not cleaned_team:
             raise HTTPException(status_code=400, detail="请输入参赛队名后再开始定向闯关。")
         if len(cleaned_team) > 32:
             cleaned_team = cleaned_team[:32]
+        captain_name = str(member_name or "").strip()[:24] or "领队"
 
         with self._lock:
             camp = self._get_campaign_or_404(campaign_id)
             stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             session_id = f"camp_{stamp}_{uuid.uuid4().hex[:6]}"
             now_ts = time.time()
+            now_iso = _now_iso()
+            join_code = self._generate_join_code()
             session: dict[str, Any] = {
                 "session_id": session_id,
+                "join_code": join_code,
                 "campaign_id": camp["campaign_id"],
                 "team_name": cleaned_team,
-                "started_at": _now_iso(),
+                "members": [
+                    {"name": captain_name, "role": "captain", "joined_at": now_iso}
+                ],
+                "dispatches": [],
+                "started_at": now_iso,
                 "started_ts": now_ts,
                 "completed_at": None,
                 "completed_ts": None,
@@ -234,6 +322,200 @@ class CampaignManager:
             self._sessions[session_id] = session
             self._save_sessions()
             return self._build_public_session(session, camp)
+
+    def join_session(self, join_code: str, member_name: str = "") -> dict[str, Any]:
+        cleaned_code = str(join_code or "").strip().upper()
+        if not cleaned_code:
+            raise HTTPException(status_code=400, detail="请输入 6 位队伍邀请码。")
+        cleaned_member = str(member_name or "").strip()[:24]
+
+        with self._lock:
+            target: dict[str, Any] | None = None
+            for sess in self._sessions.values():
+                if not isinstance(sess, dict):
+                    continue
+                self._ensure_session_p1_fields(sess)
+                if str(sess.get("join_code", "")).upper() == cleaned_code:
+                    target = sess
+                    break
+            if target is None:
+                raise HTTPException(status_code=404, detail=f"未找到邀请码为 {cleaned_code} 的闯关队伍，请核对后重试。")
+
+            camp = self._get_campaign_or_404(target["campaign_id"])
+            members = target.setdefault("members", [])
+            member_display = cleaned_member or f"队员 {len(members) + 1}"
+            existing_names = {str(m.get("name", "")).strip() for m in members}
+            added = False
+            if member_display not in existing_names:
+                members.append({"name": member_display, "role": "member", "joined_at": _now_iso()})
+                added = True
+                self._save_sessions()
+            public_session = self._build_public_session(target, camp)
+
+        self._publish_event(
+            target["session_id"],
+            "member_joined",
+            {
+                "member_name": member_display,
+                "added": added,
+                "session": public_session,
+            },
+        )
+        return public_session
+
+    def broadcast_message(self, session_id: str, *, sender: str = "领队", message: str) -> dict[str, Any]:
+        cleaned_msg = str(message or "").strip()
+        if not cleaned_msg:
+            raise HTTPException(status_code=400, detail="请输入要广播的战术指令或提示内容。")
+        if len(cleaned_msg) > 240:
+            cleaned_msg = cleaned_msg[:240]
+        cleaned_sender = str(sender or "领队").strip()[:24] or "领队"
+
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            self._ensure_session_p1_fields(session)
+            dispatch = {
+                "id": uuid.uuid4().hex[:8],
+                "sender": cleaned_sender,
+                "message": cleaned_msg,
+                "sent_at": _now_iso(),
+            }
+            dispatches = session.setdefault("dispatches", [])
+            dispatches.append(dispatch)
+            if len(dispatches) > 20:
+                session["dispatches"] = dispatches[-20:]
+            self._save_sessions()
+            public_session = self._build_public_session(session, camp)
+
+        self._publish_event(
+            session["session_id"],
+            "gm_broadcast",
+            {"dispatch": dispatch, "session": public_session},
+        )
+        return {"ok": True, "dispatch": dispatch, "session": public_session}
+
+    def skip_stage(self, session_id: str, *, reason: str = "") -> dict[str, Any]:
+        cleaned_reason = str(reason or "").strip()[:120] or "领队/房主手动放行"
+        with self._lock:
+            session = self._get_session_or_404(session_id)
+            camp = self._get_campaign_or_404(session["campaign_id"])
+            self._ensure_session_p1_fields(session)
+            checkpoints_cfg = camp.get("checkpoints") or []
+            total_cp = len(checkpoints_cfg)
+            cur_idx = int(session.get("current_stage_index", 0))
+
+            if session.get("completed"):
+                raise HTTPException(status_code=400, detail="该队伍已完成全部定向关卡，无需放行。")
+            if cur_idx >= total_cp:
+                raise HTTPException(status_code=400, detail="当前已处于终极汇合关，请直接提交终极口令。")
+
+            cp_cfg = checkpoints_cfg[cur_idx]
+            prev_cp_state = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
+            now_iso = _now_iso()
+            session.setdefault("checkpoints", {})[str(cur_idx)] = {
+                **prev_cp_state,
+                "checked_in": True,
+                "checkin_at": prev_cp_state.get("checkin_at") or now_iso,
+                "solved": True,
+                "solved_at": now_iso,
+                "skipped": True,
+                "skip_reason": cleaned_reason,
+                "score_earned": 0,
+            }
+            frag_record = {
+                "index": cur_idx,
+                "char": str(cp_cfg.get("fragment_char", "")),
+                "label": str(cp_cfg.get("fragment_label", f"残片 {cur_idx + 1}")),
+                "checkpoint_name": str(cp_cfg.get("name", "")),
+                "unlocked_at": now_iso,
+                "skipped": True,
+            }
+            existing_indices = {int(f["index"]) for f in session.get("fragments") or []}
+            if cur_idx not in existing_indices:
+                session.setdefault("fragments", []).append(frag_record)
+                session["fragments"].sort(key=lambda item: int(item["index"]))
+
+            next_idx = cur_idx + 1
+            session["current_stage_index"] = next_idx
+            session["stage_status"] = "awaiting_checkin" if next_idx < total_cp else "meta_active"
+            raw_elapsed, eff_elapsed = self._compute_live_elapsed(session)
+            session["elapsed_sec"] = raw_elapsed
+            session["effective_elapsed_sec"] = eff_elapsed
+            self._save_sessions()
+            public_session = self._build_public_session(session, camp)
+
+        self._publish_event(
+            session["session_id"],
+            "stage_skipped",
+            {
+                "stage_index": cur_idx,
+                "checkpoint_name": cp_cfg.get("name", f"第 {cur_idx + 1} 站"),
+                "reason": cleaned_reason,
+                "awarded_fragment": frag_record,
+                "meta_unlocked": next_idx >= total_cp,
+                "session": public_session,
+            },
+        )
+        return {
+            "ok": True,
+            "skipped_stage_index": cur_idx,
+            "reason": cleaned_reason,
+            "awarded_fragment": frag_record,
+            "meta_unlocked": next_idx >= total_cp,
+            "message": f"已放行第 {cur_idx + 1} 站「{cp_cfg.get('name', '')}」（得分 +0），获得残片「{frag_record['char']}」。",
+            "session": public_session,
+        }
+
+    def list_sessions_overview(self, campaign_id: str) -> dict[str, Any]:
+        with self._lock:
+            camp = self._get_campaign_or_404(campaign_id)
+            checkpoints_cfg = camp.get("checkpoints") or []
+            total_cp = len(checkpoints_cfg)
+            rows: list[dict[str, Any]] = []
+            for sess in self._sessions.values():
+                if not isinstance(sess, dict) or sess.get("campaign_id") != camp["campaign_id"]:
+                    continue
+                self._ensure_session_p1_fields(sess)
+                raw_elapsed, eff_elapsed = self._compute_live_elapsed(sess)
+                cur_idx = int(sess.get("current_stage_index", 0))
+                if sess.get("completed"):
+                    stage_label = "已通关"
+                elif cur_idx >= total_cp:
+                    stage_label = "终极汇合关"
+                else:
+                    cp_name = checkpoints_cfg[cur_idx].get("name", f"第 {cur_idx + 1} 站")
+                    stage_label = f"第 {cur_idx + 1}/{total_cp} 站 · {cp_name}"
+                rows.append(
+                    {
+                        "session_id": sess["session_id"],
+                        "join_code": sess.get("join_code", ""),
+                        "team_name": sess.get("team_name", ""),
+                        "member_count": len(sess.get("members") or []),
+                        "online_subscribers": self._subscriber_count(sess["session_id"]),
+                        "current_stage_index": cur_idx,
+                        "total_checkpoints": total_cp,
+                        "stage_label": stage_label,
+                        "stage_status": sess.get("stage_status", "awaiting_checkin"),
+                        "completed": bool(sess.get("completed", False)),
+                        "score": int(sess.get("score", 0)),
+                        "elapsed_sec": raw_elapsed,
+                        "effective_elapsed_sec": eff_elapsed,
+                        "started_at": sess.get("started_at"),
+                        "completed_at": sess.get("completed_at"),
+                        "_started_ts": float(sess.get("started_ts") or 0.0),
+                    }
+                )
+            rows.sort(key=lambda r: (r["completed"], -r["score"], -r["_started_ts"]))
+            clean_rows = [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows]
+            return {
+                "campaign_id": camp["campaign_id"],
+                "campaign_title": camp.get("title", ""),
+                "total_sessions": len(clean_rows),
+                "active_sessions": sum(1 for r in clean_rows if not r["completed"]),
+                "completed_sessions": sum(1 for r in clean_rows if r["completed"]),
+                "sessions": clean_rows,
+            }
 
     def get_session(self, session_id: str) -> dict[str, Any]:
         with self._lock:
@@ -288,6 +570,7 @@ class CampaignManager:
         }
 
     def _build_public_session(self, session: dict[str, Any], camp: dict[str, Any]) -> dict[str, Any]:
+        self._ensure_session_p1_fields(session)
         checkpoints_cfg = camp.get("checkpoints") or []
         total_cp = len(checkpoints_cfg)
         cur_idx = int(session.get("current_stage_index", 0))
@@ -430,9 +713,17 @@ class CampaignManager:
                 )
 
         sid = session["session_id"]
+        join_code = str(session.get("join_code", "")).upper()
+        dispatches = list(session.get("dispatches") or [])
         return {
             "session_id": sid,
+            "join_code": join_code,
+            "members": list(session.get("members") or []),
+            "online_subscribers": self._subscriber_count(sid),
+            "dispatches": dispatches,
+            "latest_dispatch": dispatches[-1] if dispatches else None,
             "team_join_urls": {
+                "invite": f"/?tab=campaign&join={join_code}",
                 "role_a": f"/?tab=campaign&session={sid}&role=a",
                 "role_b": f"/?tab=campaign&session={sid}&role=b",
             },
@@ -630,13 +921,24 @@ class CampaignManager:
             }
             session["stage_status"] = "puzzle_active"
             self._save_sessions()
+            public_session = self._build_public_session(session, camp)
+            self._publish_event(
+                session["session_id"],
+                "checkin_passed",
+                {
+                    "stage_index": cur_idx,
+                    "checkpoint_name": cp.get("name", f"第 {cur_idx + 1} 站"),
+                    "card_url": puzzle.get("card_url"),
+                    "session": public_session,
+                },
+            )
 
             return {
                 "passed": True,
                 "card_url": puzzle.get("card_url"),
                 "puzzle": puzzle,
                 "diagnostics": verification,
-                "session": self._build_public_session(session, camp),
+                "session": public_session,
             }
 
     def solve_stage(
@@ -735,6 +1037,18 @@ class CampaignManager:
                 session["elapsed_sec"] = raw_elapsed
                 session["effective_elapsed_sec"] = eff_elapsed
                 self._save_sessions()
+                public_session = self._build_public_session(session, camp)
+                self._publish_event(
+                    session["session_id"],
+                    "stage_solved",
+                    {
+                        "stage_index": cur_idx,
+                        "score_earned": earned,
+                        "awarded_fragment": frag_record,
+                        "meta_unlocked": next_idx >= total_cp,
+                        "session": public_session,
+                    },
+                )
 
                 return {
                     "passed": True,
@@ -748,7 +1062,7 @@ class CampaignManager:
                         f"点位解密成功！获得残片「{frag_record['char']}」（+{earned} 分）。"
                         + ("四枚残片已全部集齐，终极汇合关已激活！" if next_idx >= total_cp else "下一站导航线索已解锁！")
                     ),
-                    "session": self._build_public_session(session, camp),
+                    "session": public_session,
                 }
 
             # Meta-puzzle verification
@@ -799,6 +1113,17 @@ class CampaignManager:
             leaderboard = self.get_leaderboard(camp["campaign_id"])
             certificate = self._build_certificate(session, camp)
             completion_event = self.on_campaign_complete(session, camp=camp, leaderboard=leaderboard)
+            public_session = self._build_public_session(session, camp)
+            self._publish_event(
+                session["session_id"],
+                "campaign_completed",
+                {
+                    "score_earned": earned,
+                    "certificate": certificate,
+                    "leaderboard": leaderboard,
+                    "session": public_session,
+                },
+            )
 
             return {
                 "passed": True,
@@ -809,7 +1134,7 @@ class CampaignManager:
                 "certificate": certificate,
                 "leaderboard": leaderboard,
                 "completion_event": completion_event,
-                "session": self._build_public_session(session, camp),
+                "session": public_session,
             }
 
     def get_leaderboard(self, campaign_id: str) -> dict[str, Any]:
