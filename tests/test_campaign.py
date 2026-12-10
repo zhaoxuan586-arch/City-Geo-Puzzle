@@ -44,9 +44,12 @@ class CampaignModeEndToEndTest(unittest.TestCase):
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
         html = resp.text
-        self.assertIn("城市定向闯关（Campaign）", html)
-        self.assertIn("单图自由出题工坊（Studio）", html)
+        self.assertIn("城市定向闯关", html)
+        self.assertIn("单图出题工坊", html)
+        self.assertIn("档案与荣誉榜", html)
         self.assertIn("寻迹交大", html)
+        self.assertIn("/static/styles.css", html)
+        self.assertIn("/static/app.js", html)
 
     def test_full_orienteering_campaign_end_to_end(self) -> None:
         # 1. List campaigns (no spoilers)
