@@ -369,6 +369,16 @@ class CampaignManager:
                 "card_url": st.get("card_url"),
                 "role_a_card_url": st.get("role_a_card_url"),
                 "role_b_card_url": st.get("role_b_card_url"),
+                "coop_links": (
+                    {
+                        "role_a_url": st.get("role_a_card_url"),
+                        "role_b_url": st.get("role_b_card_url"),
+                        "single_page_role_a_url": f"{st.get('card_url')}?role=a" if st.get("card_url") else None,
+                        "single_page_role_b_url": f"{st.get('card_url')}?role=b" if st.get("card_url") else None,
+                    }
+                    if (st.get("role_a_card_url") and st.get("role_b_card_url"))
+                    else None
+                ),
                 "puzzle_id": st.get("puzzle_id"),
                 "photo_url": st.get("photo_url"),
                 "diagnostic_url": st.get("diagnostic_url"),
@@ -419,8 +429,13 @@ class CampaignManager:
                     }
                 )
 
+        sid = session["session_id"]
         return {
-            "session_id": session["session_id"],
+            "session_id": sid,
+            "team_join_urls": {
+                "role_a": f"/?tab=campaign&session={sid}&role=a",
+                "role_b": f"/?tab=campaign&session={sid}&role=b",
+            },
             "campaign_id": session["campaign_id"],
             "campaign_title": camp.get("title", ""),
             "campaign_subtitle": camp.get("subtitle", ""),

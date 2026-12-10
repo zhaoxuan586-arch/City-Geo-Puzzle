@@ -208,6 +208,23 @@ def _rel_url(path: Path | None, root: Path, url_prefix: str) -> str | None:
         return None
 
 
+def _build_coop_links(record: dict[str, Any]) -> dict[str, str] | None:
+    """Build split-screen teammate distribution URLs for 2-player asymmetric co-op puzzles."""
+    role_a = record.get("role_a_card_url")
+    role_b = record.get("role_b_card_url")
+    card_url = record.get("card_url")
+    if not (role_a and role_b):
+        return None
+    links: dict[str, str] = {
+        "role_a_url": str(role_a),
+        "role_b_url": str(role_b),
+    }
+    if card_url:
+        links["single_page_role_a_url"] = f"{card_url}?role=a"
+        links["single_page_role_b_url"] = f"{card_url}?role=b"
+    return links
+
+
 def _sanitize_public_puzzle(record: dict[str, Any]) -> dict[str, Any]:
     """Build a frontend-safe summary dict that NEVER leaks plaintext `answer` or `solution_steps`."""
     lit = record.get("literature") or {}
@@ -226,6 +243,7 @@ def _sanitize_public_puzzle(record: dict[str, Any]) -> dict[str, Any]:
         "card_url": record.get("card_url"),
         "role_a_card_url": record.get("role_a_card_url"),
         "role_b_card_url": record.get("role_b_card_url"),
+        "coop_links": _build_coop_links(record),
         "diagnostic_url": record.get("diagnostic_url"),
         "glyph_overlay_url": record.get("glyph_overlay_url"),
         "source_url": record.get("source_url"),
@@ -1311,6 +1329,21 @@ def create_app(
     def api_history(limit: int = 30) -> dict[str, Any]:
         items = service.list_history(limit=limit)
         return {"total": len(items), "items": items}
+
+    @app.get("/api/puzzles/{puzzle_id}/coop-links")
+    def api_puzzle_coop_links(puzzle_id: str) -> dict[str, Any]:
+        record = service._load_puzzle_by_id(puzzle_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"未找到谜题记录：{puzzle_id}")
+        links = _build_coop_links(record)
+        return {
+            "puzzle_id": record.get("puzzle_id"),
+            "is_coop": bool(links),
+            "card_url": record.get("card_url"),
+            "role_a_card_url": record.get("role_a_card_url"),
+            "role_b_card_url": record.get("role_b_card_url"),
+            "coop_links": links,
+        }
 
     # -------------------- City / Campus Orienteering Campaign APIs --------------------
 
