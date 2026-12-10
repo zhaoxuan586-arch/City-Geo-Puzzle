@@ -1690,6 +1690,7 @@ def render_puzzle_card_html(
     diagnostic_image_path: str | Path | None = None,
     glyph_overlay_path: str | Path | None = None,
     coop_role: str | None = None,
+    strip_solution: bool = False,
 ) -> str:
     """Render a self-contained single-file interactive HTML puzzle card."""
     esc = html.escape
@@ -1807,14 +1808,21 @@ def render_puzzle_card_html(
     )
     diag_img_html = (
         f'<img src="{diag_uri}" alt="2×2 几何视觉解析图" class="diag-photo" />'
-        if diag_uri
+        if (diag_uri and not strip_solution)
         else ""
     )
+    if strip_solution:
+        unlocked_lit_html = ""
+        glyph_reveal_html = ""
 
     step_prefix_re = re.compile(r"^\s*\d+[\.、]\s*")
-    steps_html = "".join(
-        f"<li>{esc(step_prefix_re.sub('', str(step)))}</li>"
-        for step in (puzzle.get("solution_steps") or [])
+    steps_html = (
+        ""
+        if strip_solution
+        else "".join(
+            f"<li>{esc(step_prefix_re.sub('', str(step)))}</li>"
+            for step in (puzzle.get("solution_steps") or [])
+        )
     )
     riddle_body_html = esc(str(puzzle.get("riddle_body", ""))).replace("\n", "<br/>")
     if is_canvas_direct_solve:
@@ -1880,6 +1888,7 @@ def render_puzzle_card_html(
 
     puzzle_id_js = json.dumps(str(puzzle.get("puzzle_id", "")))
     verify_hash_js = json.dumps(str(puzzle.get("verify_hash", "")))
+    strip_solution_js = "true" if strip_solution else "false"
     widget_js = _build_widget_js(cipher_html)
 
     return f"""<!DOCTYPE html>
@@ -5166,9 +5175,9 @@ def render_puzzle_card_html(
 
         <section id="unlockPanel" class="unlock-panel" aria-live="polite">
           <h2 class="unlock-title">解密成功 · 视觉几何全息解析已解锁</h2>
-          {unlocked_lit_html}
-          {glyph_reveal_html if mode == 'glyph' else diag_img_html}
-          <ol class="steps-list">
+          <div id="unlockedLitBox">{unlocked_lit_html}</div>
+          <div id="unlockedDiagBox">{glyph_reveal_html if mode == 'glyph' else diag_img_html}</div>
+          <ol class="steps-list" id="unlockStepsList">
             {steps_html}
           </ol>
           {'' if mode == 'glyph' else glyph_reveal_html}
@@ -5197,6 +5206,7 @@ def render_puzzle_card_html(
   }});
   const PUZZLE_ID = {puzzle_id_js};
   const EXPECTED_HASH = {verify_hash_js};
+  const STRIP_SOLUTION = {strip_solution_js};
   const form = document.getElementById("puzzleForm");
   const input = document.getElementById("answerInput");
   const feedback = document.getElementById("feedback");
@@ -5216,6 +5226,44 @@ def render_puzzle_card_html(
     }} catch (_) {{}}
   }}
 
+  function fetchServerUnlock(answerText) {{
+    if (!STRIP_SOLUTION || !/^https?:/.test(window.location.protocol)) return;
+    fetch("/api/verify", {{
+      method: "POST",
+      headers: {{ "Content-Type": "application/json" }},
+      body: JSON.stringify({{ puzzle_id: PUZZLE_ID, answer: answerText }})
+    }})
+      .then(function (r) {{ return r.ok ? r.json() : null; }})
+      .then(function (data) {{
+        if (!data || !data.passed) return;
+        const stepsList = document.getElementById("unlockStepsList");
+        if (stepsList && Array.isArray(data.solution_steps) && data.solution_steps.length) {{
+          stepsList.innerHTML = "";
+          data.solution_steps.forEach(function (st) {{
+            const li = document.createElement("li");
+            li.textContent = String(st || "").replace(/^\\s*\\d+[\\.、]\\s*/, "");
+            stepsList.appendChild(li);
+          }});
+        }}
+        const litBox = document.getElementById("unlockedLitBox");
+        if (litBox && data.literature && data.literature.quote) {{
+          litBox.innerHTML = "";
+          const card = document.createElement("div");
+          card.className = "unlocked-lit";
+          const q = document.createElement("p");
+          q.textContent = "「" + String(data.literature.quote) + "」";
+          card.appendChild(q);
+          if (data.literature.author || data.literature.title) {{
+            const src = document.createElement("p");
+            src.textContent = "—— " + String(data.literature.author || "") + (data.literature.title ? "《" + String(data.literature.title) + "》" : "");
+            card.appendChild(src);
+          }}
+          litBox.appendChild(card);
+        }}
+      }})
+      .catch(function () {{}});
+  }}
+
   function triggerUnlock(answerText, okMsg) {{
     if (feedback) {{
       feedback.className = "feedback ok";
@@ -5225,6 +5273,7 @@ def render_puzzle_card_html(
       unlockPanel.classList.add("visible");
       unlockPanel.scrollIntoView({{ behavior: "smooth", block: "start" }});
     }}
+    fetchServerUnlock(answerText);
     notifyParent({{
       type: "city_geo_puzzle:solved",
       puzzle_id: PUZZLE_ID,
