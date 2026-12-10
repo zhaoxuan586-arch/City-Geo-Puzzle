@@ -7,7 +7,9 @@ ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 
 if [[ -f "$SCRIPT_DIR/orin.env" ]]; then
     # shellcheck disable=SC1091
+    set -a
     source "$SCRIPT_DIR/orin.env"
+    set +a
 fi
 
 PORT="${CITY_GEO_PORT:-8000}"

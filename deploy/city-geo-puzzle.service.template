@@ -1,3 +1,7 @@
+# 安装方式（将 <ORIN_USER> 替换为实际用户名，例如 jetson）：
+#   sed "s/<ORIN_USER>/$USER/g" deploy/city-geo-puzzle.service.template | sudo tee /etc/systemd/system/city-geo-puzzle.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now city-geo-puzzle.service
+# （若需多实例模板服务，请改存为 city-geo-puzzle@.service 并将下方 <ORIN_USER> 替换为 %i）
 [Unit]
 Description=City Geo Puzzle Edge Server (Jetson Orin Nano + OpenClaw Bridge)
 After=network-online.target
@@ -5,10 +9,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=%i
-WorkingDirectory=/home/%i/city_geo_puzzle
+User=<ORIN_USER>
+WorkingDirectory=/home/<ORIN_USER>/city_geo_puzzle
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/bin/bash /home/%i/city_geo_puzzle/deploy/run_orin.sh
+ExecStart=/bin/bash /home/<ORIN_USER>/city_geo_puzzle/deploy/run_orin.sh
 Restart=on-failure
 RestartSec=5
 

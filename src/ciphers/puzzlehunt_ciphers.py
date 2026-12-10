@@ -752,7 +752,7 @@ NONOGRAM_5X5_BANK: tuple[dict[str, Any], ...] = (
         "id": "nono_men_wen",
         "glyph": "门",
         "answer": "问",
-        "synthesis_clue": "百年校门轮廓已亮，门内藏一「口」以求学问（猜一单字）",
+        "synthesis_clue": "百年校门轮廓已亮，门内藏一「口」以扣疑解惑（猜一单字）",
         "matrix": [
             [1, 0, 0, 0, 0],
             [1, 1, 1, 1, 1],
