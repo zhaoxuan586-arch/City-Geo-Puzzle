@@ -1,42 +1,56 @@
 # City Geo Puzzle · 城市视觉几何引擎
 
-第一阶段：单张建筑/街景照片 → 原始像素坐标下的几何锚点、结构化 JSON 和 2×2 诊断图。不生成或求解谜题，也不覆盖源图。自动路由和几何结果是候选证据，不能把任意街景都当作有密码。
+面向城市定向解谜的视觉几何分析与出题系统：输入单张建筑或街景照片，提取原始像素坐标下的几何锚点（网格立面、对称轴、圆环/拱门、消失点透视），输出结构化 JSON、2×2 诊断图与交互式谜题卡，并内置 Web 工作台与 Chinese-CLIP LoRA 微调管线。
 
-## 本机 Mac：从这里开始
+> 自动路由与几何检测结果均作为候选证据，不会修改或覆盖原图。
 
-**当前使用的项目目录：「文稿 → city_geo_puzzle」（`~/Documents/city_geo_puzzle`）。** 源码、文档和生成结果都在这里。先看结果可以双击「先看这里 - 几何诊断示例.png」，或打开 `outputs/full_mps/synthetic_grid_diagnostic.png`。`data/sample_train_pairs.jsonl` 是训练格式示例，不是可视化入口或应用程序。
+## 项目结构
 
-Python 环境独立放在 `~/.venvs/city_geo_puzzle`，不是另一份源码，也不在 iCloud 文稿里。本机已安装好，直接从项目目录运行：
-
-```sh
-cd "$HOME/Documents/city_geo_puzzle"
-source "$HOME/.venvs/city_geo_puzzle/bin/activate"
-python main.py --image outputs/synthetic_grid.png --mode auto --device mps --local-files-only --out outputs/mps/
+```text
+.
+├── main.py                      # 视觉几何分析 CLI 入口（JSON + 2×2 诊断图）
+├── puzzle.py                    # 命令行出题、玩法目录与答案校验（36 种玩法）
+├── web_app.py                   # FastAPI Web 工作台（出题 / 解密 / 校园定向闯关）
+├── run_web.sh                   # 一键启动 Web 工作台（自动探测虚拟环境）
+├── train.sh                     # 一键 Chinese-CLIP LoRA 微调与数据完整性校验
+├── add_eastern_dataset.py       # 东方建筑/校园街景增量抓取与分层合并脚本
+├── add_shanghai_sjtu_dataset.py # 上海与高校/街道专题增量抓取、质检与合并脚本
+├── src/                         # 核心几何分析、密码引擎、模型封装与 Web 前端
+├── data/                        # 916 张平衡数据集（train 733 / val 183）与典籍/字谜库
+├── checkpoints/                 # 已筛选的 LoRA 权重（run-v2-cls / run-v3-multilabel）
+├── docs/                        # 阶段验收记录与技术说明
+└── tests/                       # 几何、密码、Web、LoRA 与硬件桥接自动化测试
 ```
 
-## 安装（仅新电脑或需要重建环境时）
+## 快速开始（新设备 / 协作者）
 
-建议 Python 3.10 或 3.11。先建虚拟环境，先装与平台匹配的 PyTorch/torchvision，再装项目依赖。
+建议 **Python 3.10 或 3.11**。克隆仓库后先建虚拟环境，安装匹配平台的 PyTorch / torchvision，再安装项目依赖：
 
-```sh
-cd ~/Documents/city_geo_puzzle  # 其他电脑换成仓库目录
-python3.11 -m venv "$HOME/.venvs/city_geo_puzzle"
-source "$HOME/.venvs/city_geo_puzzle/bin/activate"
+```bash
+git clone <仓库地址>
+cd City-Geo-Puzzl
+
+python3.11 -m venv .venv
+source .venv/bin/activate
 python -m pip install --upgrade pip
-# Apple Silicon Mac；Linux 请看下面的说明。
+
+# Apple Silicon Mac / Linux CPU（CUDA 环境请替换为对应 PyTorch wheel）
 python -m pip install 'torch>=2.6' torchvision
 python -m pip install -r requirements.txt
-# 可选：神经线框；不安装或检测失败会回退到 OpenCV LSD。
-python -m pip install -r requirements.txt controlnet-aux==0.0.10
+
+# 可选：神经线框检测（MLSD）；未安装或检测失败会自动回退到 OpenCV LSD
+python -m pip install controlnet-aux==0.0.10
 ```
 
-- 设备自动按 CUDA → MPS → CPU 选择，也可使用 `--device mps` 等显式指定。CPU/MPS 使用 FP32，不使用 CUDA 专属量化库。遇到确有不支持的 MPS 算子，可在进程启动前设置 `PYTORCH_ENABLE_MPS_FALLBACK=1`，或显式切到 CPU。参见 [PyTorch MPS 指南](https://docs.pytorch.org/docs/stable/notes/mps.html)。
-- **Jetson Orin Nano**：在目标机确认 JetPack/L4T 和 Python ABI，按 [NVIDIA 安装指南](https://docs.nvidia.com/deeplearning/frameworks/install-pytorch-jetson-platform/index.html) 选 NVIDIA 对应的 PyTorch + torchvision wheel 或容器。CUDA 构建装好后再装项目依赖，不要用普通 PyPI wheel 覆盖它。当前 Chinese-CLIP 官方检查点使用 `.bin`，Transformers 的安全加载要求 PyTorch 2.6+；不要绕过这一限制。若现装 JetPack 没有合适构建，先用 `--geometry-only` 或更新匹配环境。运行前检查 `torch.cuda.is_available()`。本项目用单图、逐模型释放来降低峰值内存，不宣称在尚未实测的 8 GB Jetson 上达到某个时延或内存预算。
-- **中国大陆模型下载**：在运行 Python 前执行 `export HF_ENDPOINT=https://hf-mirror.com` 可选用第三方镜像。默认走官方源；镜像只用于公开权重，不要把私人 token 或照片交给镜像。权重缓存好后可用 `--local-files-only`。推理与训练在本机读图，不把图片上传给 Hugging Face。
+> `run_web.sh` 与 `train.sh` 会自动探测项目内 `.venv/bin/python`、`$HOME/.venvs/city_geo_puzzle/bin/python` 或当前激活的 `VIRTUAL_ENV`，也可通过 `CITY_GEO_PYTHON=/绝对路径/bin/python` 显式指定。
 
-如果只想跑基础几何和测试，不用装 torch 或下载权重：
+- **设备选择**：默认按 `CUDA → MPS → CPU` 自动选择，也可用 `--device mps|cuda|cpu` 显式指定。CPU/MPS 使用 FP32；若遇到不支持的 MPS 算子，可在进程启动前设置 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或切到 CPU。参见 [PyTorch MPS 指南](https://docs.pytorch.org/docs/stable/notes/mps.html)。
+- **Jetson Orin Nano**：在目标机确认 JetPack/L4T 和 Python ABI，按 [NVIDIA 安装指南](https://docs.nvidia.com/deeplearning/frameworks/install-pytorch-jetson-platform/index.html) 选 NVIDIA 对应的 PyTorch + torchvision wheel 或容器，装好后再装 `requirements.txt`。当前 Chinese-CLIP 官方权重使用 `.bin`，Transformers 安全加载要求 PyTorch 2.6+；8GB 设备部署建议使用 `--low-memory` 或 `--geometry-only`。
+- **中国大陆模型下载**：运行前执行 `export HF_ENDPOINT=https://hf-mirror.com` 可使用镜像下载公开模型权重；缓存完成后可加 `--local-files-only` 离线运行。所有图片均在本机处理，不会上传。
 
-```sh
+如果只想跑基础几何与单元测试（不安装 PyTorch、不下载权重）：
+
+```bash
 python -m pip install -r requirements-geometry.txt
 python -m unittest discover -s tests -v
 python -m tests.smoke_test --out outputs
