@@ -2999,29 +2999,43 @@
       cEls.puzzleTitle.textContent = cp.riddle_title || `${cp.name} · 专属实景谜题卡`;
       cEls.puzzleCipher.textContent = cp.cipher_display_name || cp.recommended_cipher || "";
       const hasCoop = Boolean(cp.role_a_card_url && cp.role_b_card_url);
-      const activeUrl = hasCoop ? cp.role_a_card_url : cp.card_url;
+      const defaultRole = campState.coopRole === "b" ? "b" : "a";
+      const activeUrl = hasCoop ? (defaultRole === "b" ? cp.role_b_card_url : cp.role_a_card_url) : cp.card_url;
       cEls.puzzleOpenBtn.href = activeUrl;
+      const copyTextWithToast = (relUrl, okMsg, promptLabel) => {
+        const fullUrl = new URL(relUrl, window.location.origin).href;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(fullUrl).then(() => showToast(okMsg));
+        } else {
+          window.prompt(promptLabel, fullUrl);
+        }
+      };
+      const setCampCoopRole = (role) => {
+        const isB = role === "b";
+        const targetUrl = isB ? cp.role_b_card_url : cp.role_a_card_url;
+        cEls.puzzleFrame.setAttribute("data-card-url", targetUrl);
+        cEls.puzzleFrame.src = targetUrl;
+        cEls.puzzleOpenBtn.href = targetUrl;
+        if (cEls.coopRoleABtn) cEls.coopRoleABtn.classList.toggle("btn-brass-ghost", !isB);
+        if (cEls.coopRoleBBtn) cEls.coopRoleBBtn.classList.toggle("btn-brass-ghost", isB);
+      };
+      if (cEls.coopBar) cEls.coopBar.classList.toggle("hidden", !hasCoop);
       if (cEls.coopRoleABtn && cEls.coopRoleBBtn && cEls.coopCopyBBtn) {
         cEls.coopRoleABtn.classList.toggle("hidden", !hasCoop);
         cEls.coopRoleBBtn.classList.toggle("hidden", !hasCoop);
         cEls.coopCopyBBtn.classList.toggle("hidden", !hasCoop);
         if (hasCoop) {
-          cEls.coopRoleABtn.onclick = () => {
-            cEls.puzzleFrame.src = cp.role_a_card_url;
-            cEls.puzzleOpenBtn.href = cp.role_a_card_url;
-          };
-          cEls.coopRoleBBtn.onclick = () => {
-            cEls.puzzleFrame.src = cp.role_b_card_url;
-            cEls.puzzleOpenBtn.href = cp.role_b_card_url;
-          };
-          cEls.coopCopyBBtn.onclick = () => {
-            const fullUrl = new URL(cp.role_b_card_url, window.location.origin).href;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(fullUrl).then(() => showToast("已复制队友 B 隔离链接，发给队友手机即可开玩！"));
-            } else {
-              window.prompt("复制以下链接发给队友（档案员 B）：", fullUrl);
-            }
-          };
+          cEls.coopRoleABtn.classList.toggle("btn-brass-ghost", defaultRole !== "b");
+          cEls.coopRoleBBtn.classList.toggle("btn-brass-ghost", defaultRole === "b");
+          cEls.coopRoleABtn.onclick = () => setCampCoopRole("a");
+          cEls.coopRoleBBtn.onclick = () => setCampCoopRole("b");
+          cEls.coopCopyBBtn.onclick = () => copyTextWithToast(cp.role_b_card_url, "已复制队友 B 隔离链接，发给队友手机即可开玩！", "复制以下链接发给队友（档案员 B）：");
+          if (cEls.coopCopyABtn) cEls.coopCopyABtn.onclick = () => copyTextWithToast(cp.role_a_card_url, "已复制观测员 A 隔离链接", "复制观测员 A 链接：");
+          if (cEls.coopCopyBLinkBtn) cEls.coopCopyBLinkBtn.onclick = () => copyTextWithToast(cp.role_b_card_url, "已复制档案员 B 隔离链接", "复制档案员 B 链接：");
+          if (cEls.coopCopySingleBBtn) {
+            const singleB = (cp.coop_links && cp.coop_links.single_page_role_b_url) || `${cp.card_url}?role=b`;
+            cEls.coopCopySingleBBtn.onclick = () => copyTextWithToast(singleB, "已复制单页 ?role=b 链接", "复制单页 ?role=b 链接：");
+          }
         }
       }
       if (cEls.puzzleFrame.getAttribute("data-card-url") !== activeUrl) {
@@ -3229,6 +3243,9 @@
       fd.append("sample_path", samplePath);
     }
     fd.append("lenient", cEls.lenientCheck.checked ? "true" : "false");
+    if (cEls.coopCheck && cEls.coopCheck.checked) {
+      fd.append("cipher", "asymmetric_coop");
+    }
 
     try {
       const resp = await fetch(`/api/campaigns/session/${encodeURIComponent(campState.session.session_id)}/checkin`, {
@@ -3388,8 +3405,39 @@
     if (ev.key === "Enter") cEls.metaSubmitBtn.click();
   });
 
+  if (cEls.copyTeamBBtn) {
+    cEls.copyTeamBBtn.addEventListener("click", () => {
+      if (!campState.session || !campState.session.session_id) return;
+      const rel = (campState.session.team_join_urls && campState.session.team_join_urls.role_b)
+        || `/?tab=campaign&session=${encodeURIComponent(campState.session.session_id)}&role=b`;
+      const fullUrl = new URL(rel, window.location.origin).href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(() => showToast("已复制队友 B 入队分屏链接，发给队友手机即可同队不同屏！"));
+      } else {
+        window.prompt("复制以下链接发给队友（档案员 B）：", fullUrl);
+      }
+    });
+  }
+
   async function bootstrapCampaign() {
     try {
+      const qs = new URLSearchParams(window.location.search || "");
+      const urlTab = (qs.get("tab") || "").toLowerCase();
+      const urlSession = (qs.get("session") || "").trim();
+      const urlRole = (qs.get("role") || "").toLowerCase();
+      if (urlRole === "a" || urlRole === "b") {
+        campState.coopRole = urlRole;
+        if (cEls.roleBadge) {
+          cEls.roleBadge.textContent = urlRole === "b" ? "🔒 档案员 B 视角" : "👁️ 观测员 A 视角";
+          cEls.roleBadge.classList.remove("hidden");
+        }
+      }
+      if (urlTab === "campaign" || urlSession) {
+        switchTab("campaign");
+      } else if (urlTab === "studio") {
+        switchTab("studio");
+      }
+
       const resp = await fetch("/api/campaigns");
       const data = await resp.json();
       campState.campaigns = data.campaigns || [];
@@ -3397,13 +3445,14 @@
         renderLobby(campState.campaigns[0]);
         loadLeaderboard(campState.campaigns[0].campaign_id);
       }
-      const savedSid = localStorage.getItem(CAMP_STORAGE_KEY);
-      if (savedSid) {
-        const sResp = await fetch(`/api/campaigns/session/${encodeURIComponent(savedSid)}`);
+      const targetSid = urlSession || localStorage.getItem(CAMP_STORAGE_KEY);
+      if (targetSid) {
+        const sResp = await fetch(`/api/campaigns/session/${encodeURIComponent(targetSid)}`);
         if (sResp.ok) {
           const sess = await sResp.json();
+          localStorage.setItem(CAMP_STORAGE_KEY, sess.session_id);
           renderCampaignSession(sess);
-        } else {
+        } else if (!urlSession) {
           localStorage.removeItem(CAMP_STORAGE_KEY);
         }
       }
@@ -3459,6 +3508,11 @@
     coopRoleABtn: document.getElementById("studioCoopRoleABtn"),
     coopRoleBBtn: document.getElementById("studioCoopRoleBBtn"),
     coopCopyBBtn: document.getElementById("studioCoopCopyBBtn"),
+    coopBar: document.getElementById("studioCoopBar"),
+    coopCopyABtn: document.getElementById("studioCoopCopyABtn"),
+    coopCopyBLinkBtn: document.getElementById("studioCoopCopyBLinkBtn"),
+    coopCopySingleBBtn: document.getElementById("studioCoopCopySingleBBtn"),
+    coopOpenBBtn: document.getElementById("studioCoopOpenBBtn"),
     rerollBtn: document.getElementById("rerollBtn"),
     openNewTabBtn: document.getElementById("openNewTabBtn"),
     downloadCardBtn: document.getElementById("downloadCardBtn"),
@@ -3810,29 +3864,41 @@
     els.downloadCardBtn.href = cardUrl;
     els.downloadCardBtn.setAttribute("download", `${puzzle.puzzle_id || "city_geo_puzzle"}.html`);
     els.puzzleFrame.src = cardUrl;
+    const copyStudioLink = (relUrl, okMsg, promptLabel) => {
+      const fullUrl = new URL(relUrl, window.location.origin).href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(() => showToast(okMsg));
+      } else {
+        window.prompt(promptLabel, fullUrl);
+      }
+    };
+    const setStudioCoopRole = (role) => {
+      const isB = role === "b";
+      const targetUrl = isB ? puzzle.role_b_card_url : puzzle.role_a_card_url;
+      els.puzzleFrame.src = targetUrl;
+      els.openNewTabBtn.href = targetUrl;
+      els.downloadCardBtn.href = targetUrl;
+      if (els.coopRoleABtn) els.coopRoleABtn.classList.toggle("btn-brass-ghost", !isB);
+      if (els.coopRoleBBtn) els.coopRoleBBtn.classList.toggle("btn-brass-ghost", isB);
+    };
+    if (els.coopBar) els.coopBar.classList.toggle("hidden", !hasCoop);
     if (els.coopRoleABtn && els.coopRoleBBtn && els.coopCopyBBtn) {
       els.coopRoleABtn.classList.toggle("hidden", !hasCoop);
       els.coopRoleBBtn.classList.toggle("hidden", !hasCoop);
       els.coopCopyBBtn.classList.toggle("hidden", !hasCoop);
       if (hasCoop) {
-        els.coopRoleABtn.onclick = () => {
-          els.puzzleFrame.src = puzzle.role_a_card_url;
-          els.openNewTabBtn.href = puzzle.role_a_card_url;
-          els.downloadCardBtn.href = puzzle.role_a_card_url;
-        };
-        els.coopRoleBBtn.onclick = () => {
-          els.puzzleFrame.src = puzzle.role_b_card_url;
-          els.openNewTabBtn.href = puzzle.role_b_card_url;
-          els.downloadCardBtn.href = puzzle.role_b_card_url;
-        };
-        els.coopCopyBBtn.onclick = () => {
-          const fullUrl = new URL(puzzle.role_b_card_url, window.location.origin).href;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(fullUrl).then(() => showToast("已复制队友 B 隔离链接，发给队友手机即可开玩！"));
-          } else {
-            window.prompt("复制以下链接发给队友（档案员 B）：", fullUrl);
-          }
-        };
+        els.coopRoleABtn.classList.add("btn-brass-ghost");
+        els.coopRoleBBtn.classList.remove("btn-brass-ghost");
+        els.coopRoleABtn.onclick = () => setStudioCoopRole("a");
+        els.coopRoleBBtn.onclick = () => setStudioCoopRole("b");
+        els.coopCopyBBtn.onclick = () => copyStudioLink(puzzle.role_b_card_url, "已复制队友 B 隔离链接，发给队友手机即可开玩！", "复制以下链接发给队友（档案员 B）：");
+        if (els.coopCopyABtn) els.coopCopyABtn.onclick = () => copyStudioLink(puzzle.role_a_card_url, "已复制观测员 A 隔离链接", "复制观测员 A 链接：");
+        if (els.coopCopyBLinkBtn) els.coopCopyBLinkBtn.onclick = () => copyStudioLink(puzzle.role_b_card_url, "已复制档案员 B 隔离链接", "复制档案员 B 链接：");
+        if (els.coopCopySingleBBtn) {
+          const singleB = (puzzle.coop_links && puzzle.coop_links.single_page_role_b_url) || `${puzzle.card_url}?role=b`;
+          els.coopCopySingleBBtn.onclick = () => copyStudioLink(singleB, "已复制单页 ?role=b 链接", "复制单页 ?role=b 链接：");
+        }
+        if (els.coopOpenBBtn) els.coopOpenBBtn.href = puzzle.role_b_card_url;
       }
     }
     renderCompositeBar(puzzle);

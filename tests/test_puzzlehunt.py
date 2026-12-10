@@ -290,6 +290,13 @@ class PuzzleHuntMechanicsTest(unittest.TestCase):
                 if cname == "asymmetric_coop":
                     self.assertTrue(gen_data.get("role_a_card_url"))
                     self.assertTrue(gen_data.get("role_b_card_url"))
+                    clinks = gen_data.get("coop_links") or {}
+                    self.assertEqual(clinks.get("role_a_url"), gen_data.get("role_a_card_url"))
+                    self.assertEqual(clinks.get("role_b_url"), gen_data.get("role_b_card_url"))
+                    self.assertTrue(str(clinks.get("single_page_role_b_url", "")).endswith("?role=b"))
+                    api_links = client.get(f"/api/puzzles/{gen_data['puzzle_id']}/coop-links")
+                    self.assertEqual(api_links.status_code, 200)
+                    self.assertTrue(api_links.json()["is_coop"])
 
                 pid = gen_data["puzzle_id"]
                 puzzles_dir = outputs_dir / "web_puzzles"
