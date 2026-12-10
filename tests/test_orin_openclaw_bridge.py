@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -108,6 +109,27 @@ class TestHardwareBridge(unittest.TestCase):
             if old_dev_url is not None:
                 os.environ["DEVICE_WEBHOOK_URL"] = old_dev_url
 
+    def test_hardware_bridge_timeout_isolation(self) -> None:
+        def slow_urlopen(req, timeout=5):
+            time.sleep(1.2)
+            return _FakeHTTPResponse({"ok": True}, status=200)
+
+        with mock.patch.dict(os.environ, {"OPENCLAW_WEBHOOK_URL": "http://orin.local:9000/slow"}, clear=False):
+            with mock.patch("urllib.request.urlopen", side_effect=slow_urlopen):
+                with tempfile.TemporaryDirectory() as tmp:
+                    t0 = time.monotonic()
+                    record = dispatch_device_trigger(
+                        {"event": "timeout_test", "team_name": "超时隔离测试队"},
+                        modes="log,webhook",
+                        state_dir=Path(tmp),
+                        timeout_sec=0.15,
+                    )
+                    elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 0.8)
+        self.assertTrue(record["results"]["log"]["ok"])
+        self.assertFalse(record["results"]["webhook"]["ok"])
+        self.assertTrue(record["results"]["webhook"].get("timeout"))
+
 
 class TestWebAgentAndClawBridge(unittest.TestCase):
     @unittest.skipIf(TestClient is None or web_app is None, "requires fastapi and project venv")
@@ -150,6 +172,29 @@ class TestWebAgentAndClawBridge(unittest.TestCase):
             body2 = r2.json()
             self.assertIsNotNone(body2["last_device_trigger"])
             self.assertEqual(body2["last_device_trigger"]["event"]["score"], 888)
+
+            r_async = client.post(
+                "/api/device/trigger",
+                json={
+                    "team_name": "异步外设测试队",
+                    "event": "async_demo",
+                    "mode": "log",
+                    "async_mode": True,
+                },
+            )
+            self.assertEqual(r_async.status_code, 200)
+            async_body = r_async.json()
+            self.assertTrue(async_body["accepted"])
+            self.assertTrue(async_body["async"])
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                ev = client.get("/api/agent/last-event").json().get("last_device_trigger")
+                if ev and ev.get("event", {}).get("team_name") == "异步外设测试队":
+                    break
+                time.sleep(0.03)
+            ev_final = client.get("/api/agent/last-event").json().get("last_device_trigger")
+            self.assertIsNotNone(ev_final)
+            self.assertEqual(ev_final["event"]["team_name"], "异步外设测试队")
 
     def test_claw_bridge_cli_mocked_http(self) -> None:
         claw = _load_claw_bridge()
@@ -197,6 +242,31 @@ class TestWebAgentAndClawBridge(unittest.TestCase):
         self.assertIn(("GET", f"{base_url}/api/campaigns"), hits)
         self.assertIn(("GET", f"{base_url}/api/agent/last-event"), hits)
         self.assertIn(("POST", f"{base_url}/api/device/trigger"), hits)
+
+    def test_claw_bridge_forwards_admin_token(self) -> None:
+        claw = _load_claw_bridge()
+        captured_headers: list[dict[str, str]] = []
+
+        def fake_urlopen(req, timeout=30):
+            captured_headers.append(dict(req.header_items()))
+            return _FakeHTTPResponse({"ok": True})
+
+        with mock.patch.dict(os.environ, {"CITY_GEO_ADMIN_TOKEN": "orin-p2-token"}):
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                with mock.patch("sys.stdout", new=io.StringIO()):
+                    rc = claw.main([
+                        "--url",
+                        "http://orin.local:8000",
+                        "trigger-device",
+                        "--team",
+                        "令牌测试队",
+                        "--mode",
+                        "log",
+                    ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(captured_headers), 1)
+        lowered = {k.lower(): v for k, v in captured_headers[0].items()}
+        self.assertEqual(lowered.get("x-admin-token"), "orin-p2-token")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,12 @@ from typing import Any
 DEFAULT_API_URL = os.environ.get("CITY_GEO_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
+def _resolve_admin_token(explicit: str | None = None) -> str:
+    if explicit is not None and explicit.strip():
+        return explicit.strip()
+    return os.environ.get("CITY_GEO_ADMIN_TOKEN", "").strip()
+
+
 def _request_json(
     base_url: str,
     path: str,
@@ -30,10 +36,14 @@ def _request_json(
     method: str = "GET",
     json_body: dict[str, Any] | None = None,
     timeout: float = 120.0,
+    admin_token: str | None = None,
 ) -> dict[str, Any]:
     url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
     data: bytes | None = None
     headers = {"Accept": "application/json"}
+    token = _resolve_admin_token(admin_token)
+    if token:
+        headers["X-Admin-Token"] = token
     if json_body is not None:
         data = json.dumps(json_body, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json; charset=utf-8"
@@ -188,6 +198,7 @@ def _absolutize_urls(payload: dict[str, Any], base_url: str) -> dict[str, Any]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="OpenClaw (小龙虾) <-> 城隅几何眼 (Orin Nano) 桥接工具")
     parser.add_argument("--url", type=str, default=DEFAULT_API_URL, help=f"服务端地址（默认 {DEFAULT_API_URL}）")
+    parser.add_argument("--admin-token", type=str, default=None, help="管理员令牌（默认读取 CITY_GEO_ADMIN_TOKEN）")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("health", help="检查 Orin 视觉服务、LoRA 与典籍库状态")
@@ -237,6 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_dev.add_argument("--team", type=str, default="探索小队")
     p_dev.add_argument("--message", type=str, default="")
     p_dev.add_argument("--mode", type=str, default="", help="覆盖 DEVICE_TRIGGER_MODE，如 log,tts")
+    p_dev.add_argument("--async-mode", action="store_true", help="后台异步派发外设动作，立即返回")
 
     return parser
 
@@ -328,7 +340,15 @@ def main(argv: list[str] | None = None) -> int:
             body["message"] = args.message
         if args.mode:
             body["mode"] = args.mode
-        res = _request_json(url, "/api/device/trigger", method="POST", json_body=body)
+        if getattr(args, "async_mode", False):
+            body["async_mode"] = True
+        res = _request_json(
+            url,
+            "/api/device/trigger",
+            method="POST",
+            json_body=body,
+            admin_token=getattr(args, "admin_token", None),
+        )
     else:
         res = {"ok": False, "error": f"Unknown command: {args.command}"}
 

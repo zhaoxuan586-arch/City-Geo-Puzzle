@@ -14,6 +14,7 @@ Supported modes in DEVICE_TRIGGER_MODE (comma-separated, e.g. "log,tts,webhook")
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 from datetime import datetime, timezone
 import json
 import os
@@ -23,11 +24,23 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from typing import Any
 import urllib.request
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_STATE_DIR = ROOT_DIR / "outputs" / "campaigns"
+_LOG_LOCK = threading.Lock()
+
+
+def _parse_timeout_env(name: str, default: float, *, minimum: float = 0.2) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, float(raw))
+    except ValueError:
+        return default
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -210,7 +223,7 @@ def _run_serial_arm(event: dict[str, Any]) -> dict[str, Any]:
         return {"ok": False, "port": port, "detail": f"串口机械臂触发失败: {exc}"}
 
 
-def _run_webhooks(event: dict[str, Any]) -> dict[str, Any]:
+def _run_webhooks(event: dict[str, Any], *, timeout_sec: float | None = None) -> dict[str, Any]:
     urls: list[str] = []
     for key in ("DEVICE_WEBHOOK_URL", "OPENCLAW_WEBHOOK_URL"):
         val = os.environ.get(key, "").strip()
@@ -219,6 +232,11 @@ def _run_webhooks(event: dict[str, Any]) -> dict[str, Any]:
     if not urls:
         return {"ok": False, "skipped": True, "detail": "未配置 DEVICE_WEBHOOK_URL 或 OPENCLAW_WEBHOOK_URL"}
 
+    req_timeout = (
+        max(0.2, float(timeout_sec))
+        if timeout_sec is not None
+        else _parse_timeout_env("DEVICE_WEBHOOK_TIMEOUT_SEC", 5.0)
+    )
     body = json.dumps(event, ensure_ascii=False).encode("utf-8")
     deliveries: list[dict[str, Any]] = []
     all_ok = True
@@ -230,7 +248,7 @@ def _run_webhooks(event: dict[str, Any]) -> dict[str, Any]:
                 headers={"Content-Type": "application/json; charset=utf-8"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=req_timeout) as resp:
                 deliveries.append({"url": url, "ok": True, "status_code": int(resp.status)})
         except Exception as exc:
             all_ok = False
@@ -238,17 +256,43 @@ def _run_webhooks(event: dict[str, Any]) -> dict[str, Any]:
     return {"ok": all_ok, "deliveries": deliveries}
 
 
+def _execute_external_mode(
+    mode: str,
+    enriched: dict[str, Any],
+    announcement: str,
+    state_dir: Path,
+    webhook_timeout: float,
+) -> dict[str, Any]:
+    if mode == "tts":
+        return _run_tts(announcement)
+    if mode == "thermal_printer":
+        return _run_thermal_printer(enriched, state_dir)
+    if mode == "serial_arm":
+        return _run_serial_arm(enriched)
+    if mode in ("webhook", "http_device"):
+        return _run_webhooks(enriched, timeout_sec=webhook_timeout)
+    return {"ok": False, "skipped": True, "detail": f"未知外设模式: {mode}"}
+
+
 def dispatch_device_trigger(
     event: dict[str, Any],
     *,
     modes: str | None = None,
     state_dir: Path = DEFAULT_STATE_DIR,
+    timeout_sec: float | None = None,
 ) -> dict[str, Any]:
-    """Execute configured hardware/AI bridge actions and persist audit logs."""
+    """Execute configured hardware/AI bridge actions with per-mode timeout isolation and persist audit logs."""
     state_dir = Path(state_dir).resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
 
     active_modes = _parse_modes(modes)
+    mode_timeout = (
+        max(0.1, float(timeout_sec))
+        if timeout_sec is not None
+        else _parse_timeout_env("DEVICE_TRIGGER_TIMEOUT_SEC", 5.0)
+    )
+    webhook_timeout = min(mode_timeout, _parse_timeout_env("DEVICE_WEBHOOK_TIMEOUT_SEC", mode_timeout))
+
     enriched = dict(event)
     enriched.setdefault("event", "manual_trigger")
     enriched.setdefault("timestamp", _now_iso())
@@ -256,19 +300,43 @@ def dispatch_device_trigger(
     enriched["announcement"] = announcement
 
     results: dict[str, Any] = {}
+    external_modes: list[tuple[str, str]] = []
     for mode in active_modes:
         if mode == "log":
             results["log"] = {"ok": True}
-        elif mode == "tts":
-            results["tts"] = _run_tts(announcement)
-        elif mode == "thermal_printer":
-            results["thermal_printer"] = _run_thermal_printer(enriched, state_dir)
-        elif mode == "serial_arm":
-            results["serial_arm"] = _run_serial_arm(enriched)
-        elif mode in ("webhook", "http_device"):
-            results["webhook"] = _run_webhooks(enriched)
+        elif mode in ("tts", "thermal_printer", "serial_arm", "webhook", "http_device"):
+            result_key = "webhook" if mode == "http_device" else mode
+            external_modes.append((mode, result_key))
         else:
             results[mode] = {"ok": False, "skipped": True, "detail": f"未知外设模式: {mode}"}
+
+    if external_modes:
+        executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(4, len(external_modes)),
+            thread_name_prefix="hw-bridge",
+        )
+        future_map = {
+            executor.submit(_execute_external_mode, mode, enriched, announcement, state_dir, webhook_timeout): result_key
+            for mode, result_key in external_modes
+        }
+        try:
+            done, not_done = concurrent.futures.wait(future_map.keys(), timeout=mode_timeout)
+            for fut in done:
+                key = future_map[fut]
+                try:
+                    results[key] = fut.result()
+                except Exception as exc:
+                    results[key] = {"ok": False, "detail": str(exc)}
+            for fut in not_done:
+                key = future_map[fut]
+                fut.cancel()
+                results[key] = {
+                    "ok": False,
+                    "timeout": True,
+                    "detail": f"外设响应超时 (>{mode_timeout:.1f}s)",
+                }
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
 
     record = {
         "triggered_at": _now_iso(),
@@ -277,13 +345,46 @@ def dispatch_device_trigger(
         "results": results,
     }
     log_path = state_dir / "hardware_trigger_log.jsonl"
-    with open(log_path, "a", encoding="utf-8") as fp:
-        fp.write(json.dumps(record, ensure_ascii=False) + "\n")
-        fp.flush()
-        os.fsync(fp.fileno())
     last_path = state_dir / "last_device_trigger.json"
-    _atomic_write_text(last_path, json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+    with _LOG_LOCK:
+        with open(log_path, "a", encoding="utf-8") as fp:
+            fp.write(json.dumps(record, ensure_ascii=False) + "\n")
+            fp.flush()
+            os.fsync(fp.fileno())
+        _atomic_write_text(last_path, json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
+
+
+def dispatch_device_trigger_async(
+    event: dict[str, Any],
+    *,
+    modes: str | None = None,
+    state_dir: Path = DEFAULT_STATE_DIR,
+    timeout_sec: float | None = None,
+) -> dict[str, Any]:
+    """Fire-and-forget hardware dispatch on a background daemon thread."""
+    active_modes = _parse_modes(modes)
+    enriched = dict(event)
+    enriched.setdefault("event", "manual_trigger")
+    enriched.setdefault("timestamp", _now_iso())
+    enriched["announcement"] = _format_announcement(enriched)
+
+    def _worker() -> None:
+        try:
+            dispatch_device_trigger(enriched, modes=modes, state_dir=state_dir, timeout_sec=timeout_sec)
+        except Exception:
+            pass
+
+    thread = threading.Thread(target=_worker, name="hw-bridge-async", daemon=True)
+    thread.start()
+    return {
+        "ok": True,
+        "accepted": True,
+        "async": True,
+        "queued_at": _now_iso(),
+        "modes": active_modes,
+        "event": enriched,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
