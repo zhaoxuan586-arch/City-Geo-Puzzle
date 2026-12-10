@@ -275,8 +275,41 @@ class P2CustomRouteBuilderTest(unittest.TestCase):
         self.assertFalse(any(c["campaign_id"] == "bund_night_hunt" for c in deleted["campaigns"]))
 
 
+class P3ReplayAndPosterTest(unittest.TestCase):
+    """P3: Spoiler-safe expedition replay timeline, Haversine distance, and poster payload."""
+
+    def test_replay_spoiler_safety_and_distance_accumulation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mgr = CampaignManager(
+                campaigns_dir=ROOT_DIR / "data" / "campaigns",
+                outputs_dir=Path(tmpdir) / "outputs",
+            )
+            cid = mgr.list_campaigns()[0]["campaign_id"]
+            sess = mgr.start_session(cid, "回放测绘队", member_name="领队")
+            sid = sess["session_id"]
+
+            # Before solving any stage, locked stations must NOT leak fragment_char
+            r0 = mgr.get_session_replay(sid)
+            self.assertEqual(r0["team_name"], "回放测绘队")
+            self.assertEqual(r0["total_distance_m"], 0.0)
+            self.assertEqual(r0["timeline"][0]["status"], "in_progress")
+            self.assertIsNone(r0["timeline"][0]["fragment_char"])
+            self.assertEqual(r0["timeline"][1]["status"], "locked")
+            self.assertIsNone(r0["timeline"][1]["fragment_char"])
+
+            # Skip stage 1 and stage 2 -> 2 stations unlocked with positive Haversine route distance
+            mgr.skip_stage(sid, reason="测试放行1")
+            mgr.skip_stage(sid, reason="测试放行2")
+            r2 = mgr.get_session_replay(sid)
+            self.assertEqual(r2["timeline"][0]["status"], "skipped")
+            self.assertIsNotNone(r2["timeline"][0]["fragment_char"])
+            self.assertEqual(r2["timeline"][1]["status"], "skipped")
+            self.assertIsNotNone(r2["timeline"][1]["fragment_char"])
+            self.assertGreater(r2["total_distance_m"], 0.0)
+
+
 class FrontendIntegrityTest(unittest.TestCase):
-    """Verify index.html DOM ID consistency and required P0/P1/P2 UI anchors."""
+    """Verify index.html DOM ID consistency and required P0/P1/P2/P3 UI anchors."""
 
     def test_dom_ids_and_required_anchors(self) -> None:
         html = (ROOT_DIR / "src" / "web" / "index.html").read_text(encoding="utf-8")
@@ -293,6 +326,11 @@ class FrontendIntegrityTest(unittest.TestCase):
             "routeBuilderSection",
             "rbTopoSvg",
             "rbSavePublishBtn",
+            "certReplayTimeline",
+            "certGenPosterBtn",
+            "certPosterCanvas",
+            "netStatusBanner",
+            "pwaInstallBanner",
             "EventSource",
         ):
             self.assertIn(token, html, f"Missing expected anchor token: {token}")
