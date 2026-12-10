@@ -75,48 +75,38 @@ python main.py --image ./building.jpg --mode auto \
 - **perspective**：只给主导斜线的消失点；它可能在画面外，画上会指示方向，不把坐标夹到边缘。证据不足时返回空值，不伪造锚点。
 - 几何阈值在 `src/geometry_analyzers.py` 文件顶部；Zero-shot 提示词在 `main.py`。
 
-## Chinese-CLIP LoRA
+## Chinese-CLIP LoRA 微调与数据集
 
-### 一条命令训练（已放好数据的本机 Mac）
+当前内置数据集共 **916 张**真实摄影图片（训练集 `data/train_pairs.jsonl` 733 条 / 验证集 `data/val_pairs.jsonl` 183 条，80/20 分层切分，跨集合零重复，完整统计见 `data/dataset_summary.txt`）：
+- `grid`：234 张（训练 187 / 验证 47）
+- `symmetry`：225 张（训练 180 / 验证 45）
+- `circle`：226 张（训练 181 / 验证 45）
+- `perspective`：231 张（训练 185 / 验证 46）
 
-在任何终端位置执行，不用先进入目录或手动激活环境：
+### 一键训练（`train.sh`）
 
-```sh
-~/Documents/city_geo_puzzle/train.sh
+```bash
+# 仅核对数据路径、图片解码与跨集合零重复（不加载模型）
+./train.sh --check
+
+# 冒烟训练自检（最多 4 对图文跑 1 轮，验证环境与设备可用）
+./train.sh --smoke
+
+# 新设备首次训练（自动从 Hugging Face 下载 Chinese-CLIP 基座权重）
+./train.sh --download-model
+
+# 已缓存权重后直接离线训练（默认 12 轮、batch 16、梯度累积 1、lr 1e-4）
+./train.sh
+
+# 16GB 内存设备如遇显存压力，可切回 batch 8 × 梯度累积 2
+./train.sh --batch-size 8 --grad-accum 2
 ```
 
-默认使用本机已缓存的 Chinese-CLIP、自动选设备、本机走 MPS、训练 3 轮。实际每批 4 张图，梯度累积 2，适合内存较紧的 Mac。脚本会先核对 `data/train_pairs.jsonl` 和 `data/val_pairs.jsonl` 的路径、图片解码与跨集合的字节级重复；只用训练集更新权重，验证集不会被用于训练，也不自动计算准确率。相近但字节不同的照片仍需另外检查。
-
-- `./train.sh --check`：只核对数据和分组，不加载模型。
-- `./train.sh --smoke`：用至多 4 对真实图文做一次训练更新，权重仅用于自检。
-- `./train.sh --epochs 1`：用完整训练集先跑一轮。
-- 新电脑没有缓存时，安装依赖后可用 `./train.sh --download-model` 下载官方公开权重；图片仍在本机处理。
-
-每次正式训练生成独立的 `checkpoints/cn_clip_geo_lora/run-*/`，里面有 `training.log` 与 `adapter/`，不会覆盖以前的权重。推理时把该轮的 `adapter/` 路径传给 `main.py --clip-lora`。
-
-### 手动调用底层训练脚本
-
-如还没有训练清单，可复制 `data/sample_train_pairs.jsonl` 为 `data/train_pairs.jsonl` 并换成真实文件及文本。每行一个 JSON 对象；相对图片路径默认从 JSONL 所在文件夹起算。下面命令为本项目使用 `data/images/...` 路径的清单显式指定项目根目录；自建相对 JSONL 的清单则省略 `--image-root .`。样例路径故意是占位。
-
-```sh
-python -m src.train_chinese_clip_lora --check-data --image-root .
-PYTORCH_ENABLE_MPS_FALLBACK=1 python -m src.train_chinese_clip_lora \
-    --image-root . --device mps --batch-size 8 --gradient-accumulation-steps 2
-# 16 GB Mac 如有内存压力，先缩小实际批次，同时保留梯度累积。
-python -m src.train_chinese_clip_lora --image-root . --device mps --batch-size 4 \
-    --gradient-accumulation-steps 4
-```
-
-只训练注意力投影中的 LoRA 参数，采用双向对比损失。梯度累积不会增加单个微批次内的对比负样本数；至少要有两组可区分的图文对。输出目录 `checkpoints/cn_clip_geo_lora/` 保存 adapter config 和 safetensors；部署时配同一个 [Chinese-CLIP 基座](https://huggingface.co/docs/transformers/v4.57.3/model_doc/chinese_clip) 和处理器，以 [PEFT 标准方式](https://huggingface.co/docs/peft/main/en/guides/peft_model_config) 加载，不需要训练数据。
+默认启用 **QKVO rsLoRA（r=16, alpha=32）+ 几何增强 + EMA（0.99）+ WiSE-FT + Tip-Adapter 缓存**。每次正式训练生成独立的 `checkpoints/cn_clip_geo_lora/run-*/`（含 `training.log`、`training_curves.png` 与 `adapter/`），不会覆盖历史权重。
 
 ## 常用命令行速查
 
-除自带环境探测的 `./run_web.sh` 与 `./train.sh` 外，运行 `python ...` 命令前先进入项目目录并激活虚拟环境：
-
-```bash
-cd ~/Documents/city_geo_puzzle
-source ~/.venvs/city_geo_puzzle/bin/activate
-```
+除自带环境探测的 `./run_web.sh` 与 `./train.sh` 外，运行 `python ...` 命令前先进入仓库根目录并激活虚拟环境（如 `source .venv/bin/activate`）。
 
 ### 1. 启动本地 Web 工作台（网页出题 / 解密 / 校园定向闯关）
 
@@ -133,12 +123,12 @@ source ~/.venvs/city_geo_puzzle/bin/activate
 ./run_web.sh --geometry-only
 ```
 
-也可直接调用 `python web_app.py`（支持相同参数）。启动后本机访问 `http://127.0.0.1:8000`，同 Wi-Fi 手机端访问终端打印的局域网 IP 地址。
+启动后本机访问 `http://127.0.0.1:8000`，同 Wi-Fi 手机端访问终端打印的局域网 IP 地址。
 
 ### 2. 命令行出题、查看玩法与校验答案（`puzzle.py`）
 
 ```bash
-# 查看全部已注册玩法目录（PuzzleCat 3 + 全维综合 4 + 实景画布 3 + 经典 14 + Mastermind 11 + 一图双关 1 = 36 种）
+# 查看全部已注册玩法目录（36 种）
 python puzzle.py --list-ciphers
 
 # 零识别误差 PuzzleCat 解谜工坊（5×5 星战 / 灯火数织 / 建筑 ISIS 提取）
@@ -152,60 +142,44 @@ python puzzle.py generate \
   --image data/images/grid/grid_001.jpg \
   --mode grid --cipher grid_walk --difficulty hard \
   --secret SIYUAN --full-diagnostic \
-  --clip-lora checkpoints/cn_clip_geo_lora/run-20261209-182432-OM62xh/adapter
+  --clip-lora checkpoints/cn_clip_geo_lora/run-v2-cls/adapter
 
-# 直接生成 Mastermind 烧脑级玩法
-python puzzle.py generate --image data/images/perspective/perspective_001.jpg --difficulty mastermind
-
-# 离线纯 OpenCV 几何出题
+# 离线纯 OpenCV 几何出题 & 校验玩家答案
 python puzzle.py generate --image data/images/grid/grid_001.jpg --mode grid --geometry-only
-
-# 命令行校验玩家答案
 python puzzle.py verify --puzzle outputs/puzzles/grid_001_puzzle.json --answer "SIYUAN"
 ```
 
-### 3. 训练与准确率评测（Chinese-CLIP LoRA）
+### 3. 准确率评测、知识库校验与自动化测试
 
 ```bash
-# 仅检查训练/验证集图片解码与跨集合零重复（不加载模型）
-./train.sh --check
-
-# 冒烟训练自检（最多 4 对图文跑 1 轮）
-./train.sh --smoke
-
-# 一键正式训练（默认 10 轮、batch=4、梯度累积=2、仅读本地缓存）
-./train.sh
-
-# 对比零样本 Base 与指定 LoRA 权重在验证集（data/val_pairs.jsonl）上的准确率、4×4 混淆矩阵与错分样本诊断
+# 对比零样本 Base 与指定 LoRA 权重在验证集上的准确率、4×4 混淆矩阵与错分样本诊断
 python -m src.eval_lora \
   --clip-lora checkpoints/cn_clip_geo_lora/run-v2-cls/adapter \
   --device mps --local-files-only
-```
 
-评测结果会在终端打印对比表格、4×4 混淆矩阵与 Top 错分样本明细，并将完整 JSON 报告写入 `outputs/eval_lora_report.json`（可用 `--out` 指定路径）。
-
-### 4. 知识库校验、数据集扩充与自动化测试
-
-```bash
 # 审计文学典籍库（data/kb/*.json）与象形字谜库（data/glyph_riddles.json）
 python -m src.validate_kb
 
-# 增量抓取东方建筑/校园街景图片并做 80/20 分层合并与去重校验
-python add_eastern_dataset.py --per-category 55
-python add_eastern_dataset.py --merge-only
+# 增量扩充数据集并执行去重与 80/20 分层合并
+python add_shanghai_sjtu_dataset.py --merge-only
 
-# 运行全部单元测试 / PuzzleCat 专项测试 / Web 接口与防作弊测试 / 端到端视觉几何冒烟测试
+# 运行全部单元测试与端到端视觉几何冒烟测试
 python -m unittest discover -s tests -p "test_*.py" -v
-python -m unittest tests/test_puzzlehunt.py tests/test_web_app.py tests/test_campaign.py -v
 python -m tests.smoke_test --out outputs
 ```
 
-### 5. Web 安全、缓存与移动端优化说明
+### 4. Web 安全、缓存与移动端优化说明
 
-- **防剧透静态目录隔离**：`web_app.py` 的 `/outputs` 挂载采用 `SafeOutputsStaticFiles`，放行交互 `.html` 卡片与 `.png`/`.jpg` 诊断图，直接拦截所有 `.json`/`.jsonl`（含 `*_puzzle.json`、`sessions.json`、外设日志）并返回 `HTTP 403`。
-- **定向打卡跨站防重复作弊**：`CampaignManager.checkin_stage()` 对打卡照片计算 SHA-256 摘要，严格模式下禁止跨站点重复上传同一张照片（演示宽容模式可放行）。
-- **视觉分析 LRU 缓存**：`PuzzleWebService` 按 `(image_sha256, effective_mode, full_diagnostic)` 缓存视觉分析与诊断图结果（上限 24 条），同图「换一种玩法重出」免重复跑深度/线框/DINO 推理。
+- **防剧透静态目录隔离**：`web_app.py` 的 `/outputs` 挂载采用 `SafeOutputsStaticFiles`，放行交互 `.html` 卡片与 `.png`/`.jpg` 诊断图，拦截所有 `.json`/`.jsonl`（含 `*_puzzle.json`、`sessions.json`、外设日志）并返回 `HTTP 403`。
+- **定向打卡跨站防重复作弊**：`CampaignManager.checkin_stage()` 对打卡照片计算 SHA-256 摘要，严格模式下禁止跨站点重复上传同一张照片。
+- **视觉分析 LRU 缓存**：`PuzzleWebService` 按 `(image_sha256, effective_mode, full_diagnostic)` 缓存视觉分析与诊断图结果（上限 24 条），同图「换一种玩法重出」免重复推理。
 - **移动端上传压缩**：`src/web/index.html` 在上传前自动通过浏览器 Canvas 将超宽（> 1600px）或超大（> 1.5 MB）手机照片压缩为 JPEG，加速弱网打卡。
+
+## 协作开发规范
+
+1. **分支与提交流程**：建议从 `main` 切出功能分支（`git checkout -b feat/your-feature`），自测通过后再提 PR 或合并回 `main`。
+2. **提交前自检**：改动代码后运行 `python -m unittest discover -s tests -p "test_*.py" -v`；改动 `data/` 后运行 `./train.sh --check` 确认跨集合零重复。
+3. **版本跟踪边界**：`.venv/`、`outputs/`、`*.bak`、本地状态文件及临时训练输出 `checkpoints/cn_clip_geo_lora/run-*` 均已加入 `.gitignore`；仅在验证集指标有明确提升时，再将精选权重纳入仓库跟踪。
 
 ## 验收记录
 
