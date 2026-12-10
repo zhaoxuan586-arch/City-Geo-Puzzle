@@ -11,6 +11,7 @@ __pycache__/
 # Runtime Outputs & Caches
 outputs/
 data/.eastern_addon_state.json
+data/.shanghai_sjtu_addon_state.json
 data/kb/.embeddings_cache/
 
 # Intermediate Training Checkpoints (keep best v2-cls & v3-multilabel LoRA adapters)
