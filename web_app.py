@@ -1369,6 +1369,18 @@ def create_app(
         items = campaigns.list_campaigns()
         return {"total": len(items), "campaigns": items}
 
+    @app.get("/api/campaigns/{campaign_id}/definition")
+    def api_get_campaign_definition(campaign_id: str) -> dict[str, Any]:
+        return campaigns.get_campaign_definition(campaign_id)
+
+    @app.post("/api/campaigns/custom")
+    def api_save_custom_campaign(payload: dict[str, Any]) -> dict[str, Any]:
+        return campaigns.save_custom_campaign(payload)
+
+    @app.delete("/api/campaigns/custom/{campaign_id}")
+    def api_delete_custom_campaign(campaign_id: str) -> dict[str, Any]:
+        return campaigns.delete_custom_campaign(campaign_id)
+
     @app.post("/api/campaigns/{campaign_id}/start")
     def api_start_campaign(campaign_id: str, req: CampaignStartRequest) -> dict[str, Any]:
         return campaigns.start_session(campaign_id, req.team_name, member_name=req.member_name)

@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import queue
+import re
 import secrets
 import shlex
 import subprocess
@@ -30,6 +31,8 @@ DEFAULT_CAMPAIGNS_DIR = ROOT_DIR / "data" / "campaigns"
 DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+BUILTIN_CAMPAIGN_IDS = frozenset({"sjtu_geometry_hunt", "puzzlecat_city_hunt"})
+CAMPAIGN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{2,47}$")
 
 MODE_LABELS_ZH = {
     "grid": "网格立面",
@@ -37,6 +40,14 @@ MODE_LABELS_ZH = {
     "circle": "圆环穹顶",
     "perspective": "纵深透视",
     "glyph": "象形汉字",
+}
+
+DEFAULT_SAMPLE_BY_MODE = {
+    "grid": "data/images/grid/grid_001.jpg",
+    "symmetry": "data/images/symmetry/symmetry_001.jpg",
+    "circle": "data/images/circle/circle_001.jpg",
+    "perspective": "data/images/perspective/perspective_001.jpg",
+    "glyph": "data/images/glyph/glyph_001.jpg",
 }
 
 
@@ -198,9 +209,189 @@ class CampaignManager:
                     "meta_geofence_m": meta_geo["geofence_m"],
                     "completed_teams": len(lb["entries"]),
                     "active_teams": lb["active_teams"],
+                    "is_custom": cid not in BUILTIN_CAMPAIGN_IDS,
                 }
             )
         return result
+
+    def get_campaign_definition(self, campaign_id: str) -> dict[str, Any]:
+        """Return full editable JSON definition of a campaign for the Route Builder."""
+        with self._lock:
+            camp = self._get_campaign_or_404(campaign_id)
+            cid = str(camp.get("campaign_id") or campaign_id).strip()
+            return {
+                "campaign_id": cid,
+                "is_custom": cid not in BUILTIN_CAMPAIGN_IDS,
+                "definition": json.loads(json.dumps(camp, ensure_ascii=False)),
+            }
+
+    def save_custom_campaign(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate, normalize, atomically persist, and hot-reload a custom campaign."""
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="路线配置格式无效。")
+
+        raw_cid = str(payload.get("campaign_id") or "").strip().lower()
+        if not raw_cid:
+            raw_cid = f"custom_{uuid.uuid4().hex[:8]}"
+        else:
+            raw_cid = re.sub(r"[^a-z0-9_-]+", "_", raw_cid).strip("_- ")[:48]
+        if not CAMPAIGN_ID_RE.match(raw_cid):
+            raise HTTPException(status_code=400, detail="路线 ID 需为 3~48 位小写字母、数字、下划线或连字符。")
+        if raw_cid in BUILTIN_CAMPAIGN_IDS:
+            raise HTTPException(status_code=400, detail="内置示范路线受保护，请修改为新的自定义路线 ID 后保存。")
+
+        title = str(payload.get("title") or "").strip()[:60]
+        if not title:
+            raise HTTPException(status_code=400, detail="请填写路线主标题。")
+        subtitle = str(payload.get("subtitle") or "").strip()[:100]
+        campus = str(payload.get("campus") or "自定义城市场景").strip()[:60]
+        story_intro = str(payload.get("story_intro") or "").strip()[:600]
+
+        raw_cps = payload.get("checkpoints")
+        if not isinstance(raw_cps, list) or not (2 <= len(raw_cps) <= 8):
+            raise HTTPException(status_code=400, detail="自定义路线需包含 2 至 8 个定向站点。")
+
+        def _opt_float(val: Any, lo: float, hi: float) -> float | None:
+            if val is None or val == "":
+                return None
+            try:
+                f = float(val)
+            except (TypeError, ValueError):
+                return None
+            return round(f, 6) if (math.isfinite(f) and lo <= f <= hi) else None
+
+        def _opt_fence(val: Any, default: int = 85) -> int:
+            try:
+                n = int(round(float(val)))
+            except (TypeError, ValueError):
+                return default
+            return max(20, min(500, n))
+
+        normalized_cps: list[dict[str, Any]] = []
+        for idx, cp in enumerate(raw_cps):
+            if not isinstance(cp, dict):
+                raise HTTPException(status_code=400, detail=f"第 {idx + 1} 站配置格式错误。")
+            mode = str(cp.get("expected_mode") or "grid").strip().lower()
+            if mode not in MODE_LABELS_ZH:
+                mode = "grid"
+            cp_name = str(cp.get("name") or f"第 {idx + 1} 站").strip()[:48]
+            loc_name = str(cp.get("location_name") or cp_name).strip()[:80]
+            frag_char = str(cp.get("fragment_char") or f"密匙{idx + 1}").strip()[:16]
+            frag_label = str(cp.get("fragment_label") or f"线索残片 {idx + 1} · {frag_char}").strip()[:48]
+            sample_img = str(cp.get("sample_image") or DEFAULT_SAMPLE_BY_MODE.get(mode, "data/images/grid/grid_001.jpg")).strip()
+            diff = str(cp.get("difficulty") or "normal").strip().lower()
+            if diff not in {"easy", "normal", "hard"}:
+                diff = "normal"
+            try:
+                clip_th = max(0.15, min(0.65, float(cp.get("clip_threshold", 0.28))))
+            except (TypeError, ValueError):
+                clip_th = 0.28
+            cp_obj: dict[str, Any] = {
+                "id": str(cp.get("id") or f"cp_{idx + 1:02d}").strip()[:24],
+                "code": str(cp.get("code") or f"ST-{idx + 1:02d}").strip()[:12],
+                "name": cp_name,
+                "location_name": loc_name,
+                "lat": _opt_float(cp.get("lat"), -90.0, 90.0),
+                "lng": _opt_float(cp.get("lng"), -180.0, 180.0),
+                "geofence_m": _opt_fence(cp.get("geofence_m"), 85),
+                "expected_mode": mode,
+                "recommended_cipher": str(cp.get("recommended_cipher") or "auto").strip()[:48] or "auto",
+                "difficulty": diff,
+                "genre": str(cp.get("genre") or "city_architecture").strip()[:48],
+                "clip_threshold": round(clip_th, 3),
+                "story_text": str(cp.get("story_text") or "").strip()[:500],
+                "navigation_clue": str(cp.get("navigation_clue") or f"前往「{loc_name}」拍摄目标几何立面完成打卡。").strip()[:300],
+                "sample_image": sample_img,
+                "fragment_char": frag_char,
+                "fragment_label": frag_label,
+                "next_direction_clue": str(cp.get("next_direction_clue") or "").strip()[:300],
+            }
+            normalized_cps.append(cp_obj)
+
+        raw_meta = payload.get("meta_puzzle") if isinstance(payload.get("meta_puzzle"), dict) else {}
+        raw_answers = raw_meta.get("accepted_answers")
+        if isinstance(raw_answers, str):
+            answers = [x.strip() for x in re.split(r"[,，;；\n]+", raw_answers) if x.strip()]
+        elif isinstance(raw_answers, list):
+            answers = [str(x).strip() for x in raw_answers if str(x).strip()]
+        else:
+            answers = []
+        if not answers:
+            raise HTTPException(status_code=400, detail="请至少填写 1 个终极汇合关标准答案。")
+
+        raw_hints = raw_meta.get("hints")
+        if isinstance(raw_hints, str):
+            hints = [x.strip() for x in raw_hints.splitlines() if x.strip()]
+        elif isinstance(raw_hints, list):
+            hints = [str(x).strip() for x in raw_hints if str(x).strip()]
+        else:
+            hints = []
+
+        meta_obj: dict[str, Any] = {
+            "title": str(raw_meta.get("title") or "终极星盘汇合").strip()[:60],
+            "lat": _opt_float(raw_meta.get("lat"), -90.0, 90.0),
+            "lng": _opt_float(raw_meta.get("lng"), -180.0, 180.0),
+            "geofence_m": _opt_fence(raw_meta.get("geofence_m"), 100),
+            "story_text": str(raw_meta.get("story_text") or "").strip()[:600],
+            "riddle_prompt": str(raw_meta.get("riddle_prompt") or "结合前序站点收集的全部线索残片，推导出最终口令。").strip()[:400],
+            "meta_shell": raw_meta.get("meta_shell") if isinstance(raw_meta.get("meta_shell"), dict) else None,
+            "hints": hints[:6],
+            "accepted_answers": answers[:12],
+            "certificate_title": str(raw_meta.get("certificate_title") or f"《{title}》完赛认证").strip()[:60],
+            "certificate_quote": str(raw_meta.get("certificate_quote") or "以几何测绘之眼，丈量城市脉络。").strip()[:160],
+        }
+
+        scoring = payload.get("scoring") if isinstance(payload.get("scoring"), dict) else {
+            "checkpoint_base_score": 200,
+            "meta_base_score": 300,
+            "hint_penalty_sec": 90,
+            "hint_score_penalty": 25,
+            "wrong_attempt_penalty_sec": 30,
+        }
+
+        normalized: dict[str, Any] = {
+            "campaign_id": raw_cid,
+            "title": title,
+            "subtitle": subtitle,
+            "campus": campus,
+            "story_intro": story_intro,
+            "scoring": scoring,
+            "checkpoints": normalized_cps,
+            "meta_puzzle": meta_obj,
+        }
+
+        with self._lock:
+            self.campaigns_dir.mkdir(parents=True, exist_ok=True)
+            target_path = self.campaigns_dir / f"{raw_cid}.json"
+            raw_json = json.dumps(normalized, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            analyzer_main._atomic_write(target_path, raw_json.encode("utf-8"))
+            self.reload_campaigns()
+            return {
+                "ok": True,
+                "campaign_id": raw_cid,
+                "is_custom": True,
+                "definition": normalized,
+                "campaigns": self.list_campaigns(),
+            }
+
+    def delete_custom_campaign(self, campaign_id: str) -> dict[str, Any]:
+        """Delete a user-created custom campaign JSON and hot-reload."""
+        cid = str(campaign_id or "").strip().lower()
+        if cid in BUILTIN_CAMPAIGN_IDS:
+            raise HTTPException(status_code=400, detail="内置示范路线不可删除。")
+        if not CAMPAIGN_ID_RE.match(cid):
+            raise HTTPException(status_code=400, detail="无效的路线 ID。")
+        with self._lock:
+            target_path = self.campaigns_dir / f"{cid}.json"
+            if not target_path.is_file():
+                raise HTTPException(status_code=404, detail=f"未找到自定义路线：{cid}")
+            target_path.unlink()
+            self.reload_campaigns()
+            return {
+                "ok": True,
+                "deleted_campaign_id": cid,
+                "campaigns": self.list_campaigns(),
+            }
 
     def _generate_join_code(self, length: int = 6) -> str:
         existing = {str(s.get("join_code", "")).upper() for s in self._sessions.values() if isinstance(s, dict)}
