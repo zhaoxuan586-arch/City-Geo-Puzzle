@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import random
 import shutil
 import subprocess
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -15,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
     def test_mod2_formula_matches_implementation_and_no_mod5(self) -> None:
-        import random
         from src.ciphers.grand_synthesis import OrientalBaguaArchitectureCipher
 
         cipher = OrientalBaguaArchitectureCipher()
@@ -46,9 +48,6 @@ class TestOrientalBaguaFormulaConsistency(unittest.TestCase):
 
 class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
     def test_custom_campaign_canonical_scoring_keys_and_penalties(self) -> None:
-        import sys
-        import types
-
         injected_stub = False
         if "fastapi" not in sys.modules:
             try:
@@ -69,101 +68,104 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
         try:
             from src.campaign_manager import CampaignManager
 
-        with tempfile.TemporaryDirectory() as tmp:
-            mgr = CampaignManager(storage_dir=Path(tmp))
-            camp = mgr.save_custom_campaign(
-                {
-                    "title": "自定义测试路线",
-                    "scoring": {
-                        "checkpoint_base_score": 250,
-                        "meta_base_score": 500,
-                        "hint_score_penalty": 35,  # legacy alias should normalize
-                        "wrong_attempt_penalty": 15,
-                        "hint_penalty_sec": 45,  # legacy alias should normalize
-                    },
-                    "checkpoints": [
-                        {
-                            "name": "测试站点 A",
-                            "expected_mode": "grid",
-                            "location_name": "测试广场",
-                            "clue": "测试线索",
-                            "fragment_char": "光",
-                            "lat": 31.025,
-                            "lng": 121.437,
-                            "geofence_radius_m": 150,
+            with tempfile.TemporaryDirectory() as tmp:
+                mgr = CampaignManager(storage_dir=Path(tmp))
+                camp = mgr.save_custom_campaign(
+                    {
+                        "title": "自定义测试路线",
+                        "scoring": {
+                            "checkpoint_base_score": 250,
+                            "meta_base_score": 500,
+                            "hint_score_penalty": 35,  # legacy alias should normalize
+                            "wrong_attempt_penalty": 15,
+                            "hint_penalty_sec": 45,  # legacy alias should normalize
                         },
-                        {
-                            "name": "测试站点 B",
-                            "expected_mode": "symmetry",
-                            "location_name": "测试中轴",
-                            "clue": "测试线索 B",
-                            "fragment_char": "影",
-                            "lat": 31.026,
-                            "lng": 121.438,
-                            "geofence_radius_m": 150,
+                        "checkpoints": [
+                            {
+                                "name": "测试站点 A",
+                                "expected_mode": "grid",
+                                "location_name": "测试广场",
+                                "clue": "测试线索",
+                                "fragment_char": "光",
+                                "lat": 31.025,
+                                "lng": 121.437,
+                                "geofence_radius_m": 150,
+                            },
+                            {
+                                "name": "测试站点 B",
+                                "expected_mode": "symmetry",
+                                "location_name": "测试中轴",
+                                "clue": "测试线索 B",
+                                "fragment_char": "影",
+                                "lat": 31.026,
+                                "lng": 121.438,
+                                "geofence_radius_m": 150,
+                            },
+                        ],
+                        "meta_puzzle": {
+                            "title": "终极汇合",
+                            "riddle_prompt": "拼合二字",
+                            "answer": "光影",
+                            "hints": ["第一字是光"],
                         },
-                    ],
-                    "meta_puzzle": {
-                        "title": "终极汇合",
-                        "riddle_prompt": "拼合二字",
-                        "answer": "光影",
-                        "hints": ["第一字是光"],
-                    },
-                }
-            )
-            scoring = camp["scoring"]
-            self.assertEqual(scoring["checkpoint_base_score"], 250)
-            self.assertEqual(scoring["meta_base_score"], 500)
-            self.assertEqual(scoring["hint_penalty"], 35)
-            self.assertEqual(scoring["wrong_attempt_penalty"], 15)
-            self.assertEqual(scoring["hint_time_penalty_sec"], 45)
+                    }
+                )
+                scoring = camp["scoring"]
+                self.assertEqual(scoring["checkpoint_base_score"], 250)
+                self.assertEqual(scoring["meta_base_score"], 500)
+                self.assertEqual(scoring["hint_penalty"], 35)
+                self.assertEqual(scoring["wrong_attempt_penalty"], 15)
+                self.assertEqual(scoring["hint_time_penalty_sec"], 45)
 
-            sess = mgr.start_session(camp["campaign_id"], "测试探秘队")
-            sid = sess["session_id"]
+                sess = mgr.start_session(camp["campaign_id"], "测试探秘队")
+                sid = sess["session_id"]
 
-            seen_full_diag = []
+                seen_full_diag = []
 
-            def fake_verify(image_path: str, expected_mode: str, full_diagnostic: bool = False):
-                seen_full_diag.append(full_diagnostic)
-                return {
-                    "passed": True,
-                    "predicted_mode": expected_mode,
-                    "confidence": 0.92,
-                    "reason": "视觉特征匹配",
-                }
+                def fake_verify(image_path: str, expected_mode: str, full_diagnostic: bool = False):
+                    seen_full_diag.append(full_diagnostic)
+                    return {
+                        "passed": True,
+                        "predicted_mode": expected_mode,
+                        "confidence": 0.92,
+                        "reason": "视觉特征匹配",
+                    }
 
-            def fake_generate(image_path: str, expected_mode: str, cipher: str | None = None):
-                pid = "test_pid_1"
-                ans = "ALPHA"
-                return {
-                    "puzzle_id": pid,
-                    "answer": ans,
-                    "verify_hash": hashlib.sha256(f"{pid}:{ans}".encode("utf-8")).hexdigest(),
-                    "card_url": "/cards/test.html",
-                    "mode": expected_mode,
-                }
+                def fake_generate(image_path: str, expected_mode: str, cipher: str | None = None):
+                    pid = "test_pid_1"
+                    ans = "ALPHA"
+                    return {
+                        "puzzle_id": pid,
+                        "answer": ans,
+                        "verify_hash": hashlib.sha256(f"{pid}:{ans}".encode("utf-8")).hexdigest(),
+                        "card_url": "/cards/test.html",
+                        "mode": expected_mode,
+                    }
 
-            chk = mgr.checkin_stage(
-                sid,
-                image_path="/tmp/dummy.jpg",
-                verify_fn=fake_verify,
-                generate_fn=fake_generate,
-                user_lat=31.0251,
-                user_lng=121.4371,
-                gps_accuracy_m=12.0,
-            )
-            self.assertTrue(chk["passed"])
-            self.assertEqual(seen_full_diag, [False])
-            self.assertIn("GPS", chk["reason"])
+                chk = mgr.checkin_stage(
+                    sid,
+                    image_path="/tmp/dummy.jpg",
+                    verify_fn=fake_verify,
+                    generate_fn=fake_generate,
+                    user_lat=31.0251,
+                    user_lng=121.4371,
+                    gps_accuracy_m=12.0,
+                )
+                self.assertTrue(chk["passed"])
+                self.assertEqual(seen_full_diag, [False])
+                self.assertIn("GPS", chk["reason"])
 
-            wrong_res = mgr.solve_stage(sid, "WRONG", stage="checkpoint", hints_used=0)
-            self.assertFalse(wrong_res["correct"])
+                wrong_res = mgr.solve_stage(sid, "WRONG", stage="checkpoint", hints_used=0)
+                self.assertFalse(wrong_res["correct"])
 
-            ok_res = mgr.solve_stage(sid, "ALPHA", stage="checkpoint", hints_used=1)
-            self.assertTrue(ok_res["correct"])
-            # 250 base - 1*35 hint - 1*15 wrong = 200
-            self.assertEqual(ok_res["score_delta"], 200)
-            self.assertEqual(ok_res["session"]["time_penalty_sec"], 45)
+                ok_res = mgr.solve_stage(sid, "ALPHA", stage="checkpoint", hints_used=1)
+                self.assertTrue(ok_res["correct"])
+                # 250 base - 1*35 hint - 1*15 wrong = 200
+                self.assertEqual(ok_res["score_delta"], 200)
+                self.assertEqual(ok_res["session"]["time_penalty_sec"], 45)
+        finally:
+            if injected_stub:
+                sys.modules.pop("fastapi", None)
 
 
 class TestPuzzleCardDaylightOriginAndOnDemandJS(unittest.TestCase):
@@ -187,11 +189,11 @@ class TestPuzzleCardDaylightOriginAndOnDemandJS(unittest.TestCase):
             "verify_hash": hashlib.sha256(b"p_test_01:TEST").hexdigest(),
             "mode": "grid",
             "mode_title": "方格阵列",
-            "cipher": "caesar",
+            "cipher": "caesar_shift",
             "cipher_payload": {
-                "cipher_name": "caesar",
+                "type": "caesar_shift",
                 "display_name": "凯撒轮盘",
-                "cipher_text": "WHVW",
+                "ciphertext": "WHVW",
                 "shift": 3,
                 "solution_steps": ["向左回拨 3 格"],
                 "feature_clues": ["立面共 3 层"],
@@ -206,7 +208,6 @@ class TestPuzzleCardDaylightOriginAndOnDemandJS(unittest.TestCase):
         self.assertNotIn("data-pn-witness-widget", html)
         self.assertNotIn("data-ph-slither-widget", html)
 
-        # Verify generated <script> syntax with Node if installed
         node_bin = shutil.which("node") or (
             "/opt/homebrew/bin/node" if Path("/opt/homebrew/bin/node").exists() else None
         )
