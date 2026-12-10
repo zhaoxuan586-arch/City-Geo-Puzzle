@@ -1090,8 +1090,8 @@ def update_summary(
         caps = stats["tr_caps"].get(cat, set()) | stats["va_caps"].get(cat, set())
         b = new_bucket_by_cat.get(cat, Counter())
         cat_lines.append(
-            f"   - {cat:<11} | 原有: {base_cat_counts[cat]:>3} 张 | 本次新增: {new_cat_counts[cat]:>3} 张 "
-            f"(交大校园 {b['sjtu_campus']} + 交大周边 {b['sjtu_nearby']} + 上海全市 {b['shanghai_city']}) | "
+            f"   - {cat:<11} | 原有: {base_cat_counts[cat]:>3} 张 | 上海专题累计新增: {new_cat_counts[cat]:>3} 张 "
+            f"(交大校园 {b['sjtu_campus']} + 上海高校 {b['sh_campus']} + 交大周边 {b['sjtu_nearby']} + 上海街道 {b['sh_street']} + 上海地标 {b['shanghai_city']}) | "
             f"合并总计: {tot_n:>3} 张 (训练 {tr_n} / 验证 {va_n}) | 平均分辨率: {avg_w}x{avg_h} px | 描述多样性: {len(caps)} 条"
         )
 
@@ -1113,7 +1113,7 @@ def update_summary(
             "1. 数据集总览 (Dataset Overview)",
             f"   - 此前累计图片数: {base_total} 张 (训练 {stats['base_train']} / 验证 {stats['base_val']})",
             f"   - 本次新增上海与交大专题图片: {new_total} 张 (训练 {stats['new_train']} / 验证 {stats['new_val']})",
-            f"     · 交大校园 (徐汇/闵行): {bucket_totals['sjtu_campus']} 张 | 交大周边 (徐家汇/武康路/七宝等): {bucket_totals['sjtu_nearby']} 张 | 上海全市地标与街景: {bucket_totals['shanghai_city']} 张",
+            f"     · 交大校园 (徐汇/闵行): {bucket_totals['sjtu_campus']} 张 | 上海高校校园 (复旦/同济/华师大/上财/华政等): {bucket_totals['sh_campus']} 张 | 交大周边 (徐家汇/武康路/七宝等): {bucket_totals['sjtu_nearby']} 张 | 上海街道与风貌区: {bucket_totals['sh_street']} 张 | 上海全市地标与地铁: {bucket_totals['shanghai_city']} 张",
             f"   - 合并后总有效图片数: {total_all} 张 (全部为真实摄影照片，严格 Pillow + 清晰度/曝光校验)",
             f"   - 训练集 (data/train_pairs.jsonl): {stats['merged_train']} 条 ({stats['merged_train'] / total_all * 100:.1f}%)",
             f"   - 验证集 (data/val_pairs.jsonl):   {stats['merged_val']} 条 ({stats['merged_val'] / total_all * 100:.1f}%)",
