@@ -277,7 +277,8 @@ class TestLazyPipelineDecisionAndStaticContracts(unittest.TestCase):
         self.assertIn("--ssl-certfile", run_sh)
 
         web_src = (ROOT / "web_app.py").read_text(encoding="utf-8")
-        self.assertIn('PROJECT_ROOT / ".private" / "certs"', web_src)
+        self.assertIn('ROOT_DIR / ".private" / "certs"', web_src)
+        self.assertNotIn('PROJECT_ROOT / ".private" / "certs"', web_src)
         self.assertNotIn('DEFAULT_OUTPUTS_DIR / "certs"', web_src)
         self.assertIn("ALLOWED_SUFFIXES", web_src)
 
@@ -494,10 +495,9 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
         self.assertNotIn("PROJECT_ROOT / \".private\"", web_src)
         self.assertIn("ROOT_DIR / \".private\" / \"certs\"", web_src)
 
-        from src.ciphers.puzzlehunt_ciphers import NONOGRAM_LIBRARY
-        for item in NONOGRAM_LIBRARY:
-            if item.get("id") == "nono_men_wen":
-                self.assertNotIn(item["char"], item["synthesis_clue"])
+        from src.ciphers.puzzlehunt_ciphers import NONOGRAM_5X5_BANK
+        for item in NONOGRAM_5X5_BANK:
+            self.assertNotIn(item["answer"], item["synthesis_clue"])
 
     def test_audit2_strip_solution_omits_plaintext_steps_in_competition_card(self) -> None:
         from src.puzzle_card import render_puzzle_card_html
@@ -552,7 +552,7 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 mgr = CampaignManager(
                     campaigns_dir=ROOT / "campaigns",
-                    sessions_file=Path(tmp) / "sessions.json",
+                    outputs_dir=Path(tmp),
                 )
                 cid = mgr.list_campaigns()[0]["campaign_id"]
                 off_sess = mgr.start_session(cid, "正式队", session_mode="official")
@@ -624,11 +624,16 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
         import numpy as np
         import cv2
 
-        # Test gradient-weighted symmetry fallback logic directly even if FastAPI is absent
-        try:
-            import web_app
-        except Exception:
-            self.skipTest("FastAPI environment unavailable for web_app import")
+        web_src = (ROOT / "web_app.py").read_text(encoding="utf-8")
+        # Extract _analyze_symmetry_opencv_fallback via AST so it runs even without FastAPI
+        tree = ast.parse(web_src)
+        fn_node = next(
+            n for n in tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == "_analyze_symmetry_opencv_fallback"
+        )
+        ns: dict[str, object] = {"cv2": cv2, "np": np, "Any": object}
+        exec(compile(ast.Module(body=[fn_node], type_ignores=[]), "web_app.py", "exec"), ns)
+        sym_fn = ns["_analyze_symmetry_opencv_fallback"]
 
         # Build a symmetric bright facade with a DARK textured anomaly on the RIGHT half
         img = np.full((256, 256, 3), 210, dtype=np.uint8)
@@ -636,15 +641,35 @@ class TestAuditFixesBatch1And2And3(unittest.TestCase):
             cv2.rectangle(img, (x, 40), (x + 16, 210), (150, 150, 150), 2)
             mx = 256 - x - 16
             cv2.rectangle(img, (mx, 40), (mx + 16, 210), (150, 150, 150), 2)
-        # Draw dark high-contrast anomaly strictly on the right half
         cv2.rectangle(img, (165, 90), (225, 165), (25, 25, 25), -1)
         cv2.line(img, (165, 90), (225, 165), (240, 240, 240), 2)
         cv2.line(img, (225, 90), (165, 165), (240, 240, 240), 2)
 
-        sym_res = web_app._analyze_symmetry_opencv_fallback(img)
+        sym_res = sym_fn(img)
         self.assertEqual(sym_res["metrics"]["anomaly_side"], "right")
+        self.assertTrue(sym_res["metrics"]["reliable"])
 
-        # Pure random noise image must be rejected by verify_checkin_geometry
+        # Purely symmetric image without clear side difference must be marked ambiguous_side / unreliable
+        sym_only = np.full((256, 256, 3), 210, dtype=np.uint8)
+        for x in (32, 64, 96):
+            cv2.rectangle(sym_only, (x, 40), (x + 16, 210), (100, 100, 100), 2)
+            mx = 256 - x - 16
+            cv2.rectangle(sym_only, (mx, 40), (mx + 16, 210), (100, 100, 100), 2)
+        amb_res = sym_fn(sym_only)
+        self.assertFalse(amb_res["metrics"]["reliable"])
+        self.assertEqual(amb_res["metrics"]["status"], "ambiguous_side")
+
+        # Verify noise rejection & CLIP-primary contracts in web_app.py
+        self.assertIn("noise_or_unstructured", web_src)
+        self.assertIn("strict_passed = bool(clip_matched)", web_src)
+        self.assertIn("_require_admin_access(request)", web_src)
+        self.assertIn("/api/campaigns/session/{session_id}/hint", web_src)
+
+        # If FastAPI is available, also run end-to-end noise rejection on WebPuzzleService
+        try:
+            import web_app
+        except Exception:
+            return
         with tempfile.TemporaryDirectory() as tmp:
             rng = np.random.default_rng(42)
             noise = rng.integers(0, 256, size=(256, 256, 3), dtype=np.uint8)
