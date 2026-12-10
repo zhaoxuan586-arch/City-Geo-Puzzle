@@ -1,5 +1,5 @@
 /* Service Worker for 城隅几何眼 (City Geo Puzzle) — Offline PWA Shell & Unlocked Card Cache */
-const SHELL_CACHE = "city-geo-shell-v2";
+const SHELL_CACHE = "city-geo-shell-v3";
 const CARDS_CACHE = "city-geo-cards-v1";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/static/styles.css", "/static/app.js"];
 

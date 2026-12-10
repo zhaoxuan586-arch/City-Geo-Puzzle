@@ -1149,12 +1149,30 @@ def run(args: argparse.Namespace) -> None:
         json.dumps(history, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    from src.pipeline import compute_manifest_fingerprint
+
+    train_fp = (
+        compute_manifest_fingerprint(args.pairs)
+        if getattr(args, "pairs", None) and Path(args.pairs).is_file()
+        else None
+    )
+    val_fp = (
+        compute_manifest_fingerprint(args.val_pairs)
+        if getattr(args, "val_pairs", None) and Path(args.val_pairs).is_file()
+        else None
+    )
     (args.output_dir / "training_metadata.json").write_text(
         json.dumps(
             {
                 "base_model": BASE_MODEL,
                 "pairs": len(pairs),
                 "val_pairs": 0 if val_pairs is None else len(val_pairs),
+                "train_manifest": train_fp,
+                "val_manifest": (
+                    None
+                    if val_fp is None
+                    else {k: v for k, v in val_fp.items() if k != "images"}
+                ),
                 "epochs": args.epochs,
                 "best_epoch": best_epoch,
                 "best_val_loss": None if val_pairs is None else round(best_val_loss, 6),

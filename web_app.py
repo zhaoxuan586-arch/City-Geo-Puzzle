@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from collections import OrderedDict
+from collections import OrderedDict, deque
 import contextlib
 import copy
 from datetime import datetime, timezone
@@ -15,6 +15,7 @@ import logging
 import os
 from pathlib import Path
 import queue
+import secrets
 import socket
 import subprocess
 import sys
@@ -32,8 +33,17 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
-import main as analyzer_main
 from src.campaign_manager import CampaignManager, DEFAULT_CAMPAIGNS_DIR
+from src.pipeline import (
+    AnalysisConfig,
+    CHECKIN_PROMPTS,
+    MAX_IMAGE_PIXELS,
+    PROMPTS,
+    atomic_write,
+    build_classification_payload,
+    load_photo,
+    run_geometry_pipeline,
+)
 from src.ciphers import (
     ALL_CIPHERS,
     ALL_REGISTERED_CIPHERS,
@@ -190,7 +200,9 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-LOCAL_ADMIN_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
+LOCAL_ADMIN_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+MAX_VERIFY_ANSWER_CHARS = 2000
+MAX_VERIFY_PAYLOAD_BYTES = 65536
 
 
 def _parse_int_env(name: str, default: int, *, minimum: int = 0) -> int:
@@ -217,6 +229,31 @@ def _admin_token_configured() -> bool:
     return bool(os.environ.get("CITY_GEO_ADMIN_TOKEN", "").strip())
 
 
+def _localhost_admin_override_enabled() -> bool:
+    raw = os.environ.get("CITY_GEO_ALLOW_LOCALHOST_ADMIN", "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _has_proxy_headers(request: Request) -> bool:
+    return bool(
+        (request.headers.get("X-Forwarded-For") or "").strip()
+        or (request.headers.get("X-Real-IP") or "").strip()
+        or (request.headers.get("Forwarded") or "").strip()
+    )
+
+
+def _client_ip_key(request: Request) -> str:
+    xff = (request.headers.get("X-Forwarded-For") or "").strip()
+    if xff:
+        first = xff.split(",")[0].strip()
+        if first:
+            return first
+    real_ip = (request.headers.get("X-Real-IP") or "").strip()
+    if real_ip:
+        return real_ip
+    return ((request.client.host if request.client else "") or "unknown").strip().lower()
+
+
 def _extract_admin_token(request: Request) -> str:
     direct = (request.headers.get("X-Admin-Token") or "").strip()
     if direct:
@@ -228,22 +265,109 @@ def _extract_admin_token(request: Request) -> str:
 
 
 def _require_admin_access(request: Request) -> None:
-    """Protect admin/destructive endpoints via CITY_GEO_ADMIN_TOKEN or localhost-only fallback."""
-    expected = os.environ.get("CITY_GEO_ADMIN_TOKEN", "").strip()
-    if expected:
-        provided = _extract_admin_token(request)
-        if not provided or not hmac.compare_digest(provided, expected):
+    """Fail-closed admin guard using CITY_GEO_ADMIN_TOKEN or startup ephemeral token."""
+    env_token = os.environ.get("CITY_GEO_ADMIN_TOKEN", "").strip()
+    provided = _extract_admin_token(request)
+    if env_token:
+        if not provided or not hmac.compare_digest(provided, env_token):
             raise HTTPException(
                 status_code=403,
                 detail="管理接口鉴权失败：请提供有效的 X-Admin-Token 或 Authorization: Bearer 令牌。",
             )
         return
+
+    ephemeral_token = str(getattr(request.app.state, "admin_token", "") or "").strip()
+    if ephemeral_token and provided and hmac.compare_digest(provided, ephemeral_token):
+        return
+
     client_host = ((request.client.host if request.client else "") or "").strip().lower()
-    if client_host not in LOCAL_ADMIN_HOSTS:
-        raise HTTPException(
-            status_code=403,
-            detail="未配置 CITY_GEO_ADMIN_TOKEN，敏感管理接口仅允许本机访问。",
+    if (
+        _localhost_admin_override_enabled()
+        and not _has_proxy_headers(request)
+        and client_host in LOCAL_ADMIN_HOSTS
+    ):
+        return
+
+    raise HTTPException(
+        status_code=403,
+        detail="管理接口鉴权失败：请提供 CITY_GEO_ADMIN_TOKEN 或启动时生成的临时管理令牌（X-Admin-Token / Authorization: Bearer）。",
+    )
+
+
+class EndpointRateLimiter:
+    """Thread-safe sliding-window rate limiter with consecutive-failure lockout."""
+
+    def __init__(
+        self,
+        *,
+        window_sec: float = 60.0,
+        max_requests: int = 30,
+        max_failures: int = 8,
+        lockout_sec: float = 120.0,
+    ) -> None:
+        self.window_sec = max(1.0, float(window_sec))
+        self.max_requests = max(1, int(max_requests))
+        self.max_failures = max(1, int(max_failures))
+        self.lockout_sec = max(1.0, float(lockout_sec))
+        self._lock = threading.Lock()
+        self._hits: dict[tuple[str, str], deque[float]] = {}
+        self._failures: dict[tuple[str, str], int] = {}
+        self._lockouts: dict[tuple[str, str], float] = {}
+
+    @classmethod
+    def from_env(cls) -> "EndpointRateLimiter":
+        return cls(
+            window_sec=_parse_float_env("ENDPOINT_RATE_WINDOW_SEC", 60.0, minimum=1.0),
+            max_requests=_parse_int_env("ENDPOINT_RATE_MAX_REQUESTS", 30, minimum=1),
+            max_failures=_parse_int_env("ENDPOINT_RATE_MAX_FAILURES", 8, minimum=1),
+            lockout_sec=_parse_float_env("ENDPOINT_RATE_LOCKOUT_SEC", 120.0, minimum=1.0),
         )
+
+    def check(self, scope: str, client_key: str) -> None:
+        now = time.monotonic()
+        bucket = (scope, client_key)
+        with self._lock:
+            until = self._lockouts.get(bucket, 0.0)
+            if until > now:
+                retry_after = max(1, int(until - now + 0.999))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"连续尝试失败次数过多，已临时锁定，请 {retry_after} 秒后再试。",
+                    headers={"Retry-After": str(retry_after)},
+                )
+            if until > 0.0:
+                self._lockouts.pop(bucket, None)
+                self._failures.pop(bucket, None)
+
+            q = self._hits.setdefault(bucket, deque())
+            cutoff = now - self.window_sec
+            while q and q[0] <= cutoff:
+                q.popleft()
+            if len(q) >= self.max_requests:
+                retry_after = max(1, int(q[0] + self.window_sec - now + 0.999))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"请求过于频繁，请 {retry_after} 秒后再试。",
+                    headers={"Retry-After": str(retry_after)},
+                )
+            q.append(now)
+
+    def record_failure(self, scope: str, client_key: str) -> None:
+        now = time.monotonic()
+        bucket = (scope, client_key)
+        with self._lock:
+            count = self._failures.get(bucket, 0) + 1
+            if count >= self.max_failures:
+                self._lockouts[bucket] = now + self.lockout_sec
+                self._failures[bucket] = 0
+            else:
+                self._failures[bucket] = count
+
+    def record_success(self, scope: str, client_key: str) -> None:
+        bucket = (scope, client_key)
+        with self._lock:
+            self._failures.pop(bucket, None)
+            self._lockouts.pop(bucket, None)
 
 
 class InferenceLimiter:
@@ -465,7 +589,7 @@ def _analyze_symmetry_opencv_fallback(image_bgr: np.ndarray) -> dict[str, Any]:
 
 
 class VerifyRequest(BaseModel):
-    puzzle_id: str = Field(..., min_length=1, description="Generated puzzle_id")
+    puzzle_id: str = Field(..., min_length=1, max_length=128, description="Generated puzzle_id")
     answer: Any = Field(default=None, description="Player submitted text or structured answer")
     payload: dict[str, Any] | list[Any] | None = Field(default=None, description="Optional structured interactive payload")
 
@@ -491,7 +615,7 @@ class CampaignSkipRequest(BaseModel):
 
 
 class CampaignSolveRequest(BaseModel):
-    answer: str = Field(..., min_length=1, description="玩家提交的谜题答案或终极口令")
+    answer: str = Field(..., min_length=1, max_length=256, description="玩家提交的谜题答案或终极口令")
     hints_used: int = Field(default=0, ge=0, le=3, description="本关使用提示阶数")
     stage: str = Field(default="auto", description="auto | checkpoint | meta")
 
@@ -700,7 +824,7 @@ class PuzzleWebService:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", Image.DecompressionBombWarning)
                 with Image.open(io.BytesIO(content)) as img:
-                    if img.width * img.height > analyzer_main.MAX_IMAGE_PIXELS:
+                    if img.width * img.height > MAX_IMAGE_PIXELS:
                         raise HTTPException(status_code=400, detail="图片像素超过 3600 万上限。")
                     if min(img.width, img.height) < 8:
                         raise HTTPException(status_code=400, detail="图片分辨率过小（至少 8×8 像素）。")
@@ -716,7 +840,7 @@ class PuzzleWebService:
         out_path = self.uploads_dir / out_name
         buf = io.BytesIO()
         corrected.save(buf, format="JPEG", quality=92, optimize=True)
-        analyzer_main._atomic_write(out_path, buf.getvalue())
+        atomic_write(out_path, buf.getvalue())
         self._prune_uploads(keep_path=out_path)
         return out_path, f"outputs/web_uploads/{out_name}"
 
@@ -936,118 +1060,39 @@ class PuzzleWebService:
             }
             return analysis, None, lines, glyph_match, vision
 
-        mode = effective_mode
-        vision: VisionModels | None = None
-        if self.geometry_only:
-            if mode == "auto":
-                warnings_out.append("当前为纯几何离线模式，已将 auto 回退为 grid 模式。")
-                mode = "grid"
-            lines, line_backend = detect_opencv_lines(image_bgr), "opencv_lsd"
-            if mode == "symmetry":
-                symmetry = _analyze_symmetry_opencv_fallback(image_bgr)
-                availability["dinov2"] = "opencv_fallback"
-            device = "cpu"
-        else:
-            vision = self._get_vision()
-            device = str(vision.device)
-            with contextlib.redirect_stdout(sys.stderr):
-                if mode == "auto":
-                    try:
-                        is_ml, ml_margin = _load_lora_multilabel_meta(self.clip_lora_path)
-                        sig_scores = None
-                        if is_ml:
-                            mode, scores, sig_scores, _ = vision.classify_multilabel(
-                                image_bgr, analyzer_main.PROMPTS, margin=ml_margin
-                            )
-                        else:
-                            mode, scores = vision.classify(image_bgr, analyzer_main.PROMPTS)
-                        availability["chinese_clip"] = "ready"
-                        if scores:
-                            arbitration = arbitrate_geometry_mode(
-                                image_bgr, scores, sigmoid_scores=sig_scores
-                            )
-                            mode = arbitration["selected_mode"]
-                            if max(scores.values()) < 0.35:
-                                warnings_out.append(
-                                    f"自动模式分类置信度偏低 ({max(scores.values()):.2f})，可手动指定模式重试。"
-                                )
-                    except Exception as exc:
-                        raise RuntimeError(f"Chinese-CLIP 自动分类失败：{exc}") from exc
-                    finally:
-                        if self.low_memory:
-                            vision.release_model("chinese_clip")
-
-                heavy_diag = self._should_run_heavy_diagnostic(
-                    cipher=cipher,
-                    difficulty=difficulty,
-                    requested_full_diagnostic=full_diagnostic,
-                )
-                need_lines = mode in ("grid", "circle", "perspective") or full_diagnostic
-                need_depth = mode == "grid" or cipher == "depth_strata" or heavy_diag
-                need_dino = mode == "symmetry" or heavy_diag
-
-                if need_lines:
-                    lines, line_backend = vision.detect_lines(image_bgr)
-                    if self.low_memory:
-                        vision.release_model("mlsd")
-                    if line_backend != "mlsd":
-                        warnings_out.append("MLSD 不可用，已自动使用 OpenCV LSD 线框检测。")
-
-                if need_depth:
-                    try:
-                        depth_map = vision.estimate_depth(image_bgr)
-                        availability["depth_anything_v2"] = "ready"
-                    except Exception as exc:
-                        availability["depth_anything_v2"] = "unavailable"
-                        warnings_out.append(f"深度估计不可用：{exc}")
-                    finally:
-                        if self.low_memory:
-                            vision.release_model("depth_anything_v2")
-
-                if need_dino:
-                    try:
-                        features = vision.dinov2_patch_grid(image_bgr)
-                        symmetry = analyze_symmetry(image_bgr, features, depth_map=depth_map)
-                        availability["dinov2"] = "ready"
-                    except Exception as exc:
-                        availability["dinov2"] = "unavailable"
-                        if mode == "symmetry":
-                            raise RuntimeError(f"对称模式需要 DINOv2 特征：{exc}") from exc
-                        warnings_out.append(f"对称热力图不可用：{exc}")
-                    finally:
-                        if self.low_memory:
-                            vision.release_model("dinov2")
-
-        if mode == "grid":
-            result = analyze_grid(image_bgr, depth_map, lines)
-        elif mode == "symmetry":
-            result = symmetry
-        elif mode == "circle":
-            result = analyze_circle_angle(image_bgr, lines)
-        else:
-            result = analyze_perspective(image_bgr, lines)
-
-        metrics = result["metrics"]
-        status = str(metrics.get("status", "unknown"))
-        reliable = bool(metrics.get("reliable", status == "ok"))
-        if not reliable:
-            warnings_out.append(f"几何检测可靠性偏低 (status={status})，已自动启用兜底玩法。")
-
-        panel = make_diagnostic(
-            image_bgr,
-            result["overlay"],
-            lines,
-            depth_map,
-            None if symmetry is None else symmetry["heatmap"],
-            mode=mode,
-            line_backend=line_backend,
-            reliable=reliable,
+        vision: VisionModels | None = None if self.geometry_only else self._get_vision()
+        is_ml, ml_margin = (False, 0.24) if self.geometry_only else _load_lora_multilabel_meta(self.clip_lora_path)
+        heavy_diag = self._should_run_heavy_diagnostic(
+            cipher=cipher,
+            difficulty=difficulty,
+            requested_full_diagnostic=full_diagnostic,
         )
+        outcome = run_geometry_pipeline(
+            image_bgr,
+            config=AnalysisConfig(
+                mode=effective_mode,
+                geometry_only=self.geometry_only,
+                low_memory=self.low_memory,
+                full_diagnostic=full_diagnostic,
+                heavy_diagnostic=heavy_diag,
+                need_depth_override=(cipher == "depth_strata"),
+                auto_fallback_to_grid_on_geometry_only=True,
+                multilabel=is_ml,
+                multilabel_margin=ml_margin,
+                release_vision_on_finish=False,
+            ),
+            vision=vision,
+            symmetry_fallback_fn=_analyze_symmetry_opencv_fallback,
+        )
+        mode = outcome["mode"]
+        lines = outcome["lines"]
+        warnings_out.extend(outcome["warnings"])
+
         diag_path = self.puzzles_dir / f"{run_id}_diagnostic.png"
-        ok, png = cv2.imencode(".png", panel)
+        ok, png = cv2.imencode(".png", outcome["panel"])
         if not ok:
             raise RuntimeError("无法编码 2×2 诊断图 PNG")
-        analyzer_main._atomic_write(diag_path, png.tobytes())
+        atomic_write(diag_path, png.tobytes())
 
         glyph_lines = lines if lines else detect_opencv_lines(image_bgr)
         glyph_match = match_chinese_glyph(glyph_lines, (h, w), mode=mode, top_k=3)
@@ -1056,38 +1101,23 @@ class PuzzleWebService:
             "schema_version": 1,
             "mode": mode,
             "requested_mode": effective_mode,
-            "status": status,
-            "reliable": reliable,
+            "status": outcome["status"],
+            "reliable": outcome["reliable"],
             "image": {
                 "filename": image_path.name,
                 "width": w,
                 "height": h,
                 "coordinate_frame": "EXIF-oriented image; top-left origin, x right, y down",
             },
-            "device": device,
-            "models": availability | {"wireframe": line_backend},
-            "classification": None
-            if scores is None
-            else {
-                "scores": scores,
-                "lora": self.clip_lora_path is not None,
-                **(
-                    {
-                        "clip_top1": arbitration["clip_top1"],
-                        "arbitrated": arbitration["arbitrated"],
-                        "arbitration_reason": arbitration["arbitration_reason"],
-                        "is_composite": arbitration["is_composite"],
-                        "multilabel": arbitration.get("multilabel", False),
-                        "active_modes": arbitration.get("active_modes", []),
-                        "dual_geo_ready": arbitration.get("dual_geo_ready", False),
-                        "fused_scores": arbitration["fused_scores"],
-                        "candidates": arbitration["candidates"],
-                    }
-                    if arbitration is not None
-                    else {}
-                ),
-            },
-            "metrics": metrics,
+            "device": outcome["device"],
+            "models": outcome["availability"] | {"wireframe": outcome["line_backend"]},
+            "classification": build_classification_payload(
+                outcome["scores"],
+                outcome["arbitration"],
+                lora=self.clip_lora_path is not None,
+                include_multilabel_fields=True,
+            ),
+            "metrics": outcome["metrics"],
             "warnings": warnings_out,
             "outputs": {"diagnostic": str(diag_path)},
         }
@@ -1131,7 +1161,7 @@ class PuzzleWebService:
         run_id = f"{stamp}_{uuid.uuid4().hex[:6]}"
 
         with self._lock:
-            image_bgr = analyzer_main.load_photo(image_path)
+            image_bgr = load_photo(image_path)
             vision_ref: VisionModels | None = None
             img_sha256 = _file_sha256(image_path)
             effective_heavy_diag = self._should_run_heavy_diagnostic(
@@ -1182,7 +1212,7 @@ class PuzzleWebService:
                         ok, png = cv2.imencode(".png", overlay_bgr)
                         if ok:
                             glyph_overlay_path = self.puzzles_dir / f"{run_id}_glyph_overlay.png"
-                            analyzer_main._atomic_write(glyph_overlay_path, png.tobytes())
+                            atomic_write(glyph_overlay_path, png.tobytes())
 
                     self._analysis_cache[cache_key] = {
                         "analysis": copy.deepcopy(analysis),
@@ -1293,7 +1323,7 @@ class PuzzleWebService:
                 glyph_overlay_path=glyph_overlay_path,
                 strip_solution=strip_solution,
             )
-            analyzer_main._atomic_write(card_html_path, html_doc.encode("utf-8"))
+            atomic_write(card_html_path, html_doc.encode("utf-8"))
 
             role_a_card_path: Path | None = None
             role_b_card_path: Path | None = None
@@ -1316,8 +1346,8 @@ class PuzzleWebService:
                     coop_role="b",
                     strip_solution=strip_solution,
                 )
-                analyzer_main._atomic_write(role_a_card_path, html_a.encode("utf-8"))
-                analyzer_main._atomic_write(role_b_card_path, html_b.encode("utf-8"))
+                atomic_write(role_a_card_path, html_a.encode("utf-8"))
+                atomic_write(role_b_card_path, html_b.encode("utf-8"))
 
             elapsed_sec = round(time.perf_counter() - t0, 2)
             created_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
@@ -1341,7 +1371,7 @@ class PuzzleWebService:
                 "diagnostic_url": _rel_url(diag_path, self.outputs_dir, "/outputs"),
                 "glyph_overlay_url": _rel_url(glyph_overlay_path, self.outputs_dir, "/outputs"),
             }
-            analyzer_main._atomic_write(
+            atomic_write(
                 puzzle_json_path,
                 (json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
             )
@@ -1385,7 +1415,7 @@ class PuzzleWebService:
         expected = str(expected_mode or "grid").strip().lower()
         effective_clip_threshold = max(float(clip_threshold or 0.38), 0.35)
         with self._lock:
-            image_bgr = analyzer_main.load_photo(image_path)
+            image_bgr = load_photo(image_path)
             gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
             raw_std = float(np.std(gray))
             if raw_std < 6.0:
@@ -1433,12 +1463,19 @@ class PuzzleWebService:
                     try:
                         vision_ref = self._get_vision()
                         with contextlib.redirect_stdout(sys.stderr):
-                            pred, raw_scores = vision_ref.classify(image_bgr, analyzer_main.PROMPTS)
+                            pred, raw_scores = vision_ref.classify(image_bgr, CHECKIN_PROMPTS)
                         clip_used = True
                         clip_predicted_mode = str(pred)
                         clip_scores = {str(k): round(float(v), 4) for k, v in (raw_scores or {}).items()}
                         expected_clip_score = float(clip_scores.get(expected, 0.0))
-                        clip_matched = (clip_predicted_mode == expected) or (expected_clip_score >= clip_threshold)
+                        non_arch_score = float(clip_scores.get("non_architecture", 0.0))
+                        if clip_predicted_mode == "non_architecture" or non_arch_score >= 0.40:
+                            clip_matched = False
+                            geometry_status = "non_architecture"
+                        else:
+                            clip_matched = (clip_predicted_mode == expected) or (
+                                expected_clip_score >= effective_clip_threshold
+                            )
                     except Exception as exc:
                         logger.warning("CLIP check-in classification unavailable, falling back to geometry: %s", exc)
                     finally:
@@ -1561,9 +1598,12 @@ def create_app(
         version="2.0.0",
     )
     limiter = InferenceLimiter.from_env()
+    endpoint_limiter = EndpointRateLimiter.from_env()
     app.state.service = service
     app.state.campaigns = campaigns
     app.state.inference_limiter = limiter
+    app.state.endpoint_rate_limiter = endpoint_limiter
+    app.state.admin_token = secrets.token_urlsafe(24)
 
     @app.get("/", response_class=HTMLResponse)
     def index_page() -> HTMLResponse:
@@ -1647,11 +1687,27 @@ def create_app(
             raise HTTPException(status_code=500, detail=f"出题失败：{exc}") from exc
 
     @app.post("/api/verify")
-    def api_verify(req: VerifyRequest) -> dict[str, Any]:
+    def api_verify(request: Request, req: VerifyRequest) -> dict[str, Any]:
+        client_key = _client_ip_key(request)
+        endpoint_limiter.check("verify", f"{client_key}:{req.puzzle_id}")
+        if isinstance(req.answer, str) and len(req.answer) > MAX_VERIFY_ANSWER_CHARS:
+            raise HTTPException(status_code=400, detail=f"答案长度超过上限（最多 {MAX_VERIFY_ANSWER_CHARS} 字符）。")
+        if req.payload is not None:
+            try:
+                payload_size = len(json.dumps(req.payload, ensure_ascii=False).encode("utf-8"))
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(status_code=400, detail="交互式解谜数据格式无效。") from exc
+            if payload_size > MAX_VERIFY_PAYLOAD_BYTES:
+                raise HTTPException(status_code=400, detail=f"交互式解谜数据体积超过上限（最多 {MAX_VERIFY_PAYLOAD_BYTES} 字节）。")
         submitted = req.payload if req.payload is not None else req.answer
         if submitted is None or (isinstance(submitted, str) and not submitted.strip()):
             raise HTTPException(status_code=400, detail="请提供答案或交互式解谜数据。")
-        return service.verify_answer(req.puzzle_id, submitted)
+        result = service.verify_answer(req.puzzle_id, submitted)
+        if result.get("passed"):
+            endpoint_limiter.record_success("verify", f"{client_key}:{req.puzzle_id}")
+        else:
+            endpoint_limiter.record_failure("verify", f"{client_key}:{req.puzzle_id}")
+        return result
 
     @app.get("/api/history")
     def api_history(request: Request, limit: int = 30, puzzle_ids: str | None = None) -> dict[str, Any]:
@@ -1707,8 +1763,16 @@ def create_app(
         )
 
     @app.post("/api/campaigns/join")
-    def api_join_campaign(req: CampaignJoinRequest) -> dict[str, Any]:
-        return campaigns.join_session(req.join_code, member_name=req.member_name)
+    def api_join_campaign(request: Request, req: CampaignJoinRequest) -> dict[str, Any]:
+        client_key = _client_ip_key(request)
+        endpoint_limiter.check("campaign_join", client_key)
+        try:
+            result = campaigns.join_session(req.join_code, member_name=req.member_name)
+        except HTTPException:
+            endpoint_limiter.record_failure("campaign_join", client_key)
+            raise
+        endpoint_limiter.record_success("campaign_join", client_key)
+        return result
 
     @app.get("/api/campaigns/session/{session_id}")
     def api_get_campaign_session(session_id: str) -> dict[str, Any]:
@@ -1798,7 +1862,9 @@ def create_app(
             raise HTTPException(status_code=500, detail=f"视觉打卡处理失败：{exc}") from exc
 
     @app.post("/api/campaigns/session/{session_id}/hint")
-    def api_campaign_hint(session_id: str, req: CampaignHintRequest) -> dict[str, Any]:
+    def api_campaign_hint(request: Request, session_id: str, req: CampaignHintRequest) -> dict[str, Any]:
+        client_key = _client_ip_key(request)
+        endpoint_limiter.check("campaign_hint", f"{client_key}:{session_id}")
         return campaigns.request_hint(
             session_id,
             stage=req.stage,
@@ -1806,14 +1872,22 @@ def create_app(
         )
 
     @app.post("/api/campaigns/session/{session_id}/solve")
-    def api_campaign_solve(session_id: str, req: CampaignSolveRequest) -> dict[str, Any]:
-        return campaigns.solve_stage(
+    def api_campaign_solve(request: Request, session_id: str, req: CampaignSolveRequest) -> dict[str, Any]:
+        client_key = _client_ip_key(request)
+        bucket_key = f"{client_key}:{session_id}"
+        endpoint_limiter.check("campaign_solve", bucket_key)
+        result = campaigns.solve_stage(
             session_id,
             puzzle_service=service,
             answer=req.answer,
             hints_used=req.hints_used,
             stage=req.stage,
         )
+        if result.get("passed"):
+            endpoint_limiter.record_success("campaign_solve", bucket_key)
+        else:
+            endpoint_limiter.record_failure("campaign_solve", bucket_key)
+        return result
 
     @app.get("/api/campaigns/{campaign_id}/leaderboard")
     def api_campaign_leaderboard(campaign_id: str, mode: str = "all") -> dict[str, Any]:
@@ -1994,6 +2068,11 @@ def main() -> int:
         ssl_kwargs["ssl_keyfile"] = str(key_p)
         print(f"[城隅几何眼] 已启用局域网 HTTPS 自签名证书（私有目录）：{cert_p}")
 
+    if not _admin_token_configured():
+        print(
+            f"[城隅几何眼] 未配置 CITY_GEO_ADMIN_TOKEN，本次启动临时管理令牌："
+            f"{application.state.admin_token}（请通过 X-Admin-Token 或 Authorization: Bearer 传入）"
+        )
     print(
         f"[城隅几何眼] 设备={info['device']} | LoRA={info['clip_lora_name']} | "
         f"低显存卸载={'开启' if info['low_memory'] else '关闭(常驻加速)'} | "

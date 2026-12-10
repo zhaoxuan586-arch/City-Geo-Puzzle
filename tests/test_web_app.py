@@ -151,8 +151,9 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(bad_resp.status_code, 200)
         self.assertFalse(bad_resp.json()["passed"])
 
-        # GET /api/history returns the generated item without leaking answer.
-        hist_resp = self.client.get("/api/history")
+        # GET /api/history requires admin token and returns the generated item without leaking answer.
+        self.assertEqual(self.client.get("/api/history").status_code, 403)
+        hist_resp = self.client.get("/api/history", headers={"X-Admin-Token": self.app.state.admin_token})
         self.assertEqual(hist_resp.status_code, 200)
         hist = hist_resp.json()
         self.assertEqual(hist["total"], 1)
@@ -179,6 +180,7 @@ class WebAppTests(unittest.TestCase):
         # 2) Trigger /api/device/trigger in log mode and verify /api/agent/last-event + 403 on raw logs.
         trig_resp = self.client.post(
             "/api/device/trigger",
+            headers={"X-Admin-Token": self.app.state.admin_token},
             json={
                 "team_name": "安全测试队",
                 "event": "test_trigger",
@@ -385,7 +387,7 @@ class WebAppTests(unittest.TestCase):
                 self.assertEqual(len(uploads), 2)
                 self.assertEqual(len(puzzle_jsons), 2)
 
-                hist = client.get("/api/history").json()
+                hist = client.get("/api/history", headers={"X-Admin-Token": app.state.admin_token}).json()
                 hist_ids = {item["puzzle_id"] for item in hist["items"]}
                 self.assertEqual(hist["total"], 2)
                 self.assertNotIn(created_ids[0], hist_ids)

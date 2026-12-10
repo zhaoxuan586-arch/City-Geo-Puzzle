@@ -1887,7 +1887,7 @@ def render_puzzle_card_html(
     )
 
     puzzle_id_js = json.dumps(str(puzzle.get("puzzle_id", "")))
-    verify_hash_js = json.dumps(str(puzzle.get("verify_hash", "")))
+    verify_hash_js = json.dumps("" if strip_solution else str(puzzle.get("verify_hash", "")))
     strip_solution_js = "true" if strip_solution else "false"
     widget_js = _build_widget_js(cipher_html)
 
@@ -5226,6 +5226,34 @@ def render_puzzle_card_html(
     }} catch (_) {{}}
   }}
 
+  function applyServerUnlockData(data) {{
+    if (!data || !data.passed) return;
+    const stepsList = document.getElementById("unlockStepsList");
+    if (stepsList && Array.isArray(data.solution_steps) && data.solution_steps.length) {{
+      stepsList.innerHTML = "";
+      data.solution_steps.forEach(function (st) {{
+        const li = document.createElement("li");
+        li.textContent = String(st || "").replace(/^\\s*\\d+[\\.、]\\s*/, "");
+        stepsList.appendChild(li);
+      }});
+    }}
+    const litBox = document.getElementById("unlockedLitBox");
+    if (litBox && data.literature && data.literature.quote) {{
+      litBox.innerHTML = "";
+      const card = document.createElement("div");
+      card.className = "unlocked-lit";
+      const q = document.createElement("p");
+      q.textContent = "「" + String(data.literature.quote) + "」";
+      card.appendChild(q);
+      if (data.literature.author || data.literature.title) {{
+        const src = document.createElement("p");
+        src.textContent = "—— " + String(data.literature.author || "") + (data.literature.title ? "《" + String(data.literature.title) + "》" : "");
+        card.appendChild(src);
+      }}
+      litBox.appendChild(card);
+    }}
+  }}
+
   function fetchServerUnlock(answerText) {{
     if (!STRIP_SOLUTION || !/^https?:/.test(window.location.protocol)) return;
     fetch("/api/verify", {{
@@ -5234,37 +5262,11 @@ def render_puzzle_card_html(
       body: JSON.stringify({{ puzzle_id: PUZZLE_ID, answer: answerText }})
     }})
       .then(function (r) {{ return r.ok ? r.json() : null; }})
-      .then(function (data) {{
-        if (!data || !data.passed) return;
-        const stepsList = document.getElementById("unlockStepsList");
-        if (stepsList && Array.isArray(data.solution_steps) && data.solution_steps.length) {{
-          stepsList.innerHTML = "";
-          data.solution_steps.forEach(function (st) {{
-            const li = document.createElement("li");
-            li.textContent = String(st || "").replace(/^\\s*\\d+[\\.、]\\s*/, "");
-            stepsList.appendChild(li);
-          }});
-        }}
-        const litBox = document.getElementById("unlockedLitBox");
-        if (litBox && data.literature && data.literature.quote) {{
-          litBox.innerHTML = "";
-          const card = document.createElement("div");
-          card.className = "unlocked-lit";
-          const q = document.createElement("p");
-          q.textContent = "「" + String(data.literature.quote) + "」";
-          card.appendChild(q);
-          if (data.literature.author || data.literature.title) {{
-            const src = document.createElement("p");
-            src.textContent = "—— " + String(data.literature.author || "") + (data.literature.title ? "《" + String(data.literature.title) + "》" : "");
-            card.appendChild(src);
-          }}
-          litBox.appendChild(card);
-        }}
-      }})
+      .then(applyServerUnlockData)
       .catch(function () {{}});
   }}
 
-  function triggerUnlock(answerText, okMsg) {{
+  function triggerUnlock(answerText, okMsg, serverData) {{
     if (feedback) {{
       feedback.className = "feedback ok";
       feedback.textContent = okMsg || "解密成功！几何特征与文学密文完全匹配。";
@@ -5273,7 +5275,11 @@ def render_puzzle_card_html(
       unlockPanel.classList.add("visible");
       unlockPanel.scrollIntoView({{ behavior: "smooth", block: "start" }});
     }}
-    fetchServerUnlock(answerText);
+    if (serverData) {{
+      applyServerUnlockData(serverData);
+    }} else {{
+      fetchServerUnlock(answerText);
+    }}
     notifyParent({{
       type: "city_geo_puzzle:solved",
       puzzle_id: PUZZLE_ID,
@@ -5289,6 +5295,50 @@ def render_puzzle_card_html(
       if (!cleaned) {{
         feedback.className = "feedback err";
         feedback.textContent = "请先输入密码再提交。";
+        return;
+      }}
+      if (STRIP_SOLUTION && !EXPECTED_HASH) {{
+        if (!/^https?:/.test(window.location.protocol)) {{
+          feedback.className = "feedback err";
+          feedback.textContent = "正式题卡仅支持在线服务端核验，请在工作台服务中打开。";
+          return;
+        }}
+        fetch("/api/verify", {{
+          method: "POST",
+          headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ puzzle_id: PUZZLE_ID, answer: cleaned }})
+        }})
+          .then(function (r) {{
+            if (r.status === 429) {{
+              return r.json().catch(function () {{ return {{}}; }}).then(function (d) {{
+                return {{ __rate_limited: true, detail: d.detail || "提交过于频繁，请稍后再试。" }};
+              }});
+            }}
+            return r.ok ? r.json() : null;
+          }})
+          .then(function (data) {{
+            if (data && data.__rate_limited) {{
+              feedback.className = "feedback err";
+              feedback.textContent = data.detail;
+              return;
+            }}
+            if (data && data.passed) {{
+              triggerUnlock(cleaned, "解密成功！几何特征与文学密文完全匹配。", data);
+            }} else {{
+              feedback.className = "feedback err";
+              feedback.textContent = (data && data.message) ? data.message : "密码不正确，请再核对实景几何特征或展开提示。";
+              notifyParent({{
+                type: "city_geo_puzzle:wrong_answer",
+                puzzle_id: PUZZLE_ID,
+                answer: cleaned,
+                hints_used: revealedHintCount
+              }});
+            }}
+          }})
+          .catch(function () {{
+            feedback.className = "feedback err";
+            feedback.textContent = "服务端核验请求失败，请检查网络连接后重试。";
+          }});
         return;
       }}
       const digest = sha256Hex(PUZZLE_ID + ":" + cleaned);

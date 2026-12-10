@@ -384,19 +384,20 @@ class FastApiP0P1P2HttpTest(unittest.TestCase):
         self.assertEqual(r_join.status_code, 200)
         self.assertEqual(len(r_join.json()["members"]), 2)
 
-        r_bcast = self.client.post(f"/api/campaigns/session/{sid}/broadcast", json={"sender": "队长", "message": "测试广播"})
+        admin_headers = {"X-Admin-Token": self.client.app.state.admin_token}
+        r_bcast = self.client.post(f"/api/campaigns/session/{sid}/broadcast", headers=admin_headers, json={"sender": "队长", "message": "测试广播"})
         self.assertEqual(r_bcast.status_code, 200)
 
-        r_skip = self.client.post(f"/api/campaigns/session/{sid}/skip-stage", json={"reason": "测试放行"})
+        r_skip = self.client.post(f"/api/campaigns/session/{sid}/skip-stage", headers=admin_headers, json={"reason": "测试放行"})
         self.assertEqual(r_skip.status_code, 200)
         self.assertEqual(r_skip.json()["session"]["current_stage_index"], 1)
 
-        r_overview = self.client.get(f"/api/campaigns/{cid}/sessions")
+        r_overview = self.client.get(f"/api/campaigns/{cid}/sessions", headers=admin_headers)
         self.assertEqual(r_overview.status_code, 200)
         self.assertGreaterEqual(r_overview.json()["total_sessions"], 1)
 
         # P2 definition endpoint
-        r_def = self.client.get(f"/api/campaigns/{cid}/definition")
+        r_def = self.client.get(f"/api/campaigns/{cid}/definition", headers=admin_headers)
         self.assertEqual(r_def.status_code, 200)
         self.assertIn("definition", r_def.json())
 

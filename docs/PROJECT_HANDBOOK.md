@@ -26,7 +26,7 @@
    │
    ├─► [3. 文学检索与 41 种密码出题引擎] src/puzzle_engine.py + src/ciphers/
    │     • 6 大出题体系（共 41 种注册密码）：PuzzleCat解谜工坊(8，含双人非对称协作) / 全维综合(4) / 实景画布(3) / 经典几何(14) / 侦探烧脑(11) / 一图双关(1)
-   │     • 支持 normal / hard（双层套娃）/ mastermind 难度，内置 3 阶渐进提示与 SHA-256 零剧透校验
+   │     • 支持 normal / hard（双层套娃）/ mastermind 难度，内置 3 阶渐进提示；正式卡走服务端核验，练习卡支持离线 SHA-256 校验
    │
    └─► [4. 交互呈现与应用层]
          • src/puzzle_card.py & grand_synthesis_render.py：零外链（Zero-CDN）单文件交互 HTML 卡片
@@ -84,17 +84,20 @@
 ### 3.2 Chinese-CLIP LoRA 训练体系（`src/train_chinese_clip_lora.py` & `train.sh`）
 
 - **一键启动脚本**：`./train.sh [--check|--smoke] [--epochs N] [--batch-size N] [--device auto|mps|cuda|cpu]`，训练前自动校验图文完整性与防数据泄漏。
-- **三代核心训练实验对比**（均在 392 训练 / 98 验证全量 490 图上训练 10 轮，`seed=42`，`max_text_length=52`）：
+- **历史 v1 基线训练实验对比**（以下记录基于扩充上海专题前的 **v1 数据集：392 训练 / 98 验证，共 490 图**，10 轮，`seed=42`，`max_text_length=52`；当前 916 图 v2 数据集统计见 `data/dataset_summary.txt`，新权重评估待在独立现场集上刷新）：
 
-| 训练版本（`checkpoints/cn_clip_geo_lora/`） | 训练目标与核心配置 | LoRA 规格 | `val_loss` | 类别检索 `val_cat_top1` | 分类 / 多标签核心指标 |
+| 训练版本（`checkpoints/cn_clip_geo_lora/`） | 训练目标与核心配置 | LoRA 规格 | `val_loss`（注 1） | 类别检索 `val_cat_top1` | 分类 / 多标签核心指标（注 2） |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **`run-20261209-183329-BpfQ0N`** | 纯图文对比学习（InfoNCE），`bs=4, grad_acc=2, lr=5e-5` | `r=8, alpha=16` | **0.4427** | **91.84%** | `val_i2t_top1 = 26.53%` |
-| **`run-v2-cls`** | 对比学习 + 分类联合损失（`cls_loss_weight=0.65`），`bs=16, grad_acc=2, lr=1.5e-4` | `r=16, alpha=32` | 1.8105 | 88.78% | **验证集分类准确率 `90.82%`** |
-| **`run-v3-multilabel`** | 基于 `run-v2-cls` 生成的多标签集联合训练（`multilabel=true, margin=0.24`），支撑「一图双关」 | `r=16, alpha=32` | 1.1875 | **90.82%**（峰值 93.88%） | **`val_cls_acc = 81.63%`**，`val_ml_f1 = 74.19%`，`val_i2t_top1 = 29.59%` |
+| **`run-20261209-183329-BpfQ0N`** | 纯图文对比学习（InfoNCE），`bs=4, grad_acc=2, lr=5e-5` | `r=8, alpha=16` | 0.4427 | 91.84% | `val_i2t_top1 = 26.53%` |
+| **`run-v2-cls`** | 对比学习 + 分类联合损失（`cls_loss_weight=0.65`），`bs=16, grad_acc=2, lr=1.5e-4` | `r=16, alpha=32` | 1.8105 | 88.78% | 训练期验证集 `val_cls_acc = 90.82%` |
+| **`run-v3-multilabel`** | 基于 `run-v2-cls` 生成的多标签集联合训练（`multilabel=true, margin=0.24`），支撑「一图双关」 | `r=16, alpha=32` | 1.1875 | 90.82%（单轮峰值 93.88%） | `val_cls_acc = 81.63%`，`val_ml_f1 = 74.19%`，`val_i2t_top1 = 29.59%` |
 
-### 3.3 零样本 vs LoRA 评估提升（`src/eval_lora.py` → `outputs/eval_lora_report.json`）
+> 注 1：纯 InfoNCE 损失与含分类项/多标签项的联合损失目标函数不同，表格中的 `val_loss` **不可跨行直接比较**。
+> 注 2：`run-v2-cls` 在 §3.2 记录的 `90.82%` 为训练循环内按单图分类头/提示评估的最优轮次指标，§3.3 的 `86.73%` 为 `src/eval_lora.py` 使用完整推理提示词集合（`PROMPTS`）在同批 98 张 v1 验证集上的独立评测口径。
 
-在 98 张验证集图片上对比原始 `OFA-Sys/chinese-clip-vit-base-patch16` 与 `run-v2-cls` 适配器：
+### 3.3 零样本 vs LoRA 评估提升（v1 98 图验证集，`src/eval_lora.py` → `outputs/eval_lora_report.json`）
+
+在 v1 98 张验证集图片上对比原始 `OFA-Sys/chinese-clip-vit-base-patch16` 与 `run-v2-cls` 适配器（样本量约每类 24–25 张，扩充至 916 图后的新训练/验证切分与旧权重存在潜在样本重叠，后续评估需重新在 916 图上重训并结合现场实拍测试集验收）：
 
 | 评估维度 | 零样本 Zero-Shot | 微调后 LoRA (`run-v2-cls`) | 提升幅度 |
 | :--- | :---: | :---: | :---: |
@@ -158,9 +161,9 @@
 - **`dual_geo_chain`（一图双关）**：当多标签分类器检测到同一张建筑同时具备两种几何结构时触发，先由第一重几何提取密钥 $K_1$，再代入第二重几何机关完成二级解密。
 
 ### 难度与安全防剧透机制
-- **`normal` / `hard` / `mastermind`**：`hard` 模式通过 `src/ciphers/hard_mode.py` 为经典密码追加双层套娃加密；全系列卡片支持纯 JS SHA-256（`verify_hash`）验真且严格满足 **Zero-CDN（0 外部 `http://`/`https://` 依赖）**。
-- **比赛题卡去明文解答 & 服务端提示托管**：定向闯关题卡默认启用 `strip_solution=True`，HTML 内不嵌入明文解题步骤与完整文学原句，须通过 `/api/verify` 验真后动态拉取；提示阶数与终极关提示由 `POST /api/campaigns/session/{session_id}/hint` 服务端按阶递进下发并单调计扣分。
-- **静态资源与接口权限隔离**：`web_app.py` 通过 `SafeOutputsStaticFiles` 挂载 `/outputs`，仅放行白名单静态资源，拦截 `.json`/`.jsonl` 与 `.private`/证书目录并返回 `HTTP 403`；路线完整定义、全局队伍总览、全量历史与外设触发接口均受管理员鉴权保护。
+- **`normal` / `hard` / `mastermind`**：`hard` 模式通过 `src/ciphers/hard_mode.py` 为经典密码追加双层套娃加密；全系列卡片严格满足 **Zero-CDN（0 外部 `http://`/`https://` 依赖）**。练习/离线题卡内置纯 JS SHA-256（`verify_hash`）便于脱离服务演示，而正式/定向赛题卡（`strip_solution=True`）不嵌入 `verify_hash`，全部通过服务端 `POST /api/verify` 核验。
+- **比赛题卡去明文解答 & 服务端提示托管**：定向闯关题卡默认启用 `strip_solution=True`，HTML 内不嵌入明文解题步骤、完整文学原句与校验哈希，须通过 `/api/verify` 验真后动态拉取；提示阶数与终极关提示由 `POST /api/campaigns/session/{session_id}/hint` 服务端按阶递进下发并单调计扣分。
+- **静态资源与接口权限隔离**：`web_app.py` 通过 `SafeOutputsStaticFiles` 挂载 `/outputs`，仅放行白名单静态资源，拦截 `.json`/`.jsonl` 与 `.private`/证书目录并返回 `HTTP 403`；管理接口采用 Fail-Closed 令牌鉴权（`CITY_GEO_ADMIN_TOKEN` 或启动临时令牌），核心核验/加队/提示接口均受滑动窗口限流与失败锁定保护。
 
 ---
 
@@ -177,8 +180,8 @@
 - **命令行工具**：
   - `python puzzle.py generate <image> --cipher puzzle_hunt`（生成零误差 PuzzleCat 实景解谜卡）
   - `python puzzle.py generate <image> --cipher grand_synthesis`（生成全维综合密档 JSON + 零外链 HTML 卡片 + 2×2 几何诊断图）
-  - `python puzzle.py list-ciphers`（查看全部 41 种密码清单）
-  - `python main.py <image>`（纯几何视觉分析与诊断图生成）
+  - `python puzzle.py --list-ciphers`（查看全部 41 种密码清单）
+  - `python main.py --image <image> --out outputs/`（纯几何视觉分析与诊断图生成）
   - `./train.sh`（本地一键微调 Chinese-CLIP LoRA）与 `python -m src.eval_lora`（输出 4×4 混淆矩阵与错分样本诊断）
 
 ---

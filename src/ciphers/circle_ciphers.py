@@ -4,6 +4,8 @@ from __future__ import annotations
 import random
 from typing import Any
 
+from src.geometry_analyzers import quantize_circle_angle
+
 from .base import (
     CipherPlugin,
     caesar_shift_text,
@@ -46,20 +48,23 @@ class CaesarWheelCipher(CipherPlugin):
         angle_deg = metrics.get("angle_deg")
         spoke_count = metrics.get("spoke_count")
 
+        quantized_sector = None
         if status == "ok" and angle_deg is not None:
-            raw_shift = int(round(float(angle_deg) / 30.0)) % 26
-            shift = raw_shift if raw_shift != 0 else 12
+            quantized_sector, _ = quantize_circle_angle(float(angle_deg))
+
+        if status == "ok" and angle_deg is not None and quantized_sector is not None:
+            shift = quantized_sector if quantized_sector != 0 else 12
             ciphertext = caesar_shift_text(answer, shift)
             riddle_title = f"《{literature['work'].strip('《》')}》· 圆心角凯撒转盘"
             riddle_body = (
                 "请以实景圆形表盘/轮盘的 12 点钟方向为 0°，顺时针测量主指针的偏转角度，"
-                "每 30° 对应字母表偏移 1 位（若为 0° 则取 12）。"
+                "每 30° 对应字母表偏移 1 位（12 点扇区取 12）。"
                 "将下方密文中的每个英文字母按该偏移量「逆向倒推」还原，即可得到真实口令。（可拖动下方 SVG 密码转盘辅助破译！）"
             )
             hint = f"指针大约指向顺时针 {round(float(angle_deg), 1)}° 方向，对应凯撒移位约 {shift} 位（例如密文 {ciphertext[0]} 向前倒推 {shift} 位）。"
             solution_steps = [
                 f"1. 几何引擎拟合主圆盘并定位主指针方向角为 {float(angle_deg):.1f}°。",
-                f"2. 计算凯撒偏移量：round({float(angle_deg):.1f} / 30) mod 26 = {shift}。",
+                f"2. 按 12 扇区量化（12 点回绕，每 30° 一格）：sector = {quantized_sector}，凯撒偏移量 = {shift}。",
                 f"3. 将密文 `{ciphertext}` 每个字母向左回退 {shift} 位，还原明文：{answer}。",
             ]
             submode = "circle_pointer_caesar"
@@ -136,8 +141,12 @@ class ClockDialCipher(CipherPlugin):
         chunks = split_secret_into_chunks(raw_secret, 4)
 
         # Pick start_hour in 1..12 and step in {3, 5} (both guarantee 4 distinct slots on a 12-tick dial!).
+        dial_sector = None
         if status == "ok" and angle_deg is not None:
-            start_hour = int(round(float(angle_deg) / 30.0)) % 12 or 12
+            dial_sector, _ = quantize_circle_angle(float(angle_deg))
+
+        if status == "ok" and angle_deg is not None and dial_sector is not None:
+            start_hour = dial_sector or 12
             step = 3 if (start_hour % 2 == 0) else 5
             start_rule = "起始刻度 = 实景指针所指的 12 小时制整点刻度（12 点为 0°，每 30° 一格）"
             geo_step = f"1. 几何引擎测得表盘指针方向角为 {float(angle_deg):.1f}°，对应表盘 {start_hour} 点钟方向。"
@@ -230,10 +239,13 @@ class RailFenceCipher(CipherPlugin):
             pool = ["ASTROLOBE", "MERIDIAN", "COMPASS", "ROTUNDA", "HOROLOGY", "EQUINOX", "SOLSTICE"]
             answer = pool[rng.randrange(len(pool))]
 
+        rail_sector = None
         if caesar_shift is not None:
-            raw_shift = int(caesar_shift)
+            raw_shift = int(caesar_shift) % 12
+            rail_sector = raw_shift
         elif status == "ok" and angle_deg is not None:
-            raw_shift = int(round(float(angle_deg) / 30.0)) % 26
+            rail_sector, _ = quantize_circle_angle(float(angle_deg))
+            raw_shift = int(rail_sector) if rail_sector is not None else 3
         elif status == "ok_spokes" and spoke_count is not None:
             raw_shift = int(spoke_count) % 26
         else:
@@ -247,8 +259,8 @@ class RailFenceCipher(CipherPlugin):
             rails = 2
 
         ciphertext = rail_fence_encrypt(answer, rails)
-        if status == "ok" and angle_deg is not None:
-            key_rule = f"指针角 {round(float(angle_deg), 1)}° 换算基础位移 S = round(角度 / 30) = {raw_shift}，栏数 R = (S mod 5) + 2"
+        if status == "ok" and angle_deg is not None and rail_sector is not None:
+            key_rule = f"指针角 {round(float(angle_deg), 1)}° 换算 12 扇区位移 S = {raw_shift}，栏数 R = (S mod 5) + 2"
             geo_desc = f"1. 几何引擎测得指针角 {float(angle_deg):.1f}°，基础位移 S = {raw_shift}。"
         elif status == "ok_spokes" and spoke_count is not None:
             key_rule = f"穹顶辐射骨架数 S = {spoke_count}，栏数 R = (S mod 5) + 2"

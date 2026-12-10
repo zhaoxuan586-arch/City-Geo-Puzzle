@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import main as analyzer_main
+from src.pipeline import PROMPTS, compute_manifest_fingerprint, load_photo, wilson_ci
 from src.vision_models import (
     VisionModels,
     extract_clip_image_features,
@@ -21,6 +21,32 @@ from src.vision_models import (
 )
 
 CATEGORIES = ("grid", "symmetry", "circle", "perspective")
+
+
+def check_checkpoint_leakage(lora_dir: Path, eval_rows: list[dict[str, Any]]) -> list[str]:
+    """Return sorted overlapping image paths if checkpoint training_metadata.json overlaps eval_rows."""
+    candidates = [lora_dir / "training_metadata.json", lora_dir.parent / "training_metadata.json"]
+    meta_path = next((p for p in candidates if p.is_file()), None)
+    if meta_path is None:
+        return []
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    train_manifest = meta.get("train_manifest") or {}
+    train_images = {
+        str(item).strip().replace("\\", "/")
+        for item in (train_manifest.get("images") or [])
+        if str(item).strip()
+    }
+    if not train_images:
+        return []
+    eval_images = {
+        str(r.get("image") or "").strip().replace("\\", "/")
+        for r in eval_rows
+        if str(r.get("image") or "").strip()
+    }
+    return sorted(train_images & eval_images)
 
 
 def load_val_pairs(jsonl_path: Path) -> list[dict[str, Any]]:
@@ -90,9 +116,9 @@ def _evaluate_model(
             img_path = Path(row["image"])
             if not img_path.is_absolute():
                 img_path = root_dir / img_path
-            bgr = analyzer_main.load_photo(img_path)
+            bgr = load_photo(img_path)
             pred_mode, raw_scores = vision.classify(
-                bgr, analyzer_main.PROMPTS, tta=tta, use_tip_cache=use_tip_cache
+                bgr, PROMPTS, tta=tta, use_tip_cache=use_tip_cache
             )
             gt_cat = str(row["category"])
             per_class_total[gt_cat] = per_class_total.get(gt_cat, 0) + 1
@@ -145,12 +171,22 @@ def _evaluate_model(
             c: round(per_class_correct[c] / max(1, per_class_total[c]), 4)
             for c in CATEGORIES
         }
+        per_class_ci95 = {
+            c: list(wilson_ci(per_class_correct[c], per_class_total[c]))
+            for c in CATEGORIES
+        }
+        cls_ci95 = list(wilson_ci(correct_total, len(rows)))
+        i2t_cat_hits = round(float(retrieval.get("i2t_category_top1", 0.0)) * len(rows))
+        i2t_cat_ci95 = list(wilson_ci(i2t_cat_hits, len(rows)))
         misclassified_samples.sort(key=lambda item: (-item["margin"], item["gt"], item["image"]))
         return {
             "num_samples": len(rows),
             "cls_accuracy": round(correct_total / max(1, len(rows)), 4),
+            "cls_accuracy_ci95": cls_ci95,
             "per_class_accuracy": per_class_acc,
+            "per_class_accuracy_ci95": per_class_ci95,
             "per_class_counts": per_class_total,
+            "i2t_category_top1_ci95": i2t_cat_ci95,
             "confusion_matrix": confusion_matrix,
             "misclassified_count": len(misclassified_samples),
             "misclassified_samples": misclassified_samples,
@@ -230,6 +266,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local-files-only", action="store_true")
     parser.add_argument("--tta", action=argparse.BooleanOptionalAction, default=True, help="Enable horizontal-flip TTA during evaluation")
     parser.add_argument("--tip-cache", action=argparse.BooleanOptionalAction, default=True, help="Enable Tip-Adapter cache fusion if tip_cache.npz exists")
+    parser.add_argument("--allow-leakage", action="store_true", help="Bypass checkpoint train/val overlap guard (debug only)")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "eval_lora_report.json")
     return parser
 
@@ -237,6 +274,20 @@ def cli_parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = cli_parser().parse_args()
     rows = load_val_pairs(args.val_jsonl)
+    val_fingerprint = compute_manifest_fingerprint(args.val_jsonl)
+
+    lora_dir = args.clip_lora
+    if lora_dir is not None:
+        if not (lora_dir / "adapter_config.json").is_file() and (lora_dir / "adapter" / "adapter_config.json").is_file():
+            lora_dir = lora_dir / "adapter"
+        if not (lora_dir / "adapter_config.json").is_file():
+            raise ValueError(f"--clip-lora directory missing adapter_config.json: {lora_dir}")
+        overlap = check_checkpoint_leakage(lora_dir, rows)
+        if overlap and not args.allow_leakage:
+            raise ValueError(
+                f"Data leakage detected: {len(overlap)} evaluation images appear in checkpoint train_manifest "
+                f"(first 3: {overlap[:3]}). Re-train on the current split or pass --allow-leakage to override."
+            )
 
     zero_shot = _evaluate_model(
         rows,
@@ -248,12 +299,7 @@ def main() -> int:
         use_tip_cache=False,
     )
     lora_res = None
-    lora_dir = args.clip_lora
     if lora_dir is not None:
-        if not (lora_dir / "adapter_config.json").is_file() and (lora_dir / "adapter" / "adapter_config.json").is_file():
-            lora_dir = lora_dir / "adapter"
-        if not (lora_dir / "adapter_config.json").is_file():
-            raise ValueError(f"--clip-lora directory missing adapter_config.json: {lora_dir}")
         lora_res = _evaluate_model(
             rows,
             root_dir=ROOT,
@@ -267,6 +313,7 @@ def main() -> int:
     print_comparison_table(zero_shot, lora_res)
     report = {
         "val_jsonl": str(args.val_jsonl),
+        "val_manifest": {k: v for k, v in val_fingerprint.items() if k != "images"},
         "clip_lora": str(lora_dir) if lora_dir else None,
         "zero_shot": zero_shot,
         "lora": lora_res,

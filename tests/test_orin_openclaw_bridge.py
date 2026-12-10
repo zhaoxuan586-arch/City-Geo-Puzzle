@@ -149,8 +149,10 @@ class TestWebAgentAndClawBridge(unittest.TestCase):
             self.assertFalse(body0["has_completion_event"])
             self.assertIsNone(body0["last_device_trigger"])
 
+            admin_headers = {"X-Admin-Token": app.state.admin_token}
             r1 = client.post(
                 "/api/device/trigger",
+                headers=admin_headers,
                 json={
                     "team_name": "交大定向队",
                     "event": "demo_check",
@@ -175,6 +177,7 @@ class TestWebAgentAndClawBridge(unittest.TestCase):
 
             r_async = client.post(
                 "/api/device/trigger",
+                headers=admin_headers,
                 json={
                     "team_name": "异步外设测试队",
                     "event": "async_demo",

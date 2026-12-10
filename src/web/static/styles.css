@@ -276,7 +276,8 @@
   .sys-divider { width: 1px; height: 10px; background: var(--border-hover); }
 
   /* ==================== Page Views & Transitions ==================== */
-  .tab-pane, .tab-pane:not(.active) { display: none !important; }
+  .tab-pane { display: none; }
+  .tab-pane:not(.active) { display: none !important; }
   .tab-pane.active { display: block; animation: paneReveal 0.34s var(--ease-out); }
   .tab-pane.container.active { display: flex; }
   @keyframes paneReveal {
