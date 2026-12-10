@@ -171,12 +171,12 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                 self.assertIn("GPS", reason_text)
 
                 wrong_res = mgr.solve_stage(
-                    sid, "WRONG", puzzle_service=svc, stage="checkpoint", hints_used=0
+                    sid, answer="WRONG", puzzle_service=svc, stage="checkpoint", hints_used=0
                 )
                 self.assertFalse(wrong_res["correct"])
 
                 ok_res = mgr.solve_stage(
-                    sid, "ALPHA", puzzle_service=svc, stage="checkpoint", hints_used=1
+                    sid, answer="ALPHA", puzzle_service=svc, stage="checkpoint", hints_used=1
                 )
                 self.assertTrue(ok_res["correct"])
                 # 250 base - 1*35 hint - 1*15 wrong = 200
