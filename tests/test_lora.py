@@ -8,7 +8,14 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from src.train_chinese_clip_lora import find_attention_projections, main, open_rgb, pair_batches
+from src.train_chinese_clip_lora import (
+    augment_geometry_image,
+    find_attention_projections,
+    main,
+    open_rgb,
+    pair_batches,
+    scale_lora_state_dict,
+)
 
 
 class PairBatchTest(unittest.TestCase):
@@ -22,6 +29,30 @@ class PairBatchTest(unittest.TestCase):
                         len({item for batch in batches for item in batch}),
                         size - int(limit == 2 and size % 2 == 1),
                     )
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL") is not None, "Pillow required")
+    def test_geometry_augmentation_preserves_size_and_rgb(self):
+        import random
+        from PIL import Image
+
+        img = Image.new("RGB", (64, 48), (120, 140, 160))
+        rng = random.Random(7)
+        for _ in range(10):
+            out = augment_geometry_image(img, rng)
+            self.assertEqual(out.mode, "RGB")
+            self.assertEqual(out.size, (64, 48))
+
+    @unittest.skipUnless(importlib.util.find_spec("torch") is not None, "torch required")
+    def test_wise_ft_scales_only_lora_b(self):
+        import torch
+
+        state = {
+            "base.q_proj.lora_A.default.weight": torch.ones(2, 4),
+            "base.q_proj.lora_B.default.weight": torch.ones(4, 2) * 2.0,
+        }
+        scaled = scale_lora_state_dict(state, 0.5)
+        self.assertTrue(torch.allclose(scaled["base.q_proj.lora_A.default.weight"], torch.ones(2, 4)))
+        self.assertTrue(torch.allclose(scaled["base.q_proj.lora_B.default.weight"], torch.ones(4, 2)))
 
 
 @unittest.skipUnless(

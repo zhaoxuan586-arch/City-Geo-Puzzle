@@ -334,7 +334,12 @@ def _build_arch_code_reference_chart_html(variant: str) -> str:
     )
 
 
-def _render_cipher_payload_html(payload: dict[str, Any], *, widget_prefix: str = "w1") -> str:
+def _render_cipher_payload_html(
+    payload: dict[str, Any],
+    *,
+    widget_prefix: str = "w1",
+    coop_role: str | None = None,
+) -> str:
     ptype = payload.get("type", "")
     esc = html.escape
 
@@ -1361,7 +1366,7 @@ def _render_cipher_payload_html(payload: dict[str, Any], *, widget_prefix: str =
     if ptype == "puzzle_hunt":
         from src.ciphers.puzzlehunt_render import render_puzzlehunt_html
 
-        return render_puzzlehunt_html(payload, widget_prefix=widget_prefix)
+        return render_puzzlehunt_html(payload, widget_prefix=widget_prefix, coop_role=coop_role)
 
     return f"<pre class='cipher-fallback'>{esc(json.dumps(payload, ensure_ascii=False, indent=2))}</pre>"
 
@@ -1684,6 +1689,7 @@ def render_puzzle_card_html(
     source_image_path: str | Path | None = None,
     diagnostic_image_path: str | Path | None = None,
     glyph_overlay_path: str | Path | None = None,
+    coop_role: str | None = None,
 ) -> str:
     """Render a self-contained single-file interactive HTML puzzle card."""
     esc = html.escape
@@ -1695,11 +1701,19 @@ def render_puzzle_card_html(
     is_grand_synthesis = ptype == "grand_synthesis"
     is_puzzle_hunt = ptype == "puzzle_hunt"
     is_canvas_direct_solve = ptype in ("tracing_overlay", "witness_trace")
+    is_coop_role_b = is_puzzle_hunt and payload_obj.get("subtype") == "asymmetric_coop" and coop_role == "b"
 
     difficulty = str(puzzle.get("difficulty", "normal"))
     if is_puzzle_hunt:
         badge_zh = str(puzzle.get("cipher_display_name") or default_zh)
         badge_en = str(puzzle.get("cipher_badge_en") or "PUZZLE HUNT")
+        if payload_obj.get("subtype") == "asymmetric_coop":
+            if coop_role == "a":
+                badge_zh += " · 观测员 A"
+                badge_en += " · ROLE A"
+            elif coop_role == "b":
+                badge_zh += " · 档案员 B"
+                badge_en += " · ROLE B"
         diff_badge = '<span class="badge badge-grand-synthesis">解谜工坊 · PUZZLE HUNT</span>'
     elif is_grand_synthesis:
         badge_zh = str(puzzle.get("cipher_display_name") or default_zh)
@@ -1735,13 +1749,18 @@ def render_puzzle_card_html(
         else '<span class="lit-sim">离线文学匹配</span>'
     )
 
-    src_uri = _encode_image_data_uri(source_image_path or puzzle.get("source_image"), max_side=1400, prefer_jpeg=True)
-    diag_uri = _encode_image_data_uri(
-        diagnostic_image_path or puzzle.get("diagnostic_image"), max_side=1600, prefer_jpeg=False
-    )
-    glyph_uri = _encode_image_data_uri(
-        glyph_overlay_path or puzzle.get("glyph_overlay_image"), max_side=1400, prefer_jpeg=True
-    )
+    if is_coop_role_b:
+        src_uri = None
+        diag_uri = None
+        glyph_uri = None
+    else:
+        src_uri = _encode_image_data_uri(source_image_path or puzzle.get("source_image"), max_side=1400, prefer_jpeg=True)
+        diag_uri = _encode_image_data_uri(
+            diagnostic_image_path or puzzle.get("diagnostic_image"), max_side=1600, prefer_jpeg=False
+        )
+        glyph_uri = _encode_image_data_uri(
+            glyph_overlay_path or puzzle.get("glyph_overlay_image"), max_side=1400, prefer_jpeg=True
+        )
     glyph_reveal_html = _render_glyph_reveal_html(
         list(puzzle.get("glyph_match") or []),
         glyph_uri,
@@ -1774,14 +1793,14 @@ def render_puzzle_card_html(
         if is_puzzle_hunt:
             from src.ciphers.puzzlehunt_render import render_puzzlehunt_hero_html
 
-            photo_section_html = render_puzzlehunt_hero_html(payload_obj, src_uri)
+            photo_section_html = render_puzzlehunt_hero_html(payload_obj, src_uri, coop_role=coop_role)
         elif is_grand_synthesis:
             from src.ciphers.grand_synthesis_render import render_grand_synthesis_hero_html
 
             photo_section_html = render_grand_synthesis_hero_html(payload_obj, src_uri)
         else:
             photo_section_html = f'{src_img_html}<div class="photo-caption">实景原图（无剧透标注）</div>'
-        cipher_html = _render_cipher_payload_html(payload_obj)
+        cipher_html = _render_cipher_payload_html(payload_obj, coop_role=coop_role)
         scratchpad_html = (
             '<details class="scratchpad-box">'
             '<summary><span class="scratchpad-kicker">SCRATCHPAD</span><span>侦探草稿纸 · 随时记录字母、偏移量或排除思路</span></summary>'
@@ -1793,7 +1812,7 @@ def render_puzzle_card_html(
             ans_placeholder = "输入你推演出的单个汉字..."
         elif is_puzzle_hunt and payload_obj.get("subtype") == "facade_star_battle":
             ans_placeholder = "输入顶层到底层连读出的五言诗句..."
-        elif is_puzzle_hunt and payload_obj.get("subtype") in ("arch_isis", "arch_logic_zebra", "facade_slitherlink", "hanzi_dropquote", "photo_aha_rebus"):
+        elif is_puzzle_hunt and payload_obj.get("subtype") in ("arch_isis", "arch_logic_zebra", "facade_slitherlink", "hanzi_dropquote", "photo_aha_rebus", "asymmetric_coop"):
             ans_placeholder = "输入你推演提取出的四字密语..."
         elif is_grand_synthesis and payload_obj.get("subtype") == "oriental_bagua":
             ans_placeholder = "输入你破译出的四字成语..."
@@ -4453,6 +4472,87 @@ def render_puzzle_card_html(
     background: rgba(8, 10, 14, 0.9); border: 1px solid var(--border-strong);
     color: #ffd773; font-size: 18px; font-weight: 800;
   }}
+  /* --- Asymmetric 2-Player Co-op --- */
+  .ph-coop-role-b-banner {{
+    padding: 18px 20px; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(20, 32, 48, 0.92), rgba(14, 22, 34, 0.95));
+    border: 1.5px solid rgba(88, 224, 255, 0.45);
+  }}
+  .ph-coop-banner-kicker {{ font-size: 13px; font-weight: 800; color: #58e8ff; letter-spacing: 0.04em; margin-bottom: 6px; }}
+  .ph-coop-banner-desc {{ font-size: 13px; color: var(--text); line-height: 1.65; }}
+  .ph-coop-switcher {{
+    margin-bottom: 14px; padding: 12px; border-radius: 10px;
+    background: rgba(10, 14, 22, 0.72); border: 1px solid var(--border);
+  }}
+  .ph-coop-switch-btns {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }}
+  .ph-coop-switch-btn {{
+    padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--muted);
+    transition: all 0.16s ease;
+  }}
+  .ph-coop-switch-btn.active {{
+    background: rgba(214, 178, 110, 0.18); border-color: #ffd773; color: #ffd773;
+  }}
+  .ph-coop-switch-note {{ margin-top: 8px; font-size: 12px; color: var(--muted); }}
+  .ph-coop-role-head {{
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: 9px; margin-bottom: 10px;
+    background: rgba(255, 215, 115, 0.08); border: 1px solid rgba(255, 215, 115, 0.28);
+  }}
+  .ph-coop-role-head.is-b {{
+    background: rgba(88, 224, 255, 0.08); border-color: rgba(88, 224, 255, 0.3);
+  }}
+  .ph-coop-role-pill {{ font-size: 13px; font-weight: 800; color: #ffd773; }}
+  .ph-coop-role-head.is-b .ph-coop-role-pill {{ color: #58e8ff; }}
+  .ph-coop-role-meta {{ font-size: 12px; color: var(--text); }}
+  .ph-coop-tip {{ font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.6; }}
+  .ph-coop-a-grid, .ph-coop-b-grid {{
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    max-width: 420px; margin: 0 auto 12px;
+  }}
+  .ph-coop-a-grid {{ gap: 6px; }}
+  .ph-coop-b-grid {{ gap: 0; background: rgba(8, 12, 20, 0.9); }}
+  .ph-coop-a-cell {{
+    position: relative; aspect-ratio: 1 / 1; border-radius: 9px; cursor: pointer;
+    background: rgba(18, 22, 32, 0.9); border: 1px solid var(--border);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  }}
+  .ph-coop-a-cell.is-landmark {{ border-color: rgba(255, 215, 115, 0.72); background: rgba(255, 215, 115, 0.11); }}
+  .ph-coop-a-cell.is-picked {{ border-color: #58e8ff; background: rgba(88, 224, 255, 0.2); transform: translateY(-1px); }}
+  .ph-coop-coord, .ph-coop-b-coord {{
+    position: absolute; top: 3px; left: 4px; font-size: 9px; font-family: var(--mono); color: var(--muted);
+  }}
+  .ph-coop-tags, .ph-coop-b-marks {{
+    position: absolute; top: 3px; right: 4px; display: flex; gap: 2px;
+  }}
+  .ph-coop-tag {{ font-size: 10px; font-weight: 800; padding: 0 3px; border-radius: 4px; }}
+  .ph-coop-tag.is-lm {{ color: #ffd773; }}
+  .ph-coop-tag.is-start {{ background: rgba(74, 222, 128, 0.24); color: #86efac; }}
+  .ph-coop-tag.is-goal {{ background: rgba(248, 113, 113, 0.24); color: #fca5a5; }}
+  .ph-coop-tag.is-relay {{ color: #58e8ff; font-size: 13px; }}
+  .ph-coop-ch {{ font-size: 22px; font-weight: 800; color: #f8efd8; }}
+  .ph-coop-order {{
+    position: absolute; bottom: 3px; right: 5px; font-size: 12px; font-weight: 800; color: #58e8ff;
+  }}
+  .ph-coop-bp-tabs {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }}
+  .ph-coop-bp-tab {{
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 6px; border-radius: 8px; cursor: pointer;
+    background: rgba(18, 22, 32, 0.85); border: 1px solid var(--border); color: var(--muted);
+  }}
+  .ph-coop-bp-tab strong {{ font-size: 13px; color: var(--text); }}
+  .ph-coop-bp-tab span {{ font-size: 11px; font-family: var(--mono); }}
+  .ph-coop-bp-tab.active {{ border-color: #58e8ff; background: rgba(88, 224, 255, 0.14); }}
+  .ph-coop-bp-tab.active strong {{ color: #58e8ff; }}
+  .ph-coop-bp-meta {{ text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 8px; }}
+  .ph-coop-b-cell {{
+    position: relative; aspect-ratio: 1 / 1; cursor: pointer;
+    background: rgba(14, 20, 32, 0.88); color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+  }}
+  .ph-coop-b-cell.is-relay {{ background: rgba(88, 224, 255, 0.12); }}
+  .ph-coop-b-cell.is-traced {{ background: rgba(74, 222, 128, 0.24); }}
   @media (max-width: 600px) {{
     .ph-sl-grid {{
       grid-template-columns: 12px 46px 12px 46px 12px 46px 12px 46px 12px;
@@ -7063,6 +7163,128 @@ def render_puzzle_card_html(
       }});
     }}
     refreshRebus();
+  }});
+
+  // --- Asymmetric 2-Player Co-op ---
+  document.querySelectorAll('[data-ph-coop-widget]').forEach(function (root) {{
+    var wid = root.getAttribute('data-ph-coop-widget');
+    var mode = root.getAttribute('data-coop-mode') || 'both';
+    var circ = ['①', '②', '③', '④', '⑤', '⑥'];
+
+    // Role-Lock switcher (only in combined card)
+    if (mode === 'both') {{
+      var switchBtns = root.querySelectorAll('[data-coop-switch]');
+      var panelA = root.querySelector('[data-coop-panel="a"]');
+      var panelB = root.querySelector('[data-coop-panel="b"]');
+      var heroA = document.querySelector('[data-ph-coop-hero-a]');
+      function setRole(role) {{
+        var isB = role === 'b';
+        if (panelA) panelA.hidden = isB;
+        if (panelB) panelB.hidden = !isB;
+        if (heroA) heroA.hidden = isB;
+        switchBtns.forEach(function (b) {{
+          b.classList.toggle('active', b.getAttribute('data-coop-switch') === (isB ? 'b' : 'a'));
+        }});
+      }}
+      switchBtns.forEach(function (btn) {{
+        btn.addEventListener('click', function () {{
+          setRole(btn.getAttribute('data-coop-switch'));
+        }});
+      }});
+      try {{
+        var qs = new URLSearchParams(window.location.search || '');
+        var initRole = (qs.get('role') || '').toLowerCase();
+        if (initRole === 'b') setRole('b');
+      }} catch (e) {{}}
+    }}
+
+    // Role A interactive cell picker
+    var aCells = Array.prototype.slice.call(root.querySelectorAll('[data-coop-a-cell]'));
+    var aReadout = root.querySelector('[data-coop-a-readout="' + wid + '"]');
+    var aClear = root.querySelector('[data-coop-a-clear="' + wid + '"]');
+    var pickedA = [];
+    function refreshA() {{
+      aCells.forEach(function (cell) {{
+        var coord = cell.getAttribute('data-coop-a-cell');
+        var idx = pickedA.indexOf(coord);
+        cell.classList.toggle('is-picked', idx !== -1);
+        var ord = cell.querySelector('[data-coop-a-order]');
+        if (ord) ord.textContent = idx !== -1 ? (circ[idx] || String(idx + 1)) : '';
+      }});
+      if (aReadout) {{
+        if (!pickedA.length) {{
+          aReadout.textContent = '_ _ _ _';
+        }} else {{
+          var chars = pickedA.map(function (coord) {{
+            var el = root.querySelector('[data-coop-a-cell="' + coord + '"]');
+            return el ? (el.getAttribute('data-coop-a-ch') || '') : '';
+          }});
+          aReadout.textContent = chars.join('');
+        }}
+      }}
+    }}
+    aCells.forEach(function (cell) {{
+      cell.addEventListener('click', function () {{
+        var coord = cell.getAttribute('data-coop-a-cell');
+        var idx = pickedA.indexOf(coord);
+        if (idx !== -1) {{
+          pickedA.splice(idx, 1);
+        }} else if (pickedA.length < 4) {{
+          pickedA.push(coord);
+        }}
+        refreshA();
+      }});
+    }});
+    if (aClear) {{
+      aClear.addEventListener('click', function () {{
+        pickedA = [];
+        refreshA();
+      }});
+    }}
+
+    // Role B blueprint tabs & maze tracer
+    var bpTabs = root.querySelectorAll('[data-coop-bp-tab]');
+    var bpPanels = root.querySelectorAll('[data-coop-bp-panel]');
+    bpTabs.forEach(function (tab) {{
+      tab.addEventListener('click', function () {{
+        var idx = tab.getAttribute('data-coop-bp-tab');
+        bpTabs.forEach(function (t) {{ t.classList.toggle('active', t.getAttribute('data-coop-bp-tab') === idx); }});
+        bpPanels.forEach(function (p) {{ p.hidden = p.getAttribute('data-coop-bp-panel') !== idx; }});
+      }});
+    }});
+    bpPanels.forEach(function (panel) {{
+      var bCells = Array.prototype.slice.call(panel.querySelectorAll('[data-coop-b-cell]'));
+      var trailEl = panel.querySelector('[data-coop-b-trail]');
+      var clearBtn = panel.querySelector('[data-coop-b-clear]');
+      var traced = [];
+      function refreshB() {{
+        bCells.forEach(function (cell) {{
+          var coord = cell.getAttribute('data-coop-b-cell');
+          cell.classList.toggle('is-traced', traced.indexOf(coord) !== -1);
+        }});
+        if (trailEl) {{
+          var relays = traced.filter(function (coord) {{
+            var el = panel.querySelector('[data-coop-b-cell="' + coord + '"]');
+            return el && el.getAttribute('data-coop-b-relay') === '1';
+          }});
+          trailEl.textContent = relays.length ? relays.join(' → ') : '（沿通道点击格子即可做草稿标记）';
+        }}
+      }}
+      bCells.forEach(function (cell) {{
+        cell.addEventListener('click', function () {{
+          var coord = cell.getAttribute('data-coop-b-cell');
+          var idx = traced.indexOf(coord);
+          if (idx !== -1) traced.splice(idx, 1); else traced.push(coord);
+          refreshB();
+        }});
+      }});
+      if (clearBtn) {{
+        clearBtn.addEventListener('click', function () {{
+          traced = [];
+          refreshB();
+        }});
+      }}
+    }});
   }});
 
 }})();

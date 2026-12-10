@@ -854,6 +854,7 @@ class FacadeNonogramCipher(CipherPlugin):
         }
 
 
+from src.ciphers.asymmetric_coop import AsymmetricCoopCipher
 from src.ciphers.puzzlehunt_extra import EXTRA_PUZZLE_HUNT_CIPHERS
 
 PUZZLE_HUNT_CIPHERS: tuple[CipherPlugin, ...] = (
@@ -861,6 +862,7 @@ PUZZLE_HUNT_CIPHERS: tuple[CipherPlugin, ...] = (
     FacadeStarBattleCipher(),
     FacadeNonogramCipher(),
     *EXTRA_PUZZLE_HUNT_CIPHERS,
+    AsymmetricCoopCipher(),
 )
 
 __all__ = [
@@ -869,6 +871,7 @@ __all__ = [
     "PUZZLE_HUNT_CIPHERS",
     "STAR_BATTLE_5X5_BANK",
     "ArchISISExtractCipher",
+    "AsymmetricCoopCipher",
     "FacadeNonogramCipher",
     "FacadeStarBattleCipher",
     "nonogram_line_clues",

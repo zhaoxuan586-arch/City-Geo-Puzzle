@@ -20,7 +20,7 @@ import warnings
 
 import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -64,6 +64,8 @@ ROOT_DIR = Path(__file__).resolve().parent
 DATA_IMAGES_DIR = ROOT_DIR / "data" / "images"
 DEFAULT_OUTPUTS_DIR = ROOT_DIR / "outputs"
 WEB_INDEX_PATH = ROOT_DIR / "src" / "web" / "index.html"
+WEB_MANIFEST_PATH = ROOT_DIR / "src" / "web" / "manifest.webmanifest"
+WEB_SW_PATH = ROOT_DIR / "src" / "web" / "sw.js"
 LORA_ROOT_DIR = ROOT_DIR / "checkpoints" / "cn_clip_geo_lora"
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
@@ -222,6 +224,8 @@ def _sanitize_public_puzzle(record: dict[str, Any]) -> dict[str, Any]:
         "reliable": bool(record.get("reliable", False)),
         "status": record.get("status"),
         "card_url": record.get("card_url"),
+        "role_a_card_url": record.get("role_a_card_url"),
+        "role_b_card_url": record.get("role_b_card_url"),
         "diagnostic_url": record.get("diagnostic_url"),
         "glyph_overlay_url": record.get("glyph_overlay_url"),
         "source_url": record.get("source_url"),
@@ -978,6 +982,28 @@ class PuzzleWebService:
             )
             analyzer_main._atomic_write(card_html_path, html_doc.encode("utf-8"))
 
+            role_a_card_path: Path | None = None
+            role_b_card_path: Path | None = None
+            if (puzzle.get("cipher_payload") or {}).get("subtype") == "asymmetric_coop":
+                role_a_card_path = self.puzzles_dir / f"{run_id}_puzzle_card_role_a.html"
+                role_b_card_path = self.puzzles_dir / f"{run_id}_puzzle_card_role_b.html"
+                html_a = render_puzzle_card_html(
+                    puzzle,
+                    source_image_path=image_path,
+                    diagnostic_image_path=diag_path if diag_path and diag_path.is_file() else None,
+                    glyph_overlay_path=glyph_overlay_path,
+                    coop_role="a",
+                )
+                html_b = render_puzzle_card_html(
+                    puzzle,
+                    source_image_path=None,
+                    diagnostic_image_path=None,
+                    glyph_overlay_path=None,
+                    coop_role="b",
+                )
+                analyzer_main._atomic_write(role_a_card_path, html_a.encode("utf-8"))
+                analyzer_main._atomic_write(role_b_card_path, html_b.encode("utf-8"))
+
             elapsed_sec = round(time.perf_counter() - t0, 2)
             created_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
@@ -995,6 +1021,8 @@ class PuzzleWebService:
                 "source_rel_path": source_rel_path,
                 "source_url": source_url,
                 "card_url": _rel_url(card_html_path, self.outputs_dir, "/outputs"),
+                "role_a_card_url": _rel_url(role_a_card_path, self.outputs_dir, "/outputs"),
+                "role_b_card_url": _rel_url(role_b_card_path, self.outputs_dir, "/outputs"),
                 "diagnostic_url": _rel_url(diag_path, self.outputs_dir, "/outputs"),
                 "glyph_overlay_url": _rel_url(glyph_overlay_path, self.outputs_dir, "/outputs"),
             }
@@ -1201,6 +1229,26 @@ def create_app(
             raise HTTPException(status_code=500, detail="前端页面文件 src/web/index.html 缺失。")
         return HTMLResponse(content=WEB_INDEX_PATH.read_text(encoding="utf-8"))
 
+    @app.get("/manifest.webmanifest")
+    def pwa_manifest() -> Response:
+        if not WEB_MANIFEST_PATH.is_file():
+            raise HTTPException(status_code=404, detail="manifest.webmanifest 缺失。")
+        return Response(
+            content=WEB_MANIFEST_PATH.read_text(encoding="utf-8"),
+            media_type="application/manifest+json",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/sw.js")
+    def pwa_service_worker() -> Response:
+        if not WEB_SW_PATH.is_file():
+            raise HTTPException(status_code=404, detail="sw.js 缺失。")
+        return Response(
+            content=WEB_SW_PATH.read_text(encoding="utf-8"),
+            media_type="application/javascript; charset=utf-8",
+            headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+        )
+
     @app.get("/api/health")
     def api_health() -> dict[str, Any]:
         return service.health_info()
@@ -1286,6 +1334,9 @@ def create_app(
         sample_path: str | None = Form(default=None),
         lenient: bool = Form(default=False),
         cipher: str | None = Form(default=None),
+        user_lat: float | None = Form(default=None),
+        user_lng: float | None = Form(default=None),
+        gps_accuracy_m: float | None = Form(default=None),
     ) -> dict[str, Any]:
         if file is not None and file.filename:
             raw = file.file.read(MAX_UPLOAD_BYTES + 1)
@@ -1303,6 +1354,9 @@ def create_app(
                 source_rel_path=source_rel_path,
                 lenient=lenient,
                 cipher_override=cipher,
+                user_lat=user_lat,
+                user_lng=user_lng,
+                gps_accuracy_m=gps_accuracy_m,
             )
         except HTTPException:
             raise

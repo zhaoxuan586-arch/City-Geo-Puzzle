@@ -15,7 +15,11 @@ if TYPE_CHECKING:
 
 BASE_MODEL = "OFA-Sys/chinese-clip-vit-base-patch16"
 CHINESE_CLIP_MAX_TEXT_LENGTH = 52
-PROJECTION_NAMES = {"query", "key", "value", "q_proj", "k_proj", "v_proj"}
+QKV_PROJECTION_NAMES = {"query", "key", "value", "q_proj", "k_proj", "v_proj"}
+QKVO_PROJECTION_NAMES = QKV_PROJECTION_NAMES | {"out_proj", "dense"}
+MLP_PROJECTION_NAMES = {"fc1", "fc2", "intermediate", "dense"}
+PROJECTION_NAMES = QKV_PROJECTION_NAMES  # backward-compatible alias
+LORA_SCOPES = ("qkv", "qkvo", "qkvo_mlp")
 CATEGORIES = ("grid", "symmetry", "circle", "perspective")
 CAT_TO_IDX = {c: i for i, c in enumerate(CATEGORIES)}
 DEFAULT_PAIRS = Path("data/train_pairs.jsonl")
@@ -85,6 +89,46 @@ def open_rgb(path: Path):
         raise ValueError(f"Cannot decode image {path}: {exc}") from exc
 
 
+def augment_geometry_image(image, rng: random.Random):
+    """Geometry-preserving augmentation for architectural photos (flip, conservative crop, color jitter).
+
+    Inspired by OFA-Sys/Chinese-CLIP and CLIP-LoRA: preserves vertical symmetry axes,
+    grid orientation, vanishing points, and circular structures while preventing small-set overfitting.
+    """
+    from PIL import Image, ImageEnhance, ImageOps
+
+    img = image
+    # 1. Horizontal flip (invariant for grid, symmetry, circle, perspective).
+    if rng.random() < 0.5:
+        img = ImageOps.mirror(img)
+
+    # 2. Conservative random crop (82%..100% area, keeping global architectural framing intact).
+    w, h = img.size
+    if min(w, h) >= 32 and rng.random() < 0.8:
+        scale = rng.uniform(0.82, 1.0)
+        aspect_jitter = rng.uniform(0.90, 1.11)
+        crop_w = max(16, min(w, int(round(w * math.sqrt(scale * aspect_jitter)))))
+        crop_h = max(16, min(h, int(round(h * math.sqrt(scale / aspect_jitter)))))
+        if crop_w < w or crop_h < h:
+            left = rng.randint(0, w - crop_w)
+            top = rng.randint(0, h - crop_h)
+            img = img.crop((left, top, left + crop_w, top + crop_h)).resize(
+                (w, h), Image.Resampling.BICUBIC
+            )
+
+    # 3. Mild photometric jitter (day/night, weather, exposure variation).
+    if rng.random() < 0.75:
+        img = ImageEnhance.Brightness(img).enhance(rng.uniform(0.82, 1.18))
+        img = ImageEnhance.Contrast(img).enhance(rng.uniform(0.82, 1.18))
+        img = ImageEnhance.Color(img).enhance(rng.uniform(0.85, 1.15))
+
+    # 4. Occasional grayscale (improves structural focus over color bias).
+    if rng.random() < 0.08:
+        img = ImageOps.grayscale(img).convert("RGB")
+
+    return img
+
+
 def pair_batches(
     indices: list[int],
     batch_size: int,
@@ -124,35 +168,77 @@ def pair_batches(
     return batches
 
 
-def find_attention_projections(model: torch.nn.Module) -> list[str]:
-    """Match exact Linear paths in attention blocks, not the embedding heads."""
+def find_attention_projections(
+    model: torch.nn.Module,
+    *,
+    scope: str = "qkv",
+) -> list[str]:
+    """Match exact Linear paths in attention (and optional MLP) blocks, not embedding heads.
+
+    Scopes:
+      - 'qkv': Q/K/V attention projections (classic minimal LoRA).
+      - 'qkvo': Q/K/V + attention output projection (CLIP-LoRA CVPRW 2024 default).
+      - 'qkvo_mlp': Q/K/V/O + Transformer FFN/MLP linear layers.
+    """
     from torch import nn
+
+    if scope not in LORA_SCOPES:
+        raise ValueError(f"Unsupported lora scope {scope!r}; expected one of {LORA_SCOPES}")
 
     modules = dict(model.named_modules())
     targets = []
     for name, module in modules.items():
         parent_name, _, leaf = name.rpartition(".")
-        if not isinstance(module, nn.Linear) or leaf not in PROJECTION_NAMES:
+        if not isinstance(module, nn.Linear):
             continue
         owner_type = type(modules[parent_name]).__name__.lower()
-        if "attention" in owner_type or any(
-            part in {"attention", "attn", "self_attn"} for part in parent_name.split(".")
-        ):
-            targets.append(name)
+        parts = set(parent_name.split("."))
+        in_attention = "attention" in owner_type or bool(parts & {"attention", "attn", "self_attn"})
+
+        if in_attention:
+            if scope == "qkv" and leaf in QKV_PROJECTION_NAMES:
+                targets.append(name)
+            elif scope in ("qkvo", "qkvo_mlp") and leaf in QKVO_PROJECTION_NAMES:
+                targets.append(name)
+        elif scope == "qkvo_mlp":
+            # Include Transformer FFN/MLP projections (vision mlp.fc1/fc2, BERT intermediate/output.dense),
+            # while excluding pooler, visual_projection, and text_projection heads.
+            in_mlp = bool(parts & {"mlp", "intermediate"}) or (
+                leaf == "dense" and "output" in parts and "attention" not in parts and "pooler" not in parts
+            )
+            if in_mlp and leaf in MLP_PROJECTION_NAMES:
+                targets.append(name)
+
     if not targets:
-        raise RuntimeError("No supported ChineseCLIP Q/K/V attention projections found.")
+        raise RuntimeError(f"No supported ChineseCLIP projections found for scope={scope!r}.")
     return sorted(targets)
 
 
 class PairCollator:
-    def __init__(self, processor, max_text_length: int, *, multilabel: bool = False):
+    def __init__(
+        self,
+        processor,
+        max_text_length: int,
+        *,
+        multilabel: bool = False,
+        augment: bool = False,
+        seed: int = 42,
+    ):
         self.processor = processor
         self.max_text_length = min(int(max_text_length), CHINESE_CLIP_MAX_TEXT_LENGTH)
         self.multilabel = bool(multilabel)
+        self.augment = bool(augment)
+        self.rng = random.Random(seed)
 
     def __call__(self, pairs: list[Pair]):
+        images = [
+            augment_geometry_image(open_rgb(item.image), self.rng)
+            if self.augment
+            else open_rgb(item.image)
+            for item in pairs
+        ]
         output = self.processor(
-            images=[open_rgb(item.image) for item in pairs],
+            images=images,
             text=[item.text for item in pairs],
             padding=True,
             truncation=True,
@@ -312,10 +398,13 @@ def train_epoch(
     cls_loss_weight: float = 0.65,
     multilabel: bool = False,
     multilabel_margin: float = 0.24,
+    ema_state: dict[str, torch.Tensor] | None = None,
+    ema_decay: float = 0.0,
 ) -> tuple[float, int, int]:
     import torch
 
     params = [p for p in model.parameters() if p.requires_grad]
+    named_trainable = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
     model.train()
     optimizer.zero_grad(set_to_none=True)
     loss_sum = 0.0
@@ -333,6 +422,12 @@ def train_epoch(
         if scheduler is not None:
             scheduler.step()
         optimizer.zero_grad(set_to_none=True)
+        if ema_state is not None and 0.0 < ema_decay < 1.0:
+            for name, param in named_trainable:
+                if name in ema_state:
+                    ema_state[name].mul_(ema_decay).add_(param.detach().cpu(), alpha=1.0 - ema_decay)
+                else:
+                    ema_state[name] = param.detach().cpu().clone()
 
     for item in batches:
         raw_ml_targets = None
@@ -586,6 +681,164 @@ def save_training_curves(history: list[dict[str, float]], out_path: Path) -> boo
     return True
 
 
+def scale_lora_state_dict(
+    lora_state: dict[str, torch.Tensor], alpha: float
+) -> dict[str, torch.Tensor]:
+    """WiSE-FT weight-space ensembling for LoRA: W_0 + alpha * (B @ A) by scaling lora_B."""
+    scaled: dict[str, torch.Tensor] = {}
+    for key, tensor in lora_state.items():
+        if ".lora_B." in key:
+            scaled[key] = tensor.clone().mul_(float(alpha))
+        else:
+            scaled[key] = tensor.clone()
+    return scaled
+
+
+def sweep_wise_ft_alpha(
+    model,
+    processor,
+    val_pairs: list[Pair],
+    base_lora_state: dict[str, torch.Tensor],
+    device,
+    *,
+    max_length: int,
+    batch_size: int,
+    multilabel: bool = False,
+    multilabel_margin: float = 0.24,
+    alphas: tuple[float, ...] = (0.60, 0.75, 0.85, 0.95, 1.00),
+) -> tuple[float, dict[str, float]]:
+    """Find the optimal WiSE-FT interpolation factor alpha in (0, 1] on the validation set."""
+    best_alpha = 1.0
+    best_metrics: dict[str, float] = {}
+    best_key: tuple[float, float, float] = (-1.0, -1.0, float("-inf"))
+    for alpha in alphas:
+        model.load_state_dict(scale_lora_state_dict(base_lora_state, alpha), strict=False)
+        metrics = evaluate_validation(
+            model,
+            processor,
+            val_pairs,
+            device,
+            max_length=max_length,
+            batch_size=batch_size,
+            multilabel=multilabel,
+            multilabel_margin=multilabel_margin,
+        )
+        cls_acc = float(metrics.get("val_cls_acc", -1.0))
+        ml_f1 = float(metrics.get("val_ml_f1", -1.0))
+        i2t = float(metrics.get("val_i2t_top1", 0.0))
+        # Primary: classification/F1; tie-breaker: zero-shot retrieval preservation (val_i2t_top1).
+        score = (ml_f1, cls_acc, i2t) if multilabel else (cls_acc, i2t, -float(metrics["val_loss"]))
+        if score > best_key:
+            best_key = score
+            best_alpha = float(alpha)
+            best_metrics = metrics
+    model.load_state_dict(scale_lora_state_dict(base_lora_state, best_alpha), strict=False)
+    return best_alpha, best_metrics
+
+
+def build_tip_adapter_cache(
+    model,
+    processor,
+    train_pairs: list[Pair],
+    val_pairs: list[Pair] | None,
+    device,
+    *,
+    max_length: int,
+    batch_size: int,
+    out_path: Path,
+) -> dict[str, float] | None:
+    """Build a training-free Tip-Adapter visual prototype cache (tip_cache.npz).
+
+    Inspired by gaopengcuhk/Tip-Adapter (ECCV 2022): caches L2-normalized training image
+    embeddings and one-hot class labels, then tunes (alpha, beta) on val_pairs with zero gradients.
+    """
+    import numpy as np
+    import torch
+    import torch.nn.functional as F
+    from src.vision_models import _unwrap_clip_model, extract_clip_image_features
+
+    labeled_train = [p for p in train_pairs if p.category in CAT_TO_IDX]
+    if len(labeled_train) < len(CATEGORIES):
+        return None
+
+    model.eval()
+    keys_list = []
+    labels = np.zeros((len(labeled_train), len(CATEGORIES)), dtype=np.float32)
+    with torch.no_grad():
+        for start in range(0, len(labeled_train), max(2, batch_size)):
+            chunk = labeled_train[start:start + max(2, batch_size)]
+            img_inputs = processor(
+                images=[open_rgb(item.image) for item in chunk],
+                return_tensors="pt",
+            )
+            img_inputs = {k: v.to(device) for k, v in img_inputs.items()}
+            feats = F.normalize(extract_clip_image_features(model, **img_inputs).float(), dim=-1)
+            keys_list.append(feats.cpu().numpy().astype(np.float32))
+            for offset, item in enumerate(chunk):
+                labels[start + offset, CAT_TO_IDX[item.category]] = 1.0
+
+        keys = np.concatenate(keys_list, axis=0)  # (N_train, D)
+
+        best_alpha = 1.0
+        best_beta = 5.5
+        best_val_acc = -1.0
+        base_val_acc = -1.0
+
+        if val_pairs is not None and all(p.category in CAT_TO_IDX for p in val_pairs):
+            val_feats_list = []
+            for start in range(0, len(val_pairs), max(2, batch_size)):
+                chunk = val_pairs[start:start + max(2, batch_size)]
+                img_inputs = processor(
+                    images=[open_rgb(item.image) for item in chunk],
+                    return_tensors="pt",
+                )
+                img_inputs = {k: v.to(device) for k, v in img_inputs.items()}
+                feats = F.normalize(extract_clip_image_features(model, **img_inputs).float(), dim=-1)
+                val_feats_list.append(feats.cpu().numpy().astype(np.float32))
+            val_feats = np.concatenate(val_feats_list, axis=0)  # (N_val, D)
+
+            class_protos = _encode_prompt_prototypes(model, processor, device, max_length).cpu().numpy()
+            base = _unwrap_clip_model(model)
+            scale = float(base.logit_scale.exp().clamp(max=100.0).float().item())
+            clip_logits = scale * (val_feats @ class_protos.T)  # (N_val, C)
+            gt = np.array([CAT_TO_IDX[p.category] for p in val_pairs], dtype=np.int64)
+            base_val_acc = float((clip_logits.argmax(axis=1) == gt).mean())
+            best_val_acc = base_val_acc
+
+            affinity = val_feats @ keys.T  # (N_val, N_train) in [-1, 1]
+            # Normalize per-class count so imbalanced caches stay fair.
+            class_counts = np.maximum(labels.sum(axis=0, keepdims=True), 1.0)
+            norm_labels = labels / class_counts * (len(labeled_train) / float(len(CATEGORIES)))
+
+            for beta in (2.0, 4.0, 5.5, 8.0, 12.0):
+                cache_logits = np.exp(-beta * (1.0 - affinity)) @ norm_labels
+                cache_norm = cache_logits / np.maximum(cache_logits.sum(axis=1, keepdims=True), 1e-6)
+                for alpha in (0.0, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0):
+                    fused = clip_logits + alpha * cache_norm
+                    acc = float((fused.argmax(axis=1) == gt).mean())
+                    if acc > best_val_acc + 1e-9:
+                        best_val_acc = acc
+                        best_alpha = float(alpha)
+                        best_beta = float(beta)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        out_path,
+        keys=keys,
+        labels=labels,
+        categories=np.array(CATEGORIES),
+        alpha=np.array([best_alpha], dtype=np.float32),
+        beta=np.array([best_beta], dtype=np.float32),
+    )
+    return {
+        "tip_alpha": round(best_alpha, 4),
+        "tip_beta": round(best_beta, 4),
+        "tip_cache_size": int(len(labeled_train)),
+        "val_cls_acc_before_tip": None if base_val_acc < 0 else round(base_val_acc, 6),
+        "val_cls_acc_after_tip": None if best_val_acc < 0 else round(best_val_acc, 6),
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--pairs", type=Path, default=DEFAULT_PAIRS)
@@ -602,6 +855,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cls-loss-weight", type=float, default=0.65, help="Weight for supervised 4-class prompt CE/BCE loss [0, 1].")
     p.add_argument("--multilabel", action="store_true", help="Train native multi-label classifier using BCEWithLogitsLoss on categories lists.")
     p.add_argument("--multilabel-margin", type=float, default=0.24, help="Cosine similarity margin for multi-label sigmoid logits.")
+    p.add_argument("--lora-scope", choices=LORA_SCOPES, default="qkv", help="Which Linear layers to adapt: qkv, qkvo (CLIP-LoRA), or qkvo_mlp.")
+    p.add_argument("--use-rslora", action="store_true", help="Enable Rank-Stabilized LoRA scaling (alpha / sqrt(r)).")
+    p.add_argument("--use-dora", action="store_true", help="Enable Weight-Decomposed Low-Rank Adaptation (DoRA).")
+    p.add_argument("--augment", action="store_true", help="Enable geometry-preserving image augmentation during training.")
+    p.add_argument("--ema-decay", type=float, default=0.0, help="Optional EMA decay for LoRA weights (e.g., 0.99); 0 disables.")
+    p.add_argument("--wise-ft", action="store_true", help="Run WiSE-FT LoRA weight interpolation sweep on validation set after training.")
+    p.add_argument("--build-tip-cache", action="store_true", help="Build training-free Tip-Adapter visual prototype cache (tip_cache.npz).")
     p.add_argument("--rank", type=int, default=8)
     p.add_argument("--alpha", type=int, default=16)
     p.add_argument("--dropout", type=float, default=0.10)
@@ -619,6 +879,13 @@ def run(args: argparse.Namespace) -> None:
     cls_loss_weight = float(getattr(args, "cls_loss_weight", 0.65))
     multilabel = bool(getattr(args, "multilabel", False))
     multilabel_margin = float(getattr(args, "multilabel_margin", 0.24))
+    lora_scope = str(getattr(args, "lora_scope", "qkv"))
+    use_rslora = bool(getattr(args, "use_rslora", False))
+    use_dora = bool(getattr(args, "use_dora", False))
+    augment = bool(getattr(args, "augment", False))
+    ema_decay = float(getattr(args, "ema_decay", 0.0))
+    wise_ft = bool(getattr(args, "wise_ft", False))
+    build_tip_cache = bool(getattr(args, "build_tip_cache", False))
     if (
         min(args.epochs, args.gradient_accumulation_steps, args.rank, args.alpha) < 1
         or min(args.batch_size, args.max_text_length) < 2
@@ -626,10 +893,11 @@ def run(args: argparse.Namespace) -> None:
         or not 0 <= args.weight_decay < 1
         or not 0 <= args.warmup_ratio <= 0.5
         or not 0.0 <= cls_loss_weight <= 1.0
+        or not 0.0 <= ema_decay < 1.0
         or not all(math.isfinite(v) and v > 0 for v in (args.learning_rate, args.max_grad_norm))
     ):
         raise ValueError(
-            "Invalid training limits: batch/text >= 2, positive steps/rank/rates, dropout/weight_decay in [0, 1), cls_loss_weight in [0, 1]."
+            "Invalid training limits: batch/text >= 2, positive steps/rank/rates, dropout/weight_decay/ema_decay in [0, 1), cls_loss_weight in [0, 1]."
         )
     pairs = read_pairs(args.pairs, args.image_root)
     val_path = args.val_pairs
@@ -664,27 +932,29 @@ def run(args: argparse.Namespace) -> None:
     device = choose_device(args.device)
     torch.manual_seed(args.seed)
     base, processor = load_chinese_clip(local_files_only=args.local_files_only)
-    targets = find_attention_projections(base)
+    targets = find_attention_projections(base, scope=lora_scope)
     max_length = min(
         args.max_text_length,
         CHINESE_CLIP_MAX_TEXT_LENGTH,
         int(base.config.text_config.max_position_embeddings),
     )
-    model = get_peft_model(
-        base,
-        LoraConfig(
-            task_type=None,
-            r=args.rank,
-            lora_alpha=args.alpha,
-            lora_dropout=args.dropout,
-            target_modules=targets,
-            bias="none",
-        ),
-    ).to(device=device, dtype=torch.float32)
+    lora_kwargs = {
+        "task_type": None,
+        "r": args.rank,
+        "lora_alpha": args.alpha,
+        "lora_dropout": args.dropout,
+        "target_modules": targets,
+        "bias": "none",
+    }
+    if use_rslora:
+        lora_kwargs["use_rslora"] = True
+    if use_dora:
+        lora_kwargs["use_dora"] = True
+    model = get_peft_model(base, LoraConfig(**lora_kwargs)).to(device=device, dtype=torch.float32)
     if args.gradient_checkpointing:
         base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     trainable = [(name, param) for name, param in model.named_parameters() if param.requires_grad]
-    if not trainable or any(".lora_" not in name for name, _ in trainable):
+    if not trainable or any((".lora_" not in name and ".lora_magnitude_vector" not in name) for name, _ in trainable):
         raise RuntimeError("Expected only LoRA parameter tensors to be trainable.")
 
     optimizer = torch.optim.AdamW(
@@ -700,13 +970,16 @@ def run(args: argparse.Namespace) -> None:
     )
 
     print(
-        f"Training FP32 on {device}; {len(targets)} Q/K/V projections, "
+        f"Training FP32 on {device}; scope={lora_scope} ({len(targets)} projections), "
         f"{sum(p.numel() for _, p in trainable):,} trainable params, "
-        f"r={args.rank}, alpha={args.alpha}, dropout={args.dropout}, "
-        f"cls_loss_weight={cls_loss_weight}, multilabel={multilabel}, "
+        f"r={args.rank}, alpha={args.alpha}, rslora={use_rslora}, dora={use_dora}, "
+        f"augment={augment}, ema={ema_decay}, wise_ft={wise_ft}, tip_cache={build_tip_cache}, "
+        f"dropout={args.dropout}, cls_loss_weight={cls_loss_weight}, multilabel={multilabel}, "
         f"margin={multilabel_margin}, max_len={max_length}."
     )
-    collate = PairCollator(processor, max_length, multilabel=multilabel)
+    collate = PairCollator(
+        processor, max_length, multilabel=multilabel, augment=augment, seed=args.seed
+    )
     texts = [p.text for p in pairs]
     updates = 0
     history: list[dict[str, float]] = []
@@ -716,6 +989,7 @@ def run(args: argparse.Namespace) -> None:
     best_score: tuple[float, float, float] = (-1.0, -1.0, float("-inf"))
     best_epoch = args.epochs
     best_lora_state: dict[str, torch.Tensor] | None = None
+    ema_state: dict[str, torch.Tensor] | None = {} if ema_decay > 0.0 else None
 
     for epoch in range(args.epochs):
         order = list(range(len(pairs)))
@@ -736,6 +1010,8 @@ def run(args: argparse.Namespace) -> None:
             cls_loss_weight=cls_loss_weight,
             multilabel=multilabel,
             multilabel_margin=multilabel_margin,
+            ema_state=ema_state,
+            ema_decay=ema_decay,
         )
         current_lr = float(optimizer.param_groups[0]["lr"])
         record: dict[str, float] = {
@@ -751,6 +1027,11 @@ def run(args: argparse.Namespace) -> None:
                 f"steps={steps}, skipped={skipped}, omitted={omitted}"
             )
             if val_pairs is not None:
+                live_backup = None
+                if ema_state:
+                    live_backup = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if k in ema_state}
+                    model.load_state_dict(ema_state, strict=False)
+
                 val_metrics = evaluate_validation(
                     model,
                     processor,
@@ -788,6 +1069,8 @@ def run(args: argparse.Namespace) -> None:
                         for k, v in model.state_dict().items()
                         if ".lora_" in k
                     }
+                if live_backup is not None:
+                    model.load_state_dict(live_backup, strict=False)
             print(msg)
         history.append(record)
         updates += steps
@@ -809,9 +1092,58 @@ def run(args: argparse.Namespace) -> None:
             )
         else:
             print(f"Restored best validation checkpoint from epoch {best_epoch} (val_loss={best_val_loss:.5f}).")
+    elif ema_state:
+        model.load_state_dict(ema_state, strict=False)
+
+    wise_ft_alpha = None
+    if wise_ft and val_pairs is not None:
+        current_lora = {
+            k: v.detach().cpu().clone()
+            for k, v in model.state_dict().items()
+            if ".lora_" in k
+        }
+        wise_ft_alpha, wise_metrics = sweep_wise_ft_alpha(
+            model,
+            processor,
+            val_pairs,
+            current_lora,
+            device,
+            max_length=max_length,
+            batch_size=args.batch_size,
+            multilabel=multilabel,
+            multilabel_margin=multilabel_margin,
+        )
+        best_val_loss = float(wise_metrics.get("val_loss", best_val_loss))
+        best_val_cls_acc = float(wise_metrics.get("val_cls_acc", best_val_cls_acc))
+        best_val_ml_f1 = float(wise_metrics.get("val_ml_f1", best_val_ml_f1))
+        print(
+            f"WiSE-FT selected alpha={wise_ft_alpha:.2f} "
+            f"(val_cls_acc={best_val_cls_acc:.4f}, val_i2t_top1={wise_metrics.get('val_i2t_top1', 0.0):.4f}, "
+            f"val_loss={best_val_loss:.5f})."
+        )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(args.output_dir, safe_serialization=True, save_embedding_layers=False)
+
+    tip_info = None
+    if build_tip_cache:
+        tip_info = build_tip_adapter_cache(
+            model,
+            processor,
+            pairs,
+            val_pairs,
+            device,
+            max_length=max_length,
+            batch_size=args.batch_size,
+            out_path=args.output_dir / "tip_cache.npz",
+        )
+        if tip_info is not None:
+            print(
+                f"Saved Tip-Adapter cache ({tip_info['tip_cache_size']} keys, "
+                f"alpha={tip_info['tip_alpha']}, beta={tip_info['tip_beta']}, "
+                f"val_cls_acc: {tip_info['val_cls_acc_before_tip']} -> {tip_info['val_cls_acc_after_tip']})."
+            )
+
     curves_saved = save_training_curves(history, args.output_dir / "training_curves.png")
     (args.output_dir / "training_history.json").write_text(
         json.dumps(history, ensure_ascii=False, indent=2) + "\n",
@@ -828,6 +1160,13 @@ def run(args: argparse.Namespace) -> None:
                 "best_val_loss": None if val_pairs is None else round(best_val_loss, 6),
                 "best_val_cls_acc": None if best_val_cls_acc < 0.0 else round(best_val_cls_acc, 6),
                 "best_val_ml_f1": None if best_val_ml_f1 < 0.0 else round(best_val_ml_f1, 6),
+                "lora_scope": lora_scope,
+                "use_rslora": use_rslora,
+                "use_dora": use_dora,
+                "augment": augment,
+                "ema_decay": ema_decay,
+                "wise_ft_alpha": wise_ft_alpha,
+                "tip_adapter": tip_info,
                 "multilabel": multilabel,
                 "multilabel_margin": multilabel_margin,
                 "cls_loss_weight": cls_loss_weight,

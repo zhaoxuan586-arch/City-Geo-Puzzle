@@ -23,12 +23,25 @@ _STAR_REGION_COLORS: tuple[tuple[str, str], ...] = (
 )
 
 
-def render_puzzlehunt_hero_html(payload: dict[str, Any], src_uri: str | None) -> str:
+def render_puzzlehunt_hero_html(
+    payload: dict[str, Any],
+    src_uri: str | None,
+    *,
+    coop_role: str | None = None,
+) -> str:
     """Render the architectural photo with a clean, zero-ambiguity Puzzle Hunt survey overlay."""
+    subtype = str(payload.get("subtype", ""))
+    if subtype == "asymmetric_coop" and coop_role == "b":
+        return (
+            '<div class="ph-coop-role-b-banner">'
+            '<div class="ph-coop-banner-kicker">🔒 档案员 B 信息隔离视角 · 不含实景照片与文字盘面</div>'
+            '<div class="ph-coop-banner-desc">请听取队友<strong>观测员 A</strong>口头报出的两处金色菱形地标坐标（如 R1C2），'
+            '在下方三张测绘蓝图中锁定唯一匹配的真蓝图，再从「起」到「终」沿唯一通道口头导航，并报出途中 4 处星标中继点坐标！</div>'
+            '</div>'
+        )
+
     if not src_uri:
         return '<div class="photo-missing">未找到实景原图</div>'
-
-    subtype = str(payload.get("subtype", ""))
     svg_elems: list[str] = []
     pins_html: list[str] = []
 
@@ -142,6 +155,33 @@ def render_puzzlehunt_hero_html(payload: dict[str, Any], src_uri: str | None) ->
                 '</div>'
             )
         note = "✦ 实景照片 A/B/C/D 四处取景框（对应下方四张中文视觉离合会意字谜卡）"
+    elif subtype == "asymmetric_coop":
+        role_a = payload.get("role_a") or {}
+        bbox = list(role_a.get("bbox_norm") or [0.16, 0.16, 0.84, 0.84])
+        x0, y0, x1, y1 = [float(v) * 1000.0 for v in bbox[:4]]
+        cw = (x1 - x0) / 5.0
+        ch = (y1 - y0) / 5.0
+        svg_elems.append(
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" '
+            'fill="rgba(10,16,28,0.28)" stroke="#ffd773" stroke-width="4.5"/>'
+        )
+        for i in range(1, 5):
+            svg_elems.append(f'<line x1="{x0 + i * cw:.1f}" y1="{y0:.1f}" x2="{x0 + i * cw:.1f}" y2="{y1:.1f}" stroke="rgba(255,215,115,0.45)" stroke-width="2"/>')
+            svg_elems.append(f'<line x1="{x0:.1f}" y1="{y0 + i * ch:.1f}" x2="{x1:.1f}" y2="{y0 + i * ch:.1f}" stroke="rgba(255,215,115,0.45)" stroke-width="2"/>')
+        landmarks = list(role_a.get("landmarks") or [])
+        for r, c in landmarks:
+            cx = x0 + (int(c) + 0.5) * cw
+            cy = y0 + (int(r) + 0.5) * ch
+            svg_elems.append(
+                f'<polygon points="{cx:.1f},{cy - 26:.1f} {cx + 26:.1f},{cy:.1f} {cx:.1f},{cy + 26:.1f} {cx - 26:.1f},{cy:.1f}" '
+                'fill="rgba(255,215,115,0.88)" stroke="#0b111c" stroke-width="3"/>'
+            )
+            pins_html.append(
+                f'<div class="ph-isis-pin" style="left:{cx / 10.0:.2f}%;top:{cy / 10.0:.2f}%;">'
+                f'<div class="ph-isis-badge"><span class="ph-isis-emblem">◆</span><span class="ph-isis-name">R{int(r)+1}C{int(c)+1}</span></div>'
+                '</div>'
+            )
+        note = "✦ 观测员 A 实景勘测图：请向队友档案员 B 口头报出图中两处金色菱形地标坐标（切勿让 B 看到你的汉字盘面！）"
     else:  # facade_nonogram
         bbox = list(payload.get("bbox_norm") or [0.18, 0.18, 0.82, 0.82])
         x0, y0, x1, y1 = [float(v) * 1000.0 for v in bbox[:4]]
@@ -156,8 +196,9 @@ def render_puzzlehunt_hero_html(payload: dict[str, Any], src_uri: str | None) ->
             svg_elems.append(f'<line x1="{x0:.1f}" y1="{y0 + i * ch:.1f}" x2="{x1:.1f}" y2="{y0 + i * ch:.1f}" stroke="rgba(255,215,115,0.65)" stroke-width="2.2"/>')
         note = "✦ 实景建筑 5×5 夜窗测绘框（对应下方数织亮窗工作台）"
 
+    hero_attr = ' data-ph-coop-hero-a' if (subtype == "asymmetric_coop" and coop_role is None) else ""
     return (
-        '<div class="gs-survey-wrap" data-gs-survey-wrap>'
+        f'<div class="gs-survey-wrap" data-gs-survey-wrap{hero_attr}>'
         '<div class="gs-survey-stage">'
         f'<img src="{src_uri}" alt="实景建筑勘测图" class="scene-photo gs-survey-photo" />'
         '<div class="gs-survey-layer" data-gs-survey-layer>'
@@ -173,7 +214,12 @@ def render_puzzlehunt_hero_html(payload: dict[str, Any], src_uri: str | None) ->
     )
 
 
-def render_puzzlehunt_html(payload: dict[str, Any], *, widget_prefix: str = "ph1") -> str:
+def render_puzzlehunt_html(
+    payload: dict[str, Any],
+    *,
+    widget_prefix: str = "ph1",
+    coop_role: str | None = None,
+) -> str:
     """Render the interactive Puzzle Hunt workbench (ISIS / Star Battle / Nonogram)."""
     subtype = str(payload.get("subtype", ""))
     wid = _esc(widget_prefix)
@@ -481,6 +527,157 @@ def render_puzzlehunt_html(payload: dict[str, Any], *, widget_prefix: str = "ph1
             f'<span class="trail-display">A→B→C→D 连读草稿：<strong data-rebus-readout="{wid}">_ _ _ _</strong></span>'
             f'<button type="button" class="mini-btn" data-rebus-clear="{wid}">清空草稿</button>'
             '</div>'
+            '</div>'
+        )
+
+    if subtype == "asymmetric_coop":
+        role_mode = coop_role if coop_role in ("a", "b") else "both"
+        role_a = payload.get("role_a") or {}
+        role_b = payload.get("role_b") or {}
+
+        role_a_html = ""
+        if role_mode in ("a", "both"):
+            lm_set = {(int(r), int(c)) for r, c in (role_a.get("landmarks") or [])}
+            lm_labels = list(role_a.get("landmark_labels") or [])
+            sr, sc = [int(v) for v in (role_a.get("start") or [0, 0])]
+            gr, gc = [int(v) for v in (role_a.get("goal") or [4, 4])]
+            chars = list(role_a.get("chars") or [])
+            cells_a: list[str] = []
+            for r in range(5):
+                for c in range(5):
+                    ch = _esc(chars[r][c]) if r < len(chars) and c < len(chars[r]) else ""
+                    coord = f"R{r + 1}C{c + 1}"
+                    badges: list[str] = []
+                    extra_cls: list[str] = []
+                    if (r, c) in lm_set:
+                        badges.append('<span class="ph-coop-tag is-lm">◆</span>')
+                        extra_cls.append("is-landmark")
+                    if (r, c) == (sr, sc):
+                        badges.append('<span class="ph-coop-tag is-start">起</span>')
+                        extra_cls.append("is-start")
+                    if (r, c) == (gr, gc):
+                        badges.append('<span class="ph-coop-tag is-goal">终</span>')
+                        extra_cls.append("is-goal")
+                    cells_a.append(
+                        f'<button type="button" class="ph-coop-a-cell {" ".join(extra_cls)}" '
+                        f'data-coop-a-cell="{coord}" data-coop-a-ch="{ch}">'
+                        f'<span class="ph-coop-coord">{coord}</span>'
+                        f'<span class="ph-coop-tags">{"".join(badges)}</span>'
+                        f'<span class="ph-coop-ch">{ch}</span>'
+                        '<span class="ph-coop-order" data-coop-a-order></span>'
+                        '</button>'
+                    )
+            lm_text = "、".join(_esc(lbl) for lbl in lm_labels)
+            role_a_html = (
+                '<div class="ph-coop-panel" data-coop-panel="a">'
+                '<div class="ph-coop-role-head is-a">'
+                '<span class="ph-coop-role-pill">👁️ 观测员 A 专属盘面</span>'
+                f'<span class="ph-coop-role-meta">金色地标：<strong>{lm_text}</strong> · 起 R{sr+1}C{sc+1} → 终 R{gr+1}C{gc+1}</span>'
+                '</div>'
+                '<div class="ph-coop-tip">① 先把你的两处金色地标坐标报给<strong>档案员 B</strong>；② 按 B 口头报出的 4 个星标中继点坐标依次点击下方对应格，自动拼出四字密语！</div>'
+                f'<div class="ph-coop-a-grid" data-coop-a-grid="{wid}">{"".join(cells_a)}</div>'
+                '<div class="grid-toolbar">'
+                f'<span class="trail-display">已点击中继点连读：<strong data-coop-a-readout="{wid}">_ _ _ _</strong></span>'
+                f'<button type="button" class="mini-btn" data-coop-a-clear="{wid}">清空标记</button>'
+                '</div>'
+                '</div>'
+            )
+
+        role_b_html = ""
+        if role_mode in ("b", "both"):
+            blueprints = list(role_b.get("blueprints") or [])
+            tab_btns: list[str] = []
+            bp_panels: list[str] = []
+            for bp_idx, bp in enumerate(blueprints):
+                code = _esc(bp.get("code", f"蓝图 {bp_idx + 1}"))
+                lm_lbls = "、".join(_esc(x) for x in (bp.get("landmark_labels") or []))
+                active_cls = " active" if bp_idx == 0 else ""
+                tab_btns.append(
+                    f'<button type="button" class="ph-coop-bp-tab{active_cls}" data-coop-bp-tab="{bp_idx}">'
+                    f'<strong>{code}</strong><span>地标 {lm_lbls}</span>'
+                    '</button>'
+                )
+                h_walls = list(bp.get("h_walls") or [])
+                v_walls = list(bp.get("v_walls") or [])
+                lm_set_b = {(int(r), int(c)) for r, c in (bp.get("landmarks") or [])}
+                relay_set_b = {(int(r), int(c)) for r, c in (bp.get("relay_cells") or [])}
+                bsr, bsc = [int(v) for v in (bp.get("start") or [0, 0])]
+                bgr, bgc = [int(v) for v in (bp.get("goal") or [4, 4])]
+
+                cells_b: list[str] = []
+                for r in range(5):
+                    for c in range(5):
+                        coord = f"R{r + 1}C{c + 1}"
+                        w_top = "3px solid #ffd773" if (r == 0 or int(h_walls[r - 1][c]) == 1) else "1px dashed rgba(255,255,255,0.12)"
+                        w_bot = "3px solid #ffd773" if (r == 4 or int(h_walls[r][c]) == 1) else "1px dashed rgba(255,255,255,0.12)"
+                        w_lft = "3px solid #ffd773" if (c == 0 or int(v_walls[r][c - 1]) == 1) else "1px dashed rgba(255,255,255,0.12)"
+                        w_rgt = "3px solid #ffd773" if (c == 4 or int(v_walls[r][c]) == 1) else "1px dashed rgba(255,255,255,0.12)"
+                        style = f"border-top:{w_top};border-bottom:{w_bot};border-left:{w_lft};border-right:{w_rgt};"
+                        marks: list[str] = []
+                        cls_b: list[str] = []
+                        if (r, c) == (bsr, bsc):
+                            marks.append('<span class="ph-coop-tag is-start">起</span>')
+                            cls_b.append("is-start")
+                        if (r, c) == (bgr, bgc):
+                            marks.append('<span class="ph-coop-tag is-goal">终</span>')
+                            cls_b.append("is-goal")
+                        if (r, c) in lm_set_b:
+                            marks.append('<span class="ph-coop-tag is-lm">◆</span>')
+                            cls_b.append("is-landmark")
+                        is_relay = (r, c) in relay_set_b
+                        if is_relay:
+                            marks.append('<span class="ph-coop-tag is-relay">★</span>')
+                            cls_b.append("is-relay")
+                        cells_b.append(
+                            f'<button type="button" class="ph-coop-b-cell {" ".join(cls_b)}" style="{style}" '
+                            f'data-coop-b-cell="{coord}" data-coop-b-relay="{"1" if is_relay else "0"}">'
+                            f'<span class="ph-coop-b-coord">{coord}</span>'
+                            f'<span class="ph-coop-b-marks">{"".join(marks)}</span>'
+                            '</button>'
+                        )
+
+                hidden_attr = "" if bp_idx == 0 else " hidden"
+                bp_panels.append(
+                    f'<div class="ph-coop-bp-panel" data-coop-bp-panel="{bp_idx}"{hidden_attr}>'
+                    f'<div class="ph-coop-bp-meta">{code} · 校验地标：<strong>{lm_lbls}</strong> · 起点 R{bsr+1}C{bsc+1} → 终点 R{bgr+1}C{bgc+1}</div>'
+                    f'<div class="ph-coop-b-grid">{"".join(cells_b)}</div>'
+                    '<div class="grid-toolbar">'
+                    '<span class="trail-display">你标记的路线星标顺序：<strong data-coop-b-trail>（沿通道点击格子即可做草稿标记）</strong></span>'
+                    '<button type="button" class="mini-btn" data-coop-b-clear>清空草稿</button>'
+                    '</div>'
+                    '</div>'
+                )
+
+            role_b_html = (
+                f'<div class="ph-coop-panel" data-coop-panel="b"{" hidden" if role_mode == "both" else ""}>'
+                '<div class="ph-coop-role-head is-b">'
+                '<span class="ph-coop-role-pill">📐 档案员 B 专属蓝图库</span>'
+                '<span class="ph-coop-role-meta">粗金线 = 墙壁（不可穿行）· 虚线 = 通道 · ★ = 中继点</span>'
+                '</div>'
+                '<div class="ph-coop-tip">① 听取<strong>观测员 A</strong>报出的两处金色地标坐标，切换并锁定下方唯一匹配的真蓝图；② 从「起」沿唯一通路走到「终」，按经过顺序把 4 处 <strong>★</strong> 坐标报给 A！</div>'
+                f'<div class="ph-coop-bp-tabs">{"".join(tab_btns)}</div>'
+                f'{"".join(bp_panels)}'
+                '</div>'
+            )
+
+        switcher_html = ""
+        if role_mode == "both":
+            switcher_html = (
+                '<div class="ph-coop-switcher" data-coop-switcher>'
+                '<div class="ph-coop-switch-btns">'
+                '<button type="button" class="ph-coop-switch-btn active" data-coop-switch="a">👁️ 观测员 A 视角（照片 + 汉字盘）</button>'
+                '<button type="button" class="ph-coop-switch-btn" data-coop-switch="b">📐 档案员 B 视角（三张迷宫蓝图）</button>'
+                '</div>'
+                '<div class="ph-coop-switch-note">🔒 双人组队建议：请让队友使用独立「视角 B 档案员链接」打开手机端，或在单机切换视角时注意遮挡屏幕。</div>'
+                '</div>'
+            )
+
+        return (
+            f'<div class="cipher-block ph-coop-bench" data-ph-coop-widget="{wid}" data-coop-mode="{role_mode}">'
+            '<div class="cipher-label">双人非对称协作工作台 · 盲导星廊（信息物理隔离 · 语音协作破译）</div>'
+            f'{switcher_html}'
+            f'{role_a_html}'
+            f'{role_b_html}'
             '</div>'
         )
 

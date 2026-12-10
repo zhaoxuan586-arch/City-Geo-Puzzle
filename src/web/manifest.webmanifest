@@ -1,0 +1,21 @@
+{
+  "name": "城隅几何眼 · 城市定向闯关与实景出题工坊",
+  "short_name": "城隅几何眼",
+  "description": "城市与校园建筑几何定向越野闯关、暗黑测绘雷达导航与离线实景谜题工坊",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0a0b0e",
+  "theme_color": "#0a0b0e",
+  "lang": "zh-CN",
+  "categories": ["games", "navigation", "education"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%230a0b0e'/%3E%3Crect x='24' y='24' width='464' height='464' rx='88' fill='none' stroke='%23d6b26e' stroke-opacity='0.45' stroke-width='8'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23d6b26e' stroke-opacity='0.28' stroke-width='6' stroke-dasharray='14 10'/%3E%3Cpolygon points='336,176 286,286 176,336 226,226' fill='%23d6b26e' fill-opacity='0.2' stroke='%23efd59f' stroke-width='10' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='256' r='22' fill='%23efd59f'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

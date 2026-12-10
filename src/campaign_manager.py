@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import shlex
@@ -36,6 +38,36 @@ MODE_LABELS_ZH = {
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Great-circle distance in meters between two WGS-84 coordinates."""
+    earth_r = 6371000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lng2 - lng1)
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    return 2.0 * earth_r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+def _extract_geo_fields(cfg: dict[str, Any] | None) -> dict[str, Any]:
+    """Extract optional WGS-84 coordinates and geofence radius from checkpoint/meta config."""
+    if not isinstance(cfg, dict):
+        return {"lat": None, "lng": None, "geofence_m": 85}
+    raw_lat = cfg.get("lat")
+    raw_lng = cfg.get("lng")
+    lat = float(raw_lat) if raw_lat is not None else None
+    lng = float(raw_lng) if raw_lng is not None else None
+    geofence_m = int(cfg.get("geofence_m", 85) or 85)
+    return {"lat": lat, "lng": lng, "geofence_m": geofence_m}
 
 
 class CampaignManager:
@@ -135,8 +167,10 @@ class CampaignManager:
                         "expected_mode": mode,
                         "expected_mode_label": MODE_LABELS_ZH.get(mode, mode),
                         "recommended_cipher": cp.get("recommended_cipher", "auto"),
+                        **_extract_geo_fields(cp),
                     }
                 )
+            meta_geo = _extract_geo_fields(camp.get("meta_puzzle"))
             lb = self.get_leaderboard(cid)
             result.append(
                 {
@@ -148,6 +182,9 @@ class CampaignManager:
                     "checkpoint_count": len(cps),
                     "checkpoints": cps,
                     "meta_title": (camp.get("meta_puzzle") or {}).get("title", "终极汇合关"),
+                    "meta_lat": meta_geo["lat"],
+                    "meta_lng": meta_geo["lng"],
+                    "meta_geofence_m": meta_geo["geofence_m"],
                     "completed_teams": len(lb["entries"]),
                     "active_teams": lb["active_teams"],
                 }
@@ -280,6 +317,7 @@ class CampaignManager:
                     "solved": bool(st.get("solved", False)),
                     "photo_url": st.get("photo_url"),
                     "score_earned": st.get("score_earned", 0),
+                    **_extract_geo_fields(cp),
                 }
             )
         meta_cfg = camp.get("meta_puzzle") or {}
@@ -297,6 +335,7 @@ class CampaignManager:
                 "solved": bool(session.get("completed", False)),
                 "photo_url": None,
                 "score_earned": (session.get("meta_puzzle") or {}).get("score_earned", 0),
+                **_extract_geo_fields(meta_cfg),
             }
         )
 
@@ -318,6 +357,7 @@ class CampaignManager:
                 "code": cp.get("code", f"ST-{cur_idx+1:02d}"),
                 "name": cp.get("name", f"第 {cur_idx+1} 站"),
                 "location_name": cp.get("location_name", ""),
+                **_extract_geo_fields(cp),
                 "expected_mode": mode,
                 "expected_mode_label": MODE_LABELS_ZH.get(mode, mode),
                 "recommended_cipher": cp.get("recommended_cipher", "auto"),
@@ -327,6 +367,8 @@ class CampaignManager:
                 "sample_url": sample_url,
                 "checked_in": bool(st.get("checked_in", False)),
                 "card_url": st.get("card_url"),
+                "role_a_card_url": st.get("role_a_card_url"),
+                "role_b_card_url": st.get("role_b_card_url"),
                 "puzzle_id": st.get("puzzle_id"),
                 "photo_url": st.get("photo_url"),
                 "diagnostic_url": st.get("diagnostic_url"),
@@ -415,6 +457,9 @@ class CampaignManager:
         source_rel_path: str,
         lenient: bool = False,
         cipher_override: str | None = None,
+        user_lat: float | None = None,
+        user_lng: float | None = None,
+        gps_accuracy_m: float | None = None,
     ) -> dict[str, Any]:
         """Verify field photo against current checkpoint's expected geometry; generate live puzzle card if passed."""
         with self._lock:
@@ -431,6 +476,49 @@ class CampaignManager:
             cp = checkpoints_cfg[cur_idx]
             expected_mode = str(cp.get("expected_mode", "grid"))
             clip_threshold = float(cp.get("clip_threshold", 0.28))
+            photo_sha256 = _file_sha256(image_path)
+
+            # 0) Cross-station duplicate photo anti-cheat check (SHA-256)
+            duplicate_station: tuple[int, str] | None = None
+            for idx_str, st in (session.get("checkpoints") or {}).items():
+                if str(idx_str) == str(cur_idx):
+                    continue
+                if st.get("photo_sha256") and st.get("photo_sha256") == photo_sha256:
+                    prev_idx = int(idx_str)
+                    prev_name = (
+                        checkpoints_cfg[prev_idx].get("name", f"第 {prev_idx + 1} 站")
+                        if 0 <= prev_idx < len(checkpoints_cfg)
+                        else f"第 {prev_idx + 1} 站"
+                    )
+                    duplicate_station = (prev_idx, str(prev_name))
+                    break
+
+            if duplicate_station is not None and not lenient:
+                prev_idx, prev_name = duplicate_station
+                reason = (
+                    f"视觉防作弊拦截：该照片已在第 {prev_idx + 1} 站「{prev_name}」打卡使用过，"
+                    f"禁止跨站点重复上传同一张照片。请前往本站现场重新拍摄，或开启演示「宽容模式」。"
+                )
+                diagnostics = {
+                    "expected_mode": expected_mode,
+                    "geometry_status": "duplicate_photo",
+                    "geometry_reliable": False,
+                    "strict_passed": False,
+                    "passed": False,
+                    "duplicate_photo": True,
+                    "duplicate_station_index": prev_idx,
+                    "duplicate_station_name": prev_name,
+                    "photo_sha256": photo_sha256,
+                    "lenient_mode": False,
+                    "lenient_override": False,
+                    "reason": reason,
+                }
+                return {
+                    "passed": False,
+                    "reason": reason,
+                    "diagnostics": diagnostics,
+                    "session": self._build_public_session(session, camp),
+                }
 
             # 1) Visual anti-cheat inspection (Chinese-CLIP LoRA + geometric analyzer)
             verification = puzzle_service.verify_checkin_geometry(
@@ -438,8 +526,28 @@ class CampaignManager:
                 expected_mode=expected_mode,
                 clip_threshold=clip_threshold,
             )
+            verification["photo_sha256"] = photo_sha256
+            verification["duplicate_photo"] = duplicate_station is not None
 
-            strict_passed = bool(verification.get("strict_passed", False))
+            cp_geo = _extract_geo_fields(cp)
+            if (
+                user_lat is not None
+                and user_lng is not None
+                and cp_geo["lat"] is not None
+                and cp_geo["lng"] is not None
+            ):
+                dist_m = round(_haversine_meters(float(user_lat), float(user_lng), float(cp_geo["lat"]), float(cp_geo["lng"])), 1)
+                geofence_m = int(cp_geo["geofence_m"])
+                verification["gps"] = {
+                    "user_lat": round(float(user_lat), 6),
+                    "user_lng": round(float(user_lng), 6),
+                    "accuracy_m": round(float(gps_accuracy_m), 1) if gps_accuracy_m is not None else None,
+                    "distance_m": dist_m,
+                    "geofence_m": geofence_m,
+                    "within_geofence": bool(dist_m <= geofence_m),
+                }
+
+            strict_passed = bool(verification.get("strict_passed", False)) and (duplicate_station is None)
             passed = strict_passed or bool(lenient)
             verification["lenient_mode"] = bool(lenient)
             verification["lenient_override"] = bool(lenient and not strict_passed)
@@ -489,9 +597,12 @@ class CampaignManager:
                 "checkin_at": _now_iso(),
                 "photo_url": puzzle.get("source_url"),
                 "photo_rel_path": source_rel_path,
+                "photo_sha256": photo_sha256,
                 "diagnostic_url": puzzle.get("diagnostic_url"),
                 "puzzle_id": puzzle.get("puzzle_id"),
                 "card_url": puzzle.get("card_url"),
+                "role_a_card_url": puzzle.get("role_a_card_url"),
+                "role_b_card_url": puzzle.get("role_b_card_url"),
                 "cipher": puzzle.get("cipher"),
                 "cipher_display_name": puzzle.get("cipher_display_name"),
                 "riddle_title": puzzle.get("riddle_title"),

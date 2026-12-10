@@ -60,6 +60,8 @@ def _evaluate_model(
     device: str,
     clip_lora: Path | None,
     local_files_only: bool,
+    tta: bool = True,
+    use_tip_cache: bool = True,
 ) -> dict[str, Any]:
     import torch
     from PIL import Image
@@ -77,6 +79,8 @@ def _evaluate_model(
         correct_total = 0
         per_class_correct = {c: 0 for c in CATEGORIES}
         per_class_total = {c: 0 for c in CATEGORIES}
+        confusion_matrix = {gt: {pred: 0 for pred in CATEGORIES} for gt in CATEGORIES}
+        misclassified_samples: list[dict[str, Any]] = []
 
         image_embeds = []
         texts = [str(r["text"]) for r in rows]
@@ -87,12 +91,31 @@ def _evaluate_model(
             if not img_path.is_absolute():
                 img_path = root_dir / img_path
             bgr = analyzer_main.load_photo(img_path)
-            pred_mode, _ = vision.classify(bgr, analyzer_main.PROMPTS)
+            pred_mode, raw_scores = vision.classify(
+                bgr, analyzer_main.PROMPTS, tta=tta, use_tip_cache=use_tip_cache
+            )
             gt_cat = str(row["category"])
             per_class_total[gt_cat] = per_class_total.get(gt_cat, 0) + 1
+            if gt_cat in confusion_matrix and pred_mode in confusion_matrix[gt_cat]:
+                confusion_matrix[gt_cat][pred_mode] += 1
             if pred_mode == gt_cat:
                 correct_total += 1
                 per_class_correct[gt_cat] = per_class_correct.get(gt_cat, 0) + 1
+            else:
+                clean_scores = {
+                    str(k): round(float(v), 4) for k, v in (raw_scores or {}).items()
+                }
+                pred_score = float(clean_scores.get(pred_mode, 0.0))
+                gt_score = float(clean_scores.get(gt_cat, 0.0))
+                misclassified_samples.append(
+                    {
+                        "image": str(row["image"]),
+                        "gt": gt_cat,
+                        "pred": str(pred_mode),
+                        "margin": round(pred_score - gt_score, 4),
+                        "scores": clean_scores,
+                    }
+                )
 
             pil_img = Image.fromarray(bgr[:, :, ::-1])
             inputs = processor(images=pil_img, return_tensors="pt")
@@ -122,11 +145,15 @@ def _evaluate_model(
             c: round(per_class_correct[c] / max(1, per_class_total[c]), 4)
             for c in CATEGORIES
         }
+        misclassified_samples.sort(key=lambda item: (-item["margin"], item["gt"], item["image"]))
         return {
             "num_samples": len(rows),
             "cls_accuracy": round(correct_total / max(1, len(rows)), 4),
             "per_class_accuracy": per_class_acc,
             "per_class_counts": per_class_total,
+            "confusion_matrix": confusion_matrix,
+            "misclassified_count": len(misclassified_samples),
+            "misclassified_samples": misclassified_samples,
             **retrieval,
         }
     finally:
@@ -168,7 +195,31 @@ def print_comparison_table(zero_shot: dict[str, Any], lora: dict[str, Any] | Non
         if l_val is not None:
             line += f" | {_format_pct(l_val):>10} | {_format_delta(z_val, l_val):>10}"
         print(line)
-    print("=" * 72 + "\n")
+    print("=" * 72)
+
+    target = lora if lora is not None else zero_shot
+    target_name = "LoRA" if lora is not None else "Zero-shot"
+    cm = target.get("confusion_matrix")
+    if cm:
+        print(f"\n[{target_name}] 4×4 混淆矩阵 (行=真实标签 GT, 列=预测标签 Pred):")
+        corner = "GT / Pred"
+        cm_header = f"{corner:<14} | " + " | ".join(f"{c:>11}" for c in CATEGORIES)
+        print(cm_header)
+        print("-" * len(cm_header))
+        for gt in CATEGORIES:
+            counts_str = " | ".join(f"{cm.get(gt, {}).get(pred, 0):>11d}" for pred in CATEGORIES)
+            print(f"{gt:<14} | {counts_str}")
+    misses = target.get("misclassified_samples") or []
+    if misses:
+        print(f"\n[{target_name}] 错分样本明细 (共 {len(misses)} 条，按错分置信度差值降序):")
+        for item in misses[:15]:
+            print(
+                f"  - {item['image']} | GT={item['gt']} -> Pred={item['pred']} "
+                f"(margin=+{item['margin']:.4f})"
+            )
+        if len(misses) > 15:
+            print(f"  ... 其余 {len(misses) - 15} 条详见输出 JSON 报告")
+    print()
 
 
 def cli_parser() -> argparse.ArgumentParser:
@@ -177,6 +228,8 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--clip-lora", type=Path, default=None, help="Path to local PEFT LoRA adapter directory")
     parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
     parser.add_argument("--local-files-only", action="store_true")
+    parser.add_argument("--tta", action=argparse.BooleanOptionalAction, default=True, help="Enable horizontal-flip TTA during evaluation")
+    parser.add_argument("--tip-cache", action=argparse.BooleanOptionalAction, default=True, help="Enable Tip-Adapter cache fusion if tip_cache.npz exists")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "eval_lora_report.json")
     return parser
 
@@ -191,6 +244,8 @@ def main() -> int:
         device=args.device,
         clip_lora=None,
         local_files_only=args.local_files_only,
+        tta=args.tta,
+        use_tip_cache=False,
     )
     lora_res = None
     lora_dir = args.clip_lora
@@ -205,6 +260,8 @@ def main() -> int:
             device=args.device,
             clip_lora=lora_dir,
             local_files_only=args.local_files_only,
+            tta=args.tta,
+            use_tip_cache=args.tip_cache,
         )
 
     print_comparison_table(zero_shot, lora_res)

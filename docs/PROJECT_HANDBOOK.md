@@ -24,8 +24,8 @@
    │     • src/glyph_matcher.py：建筑线框轮廓 ↔ 汉字象形字库匹配（Top-K 候选）
    │     • src/multifeature_extractor.py：单图同步提取 5 维实景特征（供全维综合档案互锁）
    │
-   ├─► [3. 文学检索与 36 种密码出题引擎] src/puzzle_engine.py + src/ciphers/
-   │     • 6 大出题体系（共 36 种注册密码）：PuzzleCat解谜工坊(3) / 全维综合(4) / 实景画布(3) / 经典几何(14) / 侦探烧脑(11) / 一图双关(1)
+   ├─► [3. 文学检索与 41 种密码出题引擎] src/puzzle_engine.py + src/ciphers/
+   │     • 6 大出题体系（共 41 种注册密码）：PuzzleCat解谜工坊(8，含双人非对称协作) / 全维综合(4) / 实景画布(3) / 经典几何(14) / 侦探烧脑(11) / 一图双关(1)
    │     • 支持 normal / hard（双层套娃）/ mastermind 难度，内置 3 阶渐进提示与 SHA-256 零剧透校验
    │
    └─► [4. 交互呈现与应用层]
@@ -63,7 +63,7 @@
   - 兼容总库：`data/literature_kb.json`（36 条）
 - **建筑象形字谜库**：`data/glyph_riddles.json`（67 个核心建筑象形汉字的偏旁组字与加减笔画谜面）
 - **建筑象形十字成语库**：`data/glyph_idioms.json`（50 组可精确交叉的四字成语对）
-- **定向越野路线配置**：`data/campaigns/sjtu_geometry_hunt.json`（《寻迹交大 · 几何诗境》4 站 + 1 终极汇合关）
+- **定向越野路线配置**：`data/campaigns/sjtu_geometry_hunt.json`（《寻迹交大 · 几何诗境》4 站 + Shell Meta）与 `data/campaigns/puzzlecat_city_hunt.json`（《城隅解谜猫 · 纯逻辑建筑巡礼》4 站 + Shell Meta）
 
 ---
 
@@ -106,16 +106,21 @@
 
 ---
 
-## 4. 全部 36 种出题方式全景（6 大体系）
+## 4. 全部 41 种出题方式全景（6 大体系）
 
-所有密码插件均继承 `CipherPlugin`（`src/ciphers/base.py`）并统一注册于 `src/ciphers/registry.py`（总计 **36 种**）。
+所有密码插件均继承 `CipherPlugin`（`src/ciphers/base.py`）并统一注册于 `src/ciphers/registry.py`（总计 **41 种**）。
 
-### 体系零：PuzzleCat 解谜工坊（Puzzle Hunt · 3 种 · **零 CV 计数误差 · 纯逻辑 & ISIS**）
-> 借鉴经典 Puzzle Hunt（PuzzleCat / P&KU）设计哲学，彻底杜绝机器数窗格导致的识别歧义：所有实景照片线索均为清晰 SVG 测绘覆层或 100% 唯一解纯逻辑推演。
+### 体系零：PuzzleCat 解谜工坊（Puzzle Hunt · 8 种 · **零 CV 计数误差 · 纯逻辑 & 视觉字谜 & 双人协作**）
+> 借鉴经典 Puzzle Hunt（PuzzleCat / P&KU）与《Keep Talking and Nobody Explodes》设计哲学，彻底杜绝机器数窗格导致的识别歧义：所有实景照片线索均为清晰 SVG 测绘覆层、100% 数学唯一解纯逻辑推演、汉字典籍视觉字谜或双人信息隔离接力。
 
 1. **`facade_star_battle`（实景立面星战 · 5×5 Nikoli Star Battle）**：在建筑立面划分 5 个不规则采光色区，内置 8 套经回溯验证 100% 唯一解的 5×5 盘面；每行/每列/每色区放恰 1 颗互不相邻（含斜角）的星灯，从顶层到底层连读提取五言诗句。
 2. **`facade_nonogram`（实景灯火数织 · 5×5 Nikoli Nonogram）**：内置 8 套 100% 唯一解的 5×5 像素古字数织；按行列数字点亮灯窗显影古字，再结合二段诗意合字线索推出最终单字。
 3. **`arch_isis_extract`（建筑 ISIS 四步提取）**：经典 Identify → Sort → Index → Solve 四步机制；照片上叠加 4 枚由左至右排列的建筑测绘徽记（各带 1~4 颗清晰圆点），先解 4 道成语微谜，再按徽记顺序排列并按圆点数抠字拼出四字暗语。
+4. **`arch_logic_zebra`（建筑档案逻辑网格 · 4×4 爱因斯坦斑马谜题）**：内置 6 套经 `solve_zebra_4x4` 验证 100% 唯一解的 4×4 建筑测绘档案推理矩阵（楼层 × 材质 × 朝向 × 徽记字），互动三态消元工作台辅助推演，按最终楼层顺序提取四字暗语。
+5. **`facade_slitherlink`（实景立面数回 · 4×4 Nikoli Slitherlink）**：内置 6 套经 `solve_slitherlink_4x4` 验证 100% 唯一单闭环的数回谜题；点击外立面格线连成不交叉、不分叉的闭合光环，浏览器端实时 BFS 闭环检测与射线法高亮环内 4 枚汉字提取暗语。
+6. **`hanzi_dropquote`（建筑立面落字诗 · 5×2 Column Dropquote）**：6 套古典名句对仗落字矩阵；每列上方给出打乱的 2 枚候选汉字，垂直落入下方两行窗格还原工整诗句，再按 4 处金色槽位（`①②③④`）提取四字成语。
+7. **`photo_aha_rebus`（视觉双关拆字画谜 · 4-Frame SVG Rebus）**：6 套零外链内联 SVG 中文视觉构字谜题，涵盖左右合字、上下叠字、外框包围、去部首减字、三叠构形等 5 种构形机关，逐格拆解拼出四字成语。
+8. **`asymmetric_coop`（双人非对称协作 · 盲导星廊）**：专为组队打造的双人信息物理隔离接力模式（6 套经 `solve_coop_maze_5x5` 验证 100% 唯一通道的 5×5 建筑生成树迷宫，每套配 2 张干扰蓝图）；自动生成独立的 `role_a`（观测员：实景地标 + 5×5 汉字盘，不含任何迷宫墙体）与 `role_b`（档案员：三张迷宫蓝图与星标中继点，不含实景照片与汉字）两份零外链 HTML 卡片，支持一键复制队友 B 链接手机分屏协作。
 
 ### 体系一：全维实景综合档案（Grand Synthesis · 4 种 · **跨学科多特征互锁**）
 > 同步调用 `src/multifeature_extractor.py` 从同一张照片提取 5 维实景特征，与跨学科符号体系**三重互锁**。无滑块试错、无选择题，任一几何维度读错均无法还原真密语，附可折叠纯参考图鉴与侦探草稿纸。
@@ -159,16 +164,18 @@
 
 ## 5. 双模式产品形态与运行入口
 
-### 5.1 城市/校园定向越野模式（Campaign Mode · Shell Meta 升级）
-- **核心模块**：`src/campaign_manager.py` + `data/campaigns/sjtu_geometry_hunt.json`
-- **完整闭环**：组队建档 → 移动端 Canvas 自动压缩 + 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图，并基于 SHA-256 拦截跨站点重复上传同一张照片）→ 4 站混合实景解谜（`facade_star_battle` / `arch_isis_extract` / `facade_nonogram` / `periodic_morse_telegraph`），依次赢取 4 枚四字成语 Feeder 密匙（`集思广益`、`世外桃源`、`学以致用`、`远见卓识`）→ 解锁真正的 **Shell Meta 终极关《校园四维几何子午蓝图》**（对齐 4 条几何轴线，沿黄金子午线垂直提取第 `2, 4, 3, 1` 字 → `思源致远`）→ 计分扣时、排行榜、电子通关证书与 `/api/device/trigger` 外设联动。
+### 5.1 城市/校园定向越野模式（Campaign Mode · 双 Shell Meta 战役）
+- **核心模块**：`src/campaign_manager.py` + 双战役剧本：
+  1. `data/campaigns/sjtu_geometry_hunt.json`（**《寻迹交大 · 几何诗境》**）：4 站实景解谜（`facade_star_battle` / `arch_isis_extract` / `facade_nonogram` / `periodic_morse_telegraph`）→ 赢取 4 枚 Feeder 密匙（`集思广益 / 世外桃源 / 学以致用 / 远见卓识`）→ 黄金子午线 Shell Meta 提取第 `2, 4, 3, 1` 字 → **`思源致远`**。
+  2. `data/campaigns/puzzlecat_city_hunt.json`（**《城隅解谜猫 · 纯逻辑建筑巡礼》**）：4 站纯逻辑与视觉字谜巡礼（`facade_slitherlink` / `arch_logic_zebra` / `hanzi_dropquote` / `photo_aha_rebus`）→ 赢取 4 枚 Feeder 密匙（`曲尽其妙 / 大相径庭 / 四通八达 / 探幽索隐`）→ 黄金子午线 Shell Meta 提取第 `1, 3, 2, 2` 字 → **`曲径通幽`**。
+- **完整闭环**：组队建档 → 移动端 Canvas 自动压缩 + 现场拍照打卡（防作弊验真：拦截纯色/模糊/非匹配几何图，并基于 SHA-256 拦截跨站点重复上传同一张照片）→ 4 站实景解谜集齐 Feeder → 解锁 Shell Meta 终极关 → 计分扣时、排行榜、电子通关证书与 `/api/device/trigger` 外设联动。
 
 ### 5.2 单图自由出题工坊（Web Studio & CLI）
 - **Web 服务**：`./run_web.sh`（启动 `web_app.py` FastAPI 服务 + `src/web/index.html` 单页交互界面，内置 `(image_sha256, effective_mode, full_diagnostic)` 视觉分析 LRU 缓存加速同图换题、前端 Canvas 自动压图、**PuzzleCat 解谜工坊** 与 **全维综合档案** 快捷预设、样例图快选与历史记录）。
 - **命令行工具**：
   - `python puzzle.py generate <image> --cipher puzzle_hunt`（生成零误差 PuzzleCat 实景解谜卡）
   - `python puzzle.py generate <image> --cipher grand_synthesis`（生成全维综合密档 JSON + 零外链 HTML 卡片 + 2×2 几何诊断图）
-  - `python puzzle.py list-ciphers`（查看全部 36 种密码清单）
+  - `python puzzle.py list-ciphers`（查看全部 41 种密码清单）
   - `python main.py <image>`（纯几何视觉分析与诊断图生成）
   - `./train.sh`（本地一键微调 Chinese-CLIP LoRA）与 `python -m src.eval_lora`（输出 4×4 混淆矩阵与错分样本诊断）
 
@@ -176,6 +183,6 @@
 
 ## 6. 自动化测试与质量保障
 
-`tests/` 目录下覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 36 种密码（含 `test_puzzlehunt.py` 的 8 盘 Star Battle / 8 盘 Nonogram 唯一解回溯校验、6 套 ISIS 提取一致性与 Zero-CDN 渲染校验）、`/outputs` 403 安全隔离、视觉分析 LRU 缓存命中、外设触发、跨站重复照片防作弊与定向越野 4+1 全流程：
+`tests/` 目录下覆盖视觉模型、几何分析器、模式仲裁器、象形字匹配、LoRA 加载与评估、全部 41 种密码（含 `test_puzzlehunt.py` 的 Star Battle / Nonogram / Zebra / Slitherlink / Co-op Maze 数学唯一解回溯校验、双人物理 A/B 隔离与零剧透/Zero-CDN 渲染校验）、`/outputs` 403 安全隔离、视觉分析 LRU 缓存命中、外设触发、跨站重复照片防作弊与双 Shell Meta 定向越野全流程：
 - 核心密码与引擎测试：`test_puzzlehunt.py`、`test_grand_synthesis.py`、`test_photo_native_ciphers.py`、`test_ciphers.py`、`test_mastermind.py`、`test_cryptic_visual_ciphers.py`、`test_puzzle.py`。
 - 端到端集成测试：`test_web_app.py`、`test_campaign.py`、`test_dual_geo.py`、`test_geometry.py`、`test_glyph.py`、`test_lora.py`、`test_mode_arbitrator.py`、`test_models.py`、`smoke_test.py`。

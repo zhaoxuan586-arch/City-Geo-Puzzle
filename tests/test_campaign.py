@@ -233,6 +233,53 @@ class CampaignModeEndToEndTest(unittest.TestCase):
         self.assertEqual(len(self.callback_events), 1)
         self.assertEqual(self.callback_events[0]["session_id"], session_id)
 
+    def test_duplicate_photo_rejected_across_stations(self) -> None:
+        start_resp = self.client.post(
+            "/api/campaigns/sjtu_geometry_hunt/start",
+            json={"team_name": "去重防作弊测试队"},
+        )
+        self.assertEqual(start_resp.status_code, 200)
+        session_id = start_resp.json()["session_id"]
+
+        # Station 0 check-in with grid_001.jpg
+        grid_sample = "data/images/grid/grid_001.jpg"
+        chk0 = self.client.post(
+            f"/api/campaigns/session/{session_id}/checkin",
+            data={"sample_path": grid_sample, "lenient": "true"},
+        )
+        self.assertEqual(chk0.status_code, 200)
+        chk0_data = chk0.json()
+        self.assertTrue(chk0_data["passed"])
+
+        # Solve Station 0 to advance to Station 1
+        ans0 = self._read_puzzle_answer(chk0_data["puzzle"]["puzzle_id"])
+        s0 = self.client.post(
+            f"/api/campaigns/session/{session_id}/solve",
+            json={"answer": ans0, "hints_used": 0, "stage": "checkpoint"},
+        )
+        self.assertEqual(s0.status_code, 200)
+        self.assertTrue(s0.json()["passed"])
+
+        # Station 1: reusing exact same photo in strict mode MUST be rejected
+        dup_strict = self.client.post(
+            f"/api/campaigns/session/{session_id}/checkin",
+            data={"sample_path": grid_sample, "lenient": "false"},
+        )
+        self.assertEqual(dup_strict.status_code, 200)
+        dup_data = dup_strict.json()
+        self.assertFalse(dup_data["passed"])
+        self.assertEqual(dup_data["diagnostics"]["geometry_status"], "duplicate_photo")
+        self.assertTrue(dup_data["diagnostics"]["duplicate_photo"])
+        self.assertEqual(dup_data["diagnostics"]["duplicate_station_index"], 0)
+
+        # Station 1: lenient mode still allows classroom demo override
+        dup_lenient = self.client.post(
+            f"/api/campaigns/session/{session_id}/checkin",
+            data={"sample_path": grid_sample, "lenient": "true"},
+        )
+        self.assertEqual(dup_lenient.status_code, 200)
+        self.assertTrue(dup_lenient.json()["passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

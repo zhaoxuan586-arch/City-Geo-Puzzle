@@ -1,0 +1,16 @@
+[Unit]
+Description=City Geo Puzzle Edge Server (Jetson Orin Nano + OpenClaw Bridge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/city_geo_puzzle
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/bin/bash /home/%i/city_geo_puzzle/deploy/run_orin.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

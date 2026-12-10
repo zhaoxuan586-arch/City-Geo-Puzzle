@@ -124,8 +124,11 @@ source ~/.venvs/city_geo_puzzle/bin/activate
 ### 2. 命令行出题、查看玩法与校验答案（`puzzle.py`）
 
 ```bash
-# 查看全部已注册玩法目录（14 种经典 + 11 种 Mastermind 侦探级 = 25 种）
+# 查看全部已注册玩法目录（PuzzleCat 3 + 全维综合 4 + 实景画布 3 + 经典 14 + Mastermind 11 + 一图双关 1 = 36 种）
 python puzzle.py --list-ciphers
+
+# 零识别误差 PuzzleCat 解谜工坊（5×5 星战 / 灯火数织 / 建筑 ISIS 提取）
+python puzzle.py generate --image data/images/grid/grid_001.jpg --cipher puzzle_hunt
 
 # 全自动智能出题（输出 *_puzzle.json、2×2 诊断图、象形叠字图与独立交互 HTML 谜题卡）
 python puzzle.py generate --image data/images/circle/circle_001.jpg --device mps --local-files-only
@@ -159,13 +162,13 @@ python puzzle.py verify --puzzle outputs/puzzles/grid_001_puzzle.json --answer "
 # 一键正式训练（默认 10 轮、batch=4、梯度累积=2、仅读本地缓存）
 ./train.sh
 
-# 对比零样本 Base 与指定 LoRA 权重在验证集（data/val_pairs.jsonl）上的准确率与图文检索 Top-1/Top-3
+# 对比零样本 Base 与指定 LoRA 权重在验证集（data/val_pairs.jsonl）上的准确率、4×4 混淆矩阵与错分样本诊断
 python -m src.eval_lora \
-  --clip-lora checkpoints/cn_clip_geo_lora/run-20261209-182432-OM62xh/adapter \
+  --clip-lora checkpoints/cn_clip_geo_lora/run-v2-cls/adapter \
   --device mps --local-files-only
 ```
 
-评测结果会在终端打印对比表格，并将完整 JSON 报告写入 `outputs/eval_lora_report.json`（可用 `--out` 指定路径）。
+评测结果会在终端打印对比表格、4×4 混淆矩阵与 Top 错分样本明细，并将完整 JSON 报告写入 `outputs/eval_lora_report.json`（可用 `--out` 指定路径）。
 
 ### 4. 知识库校验、数据集扩充与自动化测试
 
@@ -177,11 +180,18 @@ python -m src.validate_kb
 python add_eastern_dataset.py --per-category 55
 python add_eastern_dataset.py --merge-only
 
-# 运行全部单元测试 / 单独运行 Web 接口测试 / 端到端视觉几何冒烟测试
+# 运行全部单元测试 / PuzzleCat 专项测试 / Web 接口与防作弊测试 / 端到端视觉几何冒烟测试
 python -m unittest discover -s tests -p "test_*.py" -v
-python -m unittest tests/test_web_app.py -v
+python -m unittest tests/test_puzzlehunt.py tests/test_web_app.py tests/test_campaign.py -v
 python -m tests.smoke_test --out outputs
 ```
+
+### 5. Web 安全、缓存与移动端优化说明
+
+- **防剧透静态目录隔离**：`web_app.py` 的 `/outputs` 挂载采用 `SafeOutputsStaticFiles`，放行交互 `.html` 卡片与 `.png`/`.jpg` 诊断图，直接拦截所有 `.json`/`.jsonl`（含 `*_puzzle.json`、`sessions.json`、外设日志）并返回 `HTTP 403`。
+- **定向打卡跨站防重复作弊**：`CampaignManager.checkin_stage()` 对打卡照片计算 SHA-256 摘要，严格模式下禁止跨站点重复上传同一张照片（演示宽容模式可放行）。
+- **视觉分析 LRU 缓存**：`PuzzleWebService` 按 `(image_sha256, effective_mode, full_diagnostic)` 缓存视觉分析与诊断图结果（上限 24 条），同图「换一种玩法重出」免重复跑深度/线框/DINO 推理。
+- **移动端上传压缩**：`src/web/index.html` 在上传前自动通过浏览器 Canvas 将超宽（> 1600px）或超大（> 1.5 MB）手机照片压缩为 JPEG，加速弱网打卡。
 
 ## 验收记录
 

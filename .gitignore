@@ -19,3 +19,7 @@ checkpoints/*
 checkpoints/cn_clip_geo_lora/*
 !checkpoints/cn_clip_geo_lora/run-v2-cls/
 !checkpoints/cn_clip_geo_lora/run-v3-multilabel/
+
+# Local Auto-Sync Tooling
+.autosync/
+

@@ -72,6 +72,11 @@ from .puzzlehunt_ciphers import (
     solve_nonogram_5x5,
     solve_star_battle_5x5,
 )
+from .asymmetric_coop import (
+    COOP_MAZE_5X5_BANK,
+    AsymmetricCoopCipher,
+    solve_coop_maze_5x5,
+)
 from .puzzlehunt_extra import (
     inside_cells_from_slitherlink,
     solve_slitherlink_4x4,
@@ -172,6 +177,9 @@ __all__ = [
     "segments_bounds",
     "inside_cells_from_slitherlink",
     "select_cipher",
+    "AsymmetricCoopCipher",
+    "COOP_MAZE_5X5_BANK",
+    "solve_coop_maze_5x5",
     "solve_mirror_logic_chain",
     "solve_nonogram_5x5",
     "solve_slitherlink_4x4",

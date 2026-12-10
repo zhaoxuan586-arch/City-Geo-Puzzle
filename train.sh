@@ -5,27 +5,31 @@ cd -- "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 root="$PWD"
 mode=train
 local_only=1
-epochs=10
-batch=4
+epochs=15
+batch=8
+lora_scope=qkvo
+use_dora=0
 device=auto
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --check) mode=check; shift ;;
         --smoke) mode=smoke; shift ;;
         --download-model) local_only=0; shift ;;
-        --epochs|--batch-size|--device)
+        --dora) use_dora=1; shift ;;
+        --epochs|--batch-size|--device|--lora-scope)
             [[ $# -gt 1 ]] || { echo "$1 需要一个值" >&2; exit 2; }
-            case "$1" in --epochs) epochs="$2";; --batch-size) batch="$2";; --device) device="$2";; esac
+            case "$1" in --epochs) epochs="$2";; --batch-size) batch="$2";; --device) device="$2";; --lora-scope) lora_scope="$2";; esac
             shift 2 ;;
         -h|--help)
-            echo '用法: ./train.sh [--check|--smoke] [--epochs N] [--batch-size N] [--device auto|mps|cuda|cpu] [--download-model]'
-            echo '默认训练 10 轮、batch 4、梯度累积 2；仅读取本地模型缓存。'
+            echo '用法: ./train.sh [--check|--smoke] [--epochs N] [--batch-size N] [--lora-scope qkv|qkvo|qkvo_mlp] [--dora] [--device auto|mps|cuda|cpu] [--download-model]'
+            echo '默认训练 15 轮、batch 8、梯度累积 2、QKVO rsLoRA + 几何增强 + EMA + WiSE-FT + Tip-Adapter 缓存；仅读取本地模型缓存。'
             exit 0 ;;
         *) echo "未知选项：$1（运行 ./train.sh --help）" >&2; exit 2 ;;
     esac
 done
 [[ "$epochs" =~ ^[1-9][0-9]*$ && "$batch" =~ ^[1-9][0-9]*$ && "$batch" -ge 2 ]] || { echo '轮数须为正整数，batch 至少 2。' >&2; exit 2; }
 case "$device" in auto|mps|cuda|cpu) ;; *) echo '设备只接受 auto、mps、cuda 或 cpu。' >&2; exit 2;; esac
+case "$lora_scope" in qkv|qkvo|qkvo_mlp) ;; *) echo 'lora-scope 只接受 qkv、qkvo 或 qkvo_mlp。' >&2; exit 2;; esac
 
 python="${CITY_GEO_PYTHON:-}"
 if [[ -z "$python" ]]; then
@@ -107,8 +111,15 @@ PY
 else
     run=$(mktemp -d "$store/run-$(date +%Y%m%d-%H%M%S)-XXXXXX")
 fi
-args=(--pairs "$train" --image-root "$root" --output-dir "$run/adapter" --device "$device" --epochs "$epochs" --batch-size "$batch" --gradient-accumulation-steps 2)
-if [[ "$mode" != smoke ]]; then args+=(--val-pairs "$val"); fi
+args=(
+    --pairs "$train" --image-root "$root" --output-dir "$run/adapter"
+    --device "$device" --epochs "$epochs" --batch-size "$batch" --gradient-accumulation-steps 2
+    --learning-rate 1.5e-4 --rank 16 --alpha 32 --lora-scope "$lora_scope" --use-rslora
+)
+if [[ "$use_dora" == 1 ]]; then args+=(--use-dora); fi
+if [[ "$mode" != smoke ]]; then
+    args+=(--val-pairs "$val" --augment --ema-decay 0.99 --wise-ft --build-tip-cache)
+fi
 if [[ "$local_only" == 1 ]]; then args+=(--local-files-only); fi
 echo "本次输出：$run"
 "$python" -u -m src.train_chinese_clip_lora "${args[@]}" 2>&1 | tee "$run/training.log"

@@ -189,6 +189,9 @@ class VisionModels:
         self._dino: Any = None
         self._clip: Any = None
         self._mlsd: Any = None
+        self._prompt_proto_cache: dict[tuple[tuple[str, tuple[str, ...]], ...], Any] = {}
+        self._tip_cache: dict[str, Any] | None = None
+        self._tip_cache_checked: bool = False
 
     @property
     def loaded_models(self) -> tuple[str, ...]:
@@ -218,12 +221,15 @@ class VisionModels:
         if getattr(self, attr) is None:
             return
         setattr(self, attr, None)
+        if attr == "_clip":
+            self._prompt_proto_cache.clear()
         release_device_memory(self.device)
 
     def release(self) -> None:
         """Drop all model references and release cached CUDA/MPS allocations."""
         active = any(model is not None for model in (self._depth, self._dino, self._clip, self._mlsd))
         self._depth = self._dino = self._clip = self._mlsd = None
+        self._prompt_proto_cache.clear()
         if not active:
             return
         release_device_memory(self.device)
@@ -423,13 +429,48 @@ class VisionModels:
             if should_release:
                 self.release_model("chinese_clip")
 
-    def classify(
-        self, image_bgr: np.ndarray, prompts: Mapping[str, str | Sequence[str]]
-    ) -> tuple[str, dict[str, float]]:
-        """Route an image by mean per-class ChineseCLIP logit, then class softmax."""
+    def _load_tip_cache(self) -> dict[str, Any] | None:
+        """Lazily load optional Tip-Adapter visual prototype cache (tip_cache.npz) next to LoRA adapter."""
+        if self._tip_cache_checked:
+            return self._tip_cache
+        self._tip_cache_checked = True
+        if self.clip_lora_path is None:
+            return None
+        base_dir = Path(self.clip_lora_path).expanduser()
+        candidates = [base_dir / "tip_cache.npz", base_dir / "adapter" / "tip_cache.npz"]
+        cache_path = next((p for p in candidates if p.is_file()), None)
+        if cache_path is None:
+            return None
+        try:
+            with np.load(cache_path, allow_pickle=False) as data:
+                keys = np.asarray(data["keys"], dtype=np.float32)
+                labels = np.asarray(data["labels"], dtype=np.float32)
+                categories = [str(c) for c in data["categories"].tolist()]
+                alpha = float(np.asarray(data["alpha"]).reshape(-1)[0])
+                beta = float(np.asarray(data["beta"]).reshape(-1)[0])
+            if keys.ndim == 2 and labels.ndim == 2 and keys.shape[0] == labels.shape[0] and len(categories) == labels.shape[1]:
+                class_counts = np.maximum(labels.sum(axis=0, keepdims=True), 1.0)
+                norm_labels = (labels / class_counts * (keys.shape[0] / float(len(categories)))).astype(np.float32)
+                self._tip_cache = {
+                    "keys": keys,
+                    "norm_labels": norm_labels,
+                    "categories": categories,
+                    "alpha": alpha,
+                    "beta": beta,
+                }
+        except Exception as exc:
+            logger.warning("Failed to load Tip-Adapter cache %s: %s", cache_path, exc)
+        return self._tip_cache
+
+    def _get_prompt_prototypes(
+        self, model: Any, processor: Any, prompts: Mapping[str, str | Sequence[str]]
+    ) -> tuple[list[str], Any]:
+        """Encode and cache L2-normalized class prototypes aligned with CLIP-LoRA / FLYP training."""
         import torch
+        import torch.nn.functional as F
 
         names, texts, groups = [], [], []
+        cache_key_parts: list[tuple[str, tuple[str, ...]]] = []
         for name, examples in prompts.items():
             values = [examples] if isinstance(examples, str) else list(examples)
             if not values or any(not isinstance(t, str) or not t.strip() for t in values):
@@ -437,32 +478,94 @@ class VisionModels:
             names.append(name)
             groups.append(slice(len(texts), len(texts) + len(values)))
             texts.extend(values)
+            cache_key_parts.append((name, tuple(values)))
         if not names:
             raise ValueError("At least one class prompt is required")
+
+        cache_key = tuple(cache_key_parts)
+        cached = self._prompt_proto_cache.get(cache_key)
+        if cached is not None:
+            return names, cached
+
+        max_len = min(
+            CHINESE_CLIP_MAX_TEXT_LENGTH,
+            int(model.config.text_config.max_position_embeddings),
+        )
+        txt_batch = processor(
+            text=texts,
+            padding=True,
+            truncation=True,
+            max_length=max_len,
+            return_tensors="pt",
+        )
+        txt_inputs = {
+            key: value.to(device=self.device, dtype=self.dtype)
+            if value.is_floating_point()
+            else value.to(self.device)
+            for key, value in txt_batch.items()
+        }
+        with torch.no_grad(), autocast_context(self.device, self.dtype):
+            txt_feats = F.normalize(
+                extract_clip_text_features(model, **txt_inputs).float(),
+                dim=-1,
+            )
+            class_protos = torch.stack(
+                [F.normalize(txt_feats[g].mean(dim=0), dim=-1) for g in groups], dim=0
+            )
+        self._prompt_proto_cache[cache_key] = class_protos
+        return names, class_protos
+
+    def _encode_image_tta(self, model: Any, processor: Any, rgb: Image, *, tta: bool) -> Any:
+        """Encode a PIL RGB image (with optional horizontal-flip TTA) into a unit vector."""
+        import torch
+        import torch.nn.functional as F
+        from PIL import ImageOps
+
+        images = [rgb, ImageOps.mirror(rgb)] if tta else [rgb]
+        img_batch = processor(images=images, return_tensors="pt")
+        pixel_values = img_batch["pixel_values"].to(device=self.device, dtype=self.dtype)
+        with torch.no_grad(), autocast_context(self.device, self.dtype):
+            feats = F.normalize(
+                extract_clip_image_features(model, pixel_values=pixel_values).float(),
+                dim=-1,
+            )
+            img_feat = F.normalize(feats.mean(dim=0), dim=-1)
+        return img_feat
+
+    def classify(
+        self,
+        image_bgr: np.ndarray,
+        prompts: Mapping[str, str | Sequence[str]],
+        *,
+        tta: bool = True,
+        use_tip_cache: bool = True,
+    ) -> tuple[str, dict[str, float]]:
+        """Route an image via L2-normalized class prototypes, optional H-flip TTA, and Tip-Adapter cache."""
+        import torch
+
         rgb = _rgb_pil(image_bgr)
         try:
             model, processor = self.load_clip()
-            max_len = min(
-                CHINESE_CLIP_MAX_TEXT_LENGTH,
-                int(model.config.text_config.max_position_embeddings),
-            )
-            batch = processor(
-                images=rgb,
-                text=texts,
-                padding=True,
-                truncation=True,
-                max_length=max_len,
-                return_tensors="pt",
-            )
-            inputs = {
-                key: value.to(device=self.device, dtype=self.dtype)
-                if value.is_floating_point()
-                else value.to(self.device)
-                for key, value in batch.items()
-            }
-            with torch.no_grad(), autocast_context(self.device, self.dtype):
-                logits = model(**inputs, return_loss=False).logits_per_image[0].float()
-                class_logits = torch.stack([logits[group].mean() for group in groups])
+            names, class_protos = self._get_prompt_prototypes(model, processor, prompts)
+            img_feat = self._encode_image_tta(model, processor, rgb, tta=tta)
+            with torch.no_grad():
+                base = _unwrap_clip_model(model)
+                scale = base.logit_scale.exp().clamp(max=100.0).float()
+                class_logits = scale * (img_feat @ class_protos.T)
+                if use_tip_cache:
+                    tip = self._load_tip_cache()
+                    if tip is not None and tip["alpha"] > 0.0 and set(names) == set(tip["categories"]):
+                        feat_np = img_feat.detach().cpu().numpy().astype(np.float32)
+                        affinity = feat_np @ tip["keys"].T
+                        cache_raw = np.exp(-tip["beta"] * (1.0 - affinity)) @ tip["norm_labels"]
+                        cache_norm = cache_raw / max(float(cache_raw.sum()), 1e-6)
+                        cat_order = [tip["categories"].index(n) for n in names]
+                        tip_bonus = torch.tensor(
+                            tip["alpha"] * cache_norm[cat_order],
+                            device=class_logits.device,
+                            dtype=class_logits.dtype,
+                        )
+                        class_logits = class_logits + tip_bonus
                 if not torch.isfinite(class_logits).all().item():
                     raise RuntimeError("ChineseCLIP produced non-finite class scores")
                 probabilities = class_logits.softmax(dim=0).cpu().tolist()
@@ -479,55 +582,17 @@ class VisionModels:
         *,
         margin: float = 0.24,
         threshold: float = 0.50,
+        tta: bool = True,
     ) -> tuple[str, dict[str, float], dict[str, float], list[str]]:
         """Multi-label Chinese-CLIP classification via class-prototype cosine similarity + sigmoid."""
         import torch
-        import torch.nn.functional as F
 
-        names, texts, groups = [], [], []
-        for name, examples in prompts.items():
-            values = [examples] if isinstance(examples, str) else list(examples)
-            if not values or any(not isinstance(t, str) or not t.strip() for t in values):
-                raise ValueError(f"Class {name!r} needs nonempty text prompts")
-            names.append(name)
-            groups.append(slice(len(texts), len(texts) + len(values)))
-            texts.extend(values)
-        if not names:
-            raise ValueError("At least one class prompt is required")
         rgb = _rgb_pil(image_bgr)
         try:
             model, processor = self.load_clip()
-            max_len = min(
-                CHINESE_CLIP_MAX_TEXT_LENGTH,
-                int(model.config.text_config.max_position_embeddings),
-            )
-            img_batch = processor(images=rgb, return_tensors="pt")
-            pixel_values = img_batch["pixel_values"].to(device=self.device, dtype=self.dtype)
-            txt_batch = processor(
-                text=texts,
-                padding=True,
-                truncation=True,
-                max_length=max_len,
-                return_tensors="pt",
-            )
-            txt_inputs = {
-                key: value.to(device=self.device, dtype=self.dtype)
-                if value.is_floating_point()
-                else value.to(self.device)
-                for key, value in txt_batch.items()
-            }
-            with torch.no_grad(), autocast_context(self.device, self.dtype):
-                img_feat = F.normalize(
-                    extract_clip_image_features(model, pixel_values=pixel_values).float(),
-                    dim=-1,
-                )[0]
-                txt_feats = F.normalize(
-                    extract_clip_text_features(model, **txt_inputs).float(),
-                    dim=-1,
-                )
-                class_protos = torch.stack(
-                    [F.normalize(txt_feats[g].mean(dim=0), dim=-1) for g in groups], dim=0
-                )
+            names, class_protos = self._get_prompt_prototypes(model, processor, prompts)
+            img_feat = self._encode_image_tta(model, processor, rgb, tta=tta)
+            with torch.no_grad():
                 cos_sim = img_feat @ class_protos.T
                 base = _unwrap_clip_model(model)
                 scale = base.logit_scale.exp().clamp(max=40.0).float()
