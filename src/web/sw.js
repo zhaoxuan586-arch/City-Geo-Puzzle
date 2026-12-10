@@ -1,7 +1,7 @@
 /* Service Worker for 城隅几何眼 (City Geo Puzzle) — Offline PWA Shell & Unlocked Card Cache */
-const SHELL_CACHE = "city-geo-shell-v1";
+const SHELL_CACHE = "city-geo-shell-v2";
 const CARDS_CACHE = "city-geo-cards-v1";
-const SHELL_URLS = ["/", "/manifest.webmanifest"];
+const SHELL_URLS = ["/", "/manifest.webmanifest", "/static/styles.css", "/static/app.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -67,7 +67,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Network-First with cache fallback for app shell & manifest
-  if (pathname === "/" || pathname === "/manifest.webmanifest" || req.mode === "navigate") {
+  if (pathname === "/" || pathname === "/manifest.webmanifest" || pathname.startsWith("/static/") || req.mode === "navigate") {
     event.respondWith(
       fetch(req)
         .then((resp) => {

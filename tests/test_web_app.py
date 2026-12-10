@@ -4,16 +4,21 @@ from __future__ import annotations
 import io
 import json
 import math
+import os
 from pathlib import Path
 import tempfile
+import threading
+import time
 import unittest
+from unittest import mock
 
 import cv2
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import numpy as np
 from PIL import Image
 
-from web_app import create_app
+from web_app import InferenceLimiter, create_app
 
 
 def _make_synthetic_dome_jpeg() -> bytes:
