@@ -358,11 +358,13 @@
               <span class="composite-note">A 看照片与汉字盘 · B 看三张迷宫蓝图（物理隔离互不见屏）</span>
             </div>
             <iframe id="campPuzzleFrame" class="puzzle-frame" title="定向点位专属谜题卡" scrolling="no"></iframe>
-            <div class="camp-solve-bar">
-              <span class="section-meta">卡片内答对将自动推进，也可直接提交：</span>
-              <input type="text" id="campManualAnswerInput" class="input-base" placeholder="输入本站谜题答案..." />
-              <button type="button" class="btn-secondary btn-brass-ghost" id="campManualSolveBtn">验证并领取残片</button>
-            </div>
+            <details class="camp-solve-fallback" id="campSolveFallback">
+              <summary>备用手动提交栏（卡片内答对会自动推进，若无响应可点此展开）</summary>
+              <div class="camp-solve-bar">
+                <input type="text" id="campManualAnswerInput" class="input-base" placeholder="输入本站谜题答案..." />
+                <button type="button" class="btn-secondary btn-brass-ghost" id="campManualSolveBtn">验证并领取残片</button>
+              </div>
+            </details>
           </div>
         </section>
 
