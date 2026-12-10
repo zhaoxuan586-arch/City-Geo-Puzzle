@@ -341,12 +341,13 @@ class CampaignManager:
             "certificate_quote": str(raw_meta.get("certificate_quote") or "以几何测绘之眼，丈量城市脉络。").strip()[:160],
         }
 
-        scoring = payload.get("scoring") if isinstance(payload.get("scoring"), dict) else {
-            "checkpoint_base_score": 200,
-            "meta_base_score": 300,
-            "hint_penalty_sec": 90,
-            "hint_score_penalty": 25,
-            "wrong_attempt_penalty_sec": 30,
+        raw_scoring = payload.get("scoring") if isinstance(payload.get("scoring"), dict) else {}
+        scoring = {
+            "checkpoint_base_score": int(raw_scoring.get("checkpoint_base_score", 200)),
+            "meta_base_score": int(raw_scoring.get("meta_base_score", 300)),
+            "hint_penalty": int(raw_scoring.get("hint_penalty", raw_scoring.get("hint_score_penalty", 25))),
+            "wrong_attempt_penalty": int(raw_scoring.get("wrong_attempt_penalty", 10)),
+            "hint_time_penalty_sec": int(raw_scoring.get("hint_time_penalty_sec", raw_scoring.get("hint_penalty_sec", 60))),
         }
 
         normalized: dict[str, Any] = {
@@ -1176,14 +1177,26 @@ class CampaignManager:
                 cipher=chosen_cipher,
                 genre=cp_genre,
                 difficulty=cp_difficulty,
-                full_diagnostic=True,
+                full_diagnostic=False,
             )
 
-            verification["reason"] = (
+            base_reason = (
                 "课堂演示宽容模式打卡通过，已根据现场照片生成专属谜题卡。"
                 if verification["lenient_override"]
                 else f"视觉验真通过（{MODE_LABELS_ZH.get(expected_mode, expected_mode)}结构匹配），已实时生成专属谜题卡！"
             )
+            gps_meta = verification.get("gps")
+            if isinstance(gps_meta, dict) and gps_meta.get("distance_m") is not None:
+                dist_str = f"{gps_meta['distance_m']:.0f}m"
+                fence_str = f"{gps_meta.get('geofence_m', 85)}m"
+                gps_note = (
+                    f"（GPS 围栏校验通过：距点位 {dist_str} ≤ {fence_str}）"
+                    if gps_meta.get("within_geofence")
+                    else f"（GPS 距点位约 {dist_str}，超出 {fence_str} 围栏，已按视觉打卡放行）"
+                )
+                verification["reason"] = base_reason + gps_note
+            else:
+                verification["reason"] = base_reason
 
             prev_cp_state = (session.get("checkpoints") or {}).get(str(cur_idx)) or {}
             session.setdefault("checkpoints", {})[str(cur_idx)] = {
@@ -1250,9 +1263,9 @@ class CampaignManager:
             scoring = camp.get("scoring") or {}
             cp_base = int(scoring.get("checkpoint_base_score", 200))
             meta_base = int(scoring.get("meta_base_score", 200))
-            hint_pen = int(scoring.get("hint_penalty", 25))
+            hint_pen = int(scoring.get("hint_penalty", scoring.get("hint_score_penalty", 25)))
             wrong_pen = int(scoring.get("wrong_attempt_penalty", 10))
-            hint_time_pen = int(scoring.get("hint_time_penalty_sec", 30))
+            hint_time_pen = int(scoring.get("hint_time_penalty_sec", scoring.get("hint_penalty_sec", 30)))
 
             checkpoints_cfg = camp.get("checkpoints") or []
             total_cp = len(checkpoints_cfg)
