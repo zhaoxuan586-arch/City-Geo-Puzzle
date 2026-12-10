@@ -22,11 +22,30 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any
 import urllib.request
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_STATE_DIR = ROOT_DIR / "outputs" / "campaigns"
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=path.parent, prefix=f".{path.name}.", delete=False
+        ) as fp:
+            tmp = Path(fp.name)
+            fp.write(text.encode("utf-8"))
+            fp.flush()
+            os.fsync(fp.fileno())
+        os.replace(tmp, path)
+        tmp = None
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def _now_iso() -> str:
@@ -130,7 +149,7 @@ def _run_tts(message: str) -> dict[str, Any]:
 def _run_thermal_printer(event: dict[str, Any], state_dir: Path) -> dict[str, Any]:
     ticket_text = _format_ticket_text(event)
     preview_path = state_dir / "last_ticket.txt"
-    preview_path.write_text(ticket_text, encoding="utf-8")
+    _atomic_write_text(preview_path, ticket_text)
 
     dev_path = os.environ.get("THERMAL_PRINTER_DEV", "").strip()
     if not dev_path:
@@ -260,8 +279,10 @@ def dispatch_device_trigger(
     log_path = state_dir / "hardware_trigger_log.jsonl"
     with open(log_path, "a", encoding="utf-8") as fp:
         fp.write(json.dumps(record, ensure_ascii=False) + "\n")
+        fp.flush()
+        os.fsync(fp.fileno())
     last_path = state_dir / "last_device_trigger.json"
-    last_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _atomic_write_text(last_path, json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
 
 
