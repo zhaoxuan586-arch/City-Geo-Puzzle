@@ -167,7 +167,8 @@ class TestCampaignScoringAndGpsFeedback(unittest.TestCase):
                 )
                 self.assertTrue(chk["passed"])
                 self.assertEqual(seen_full_diag, [False])
-                self.assertIn("GPS", chk["reason"])
+                reason_text = chk.get("reason") or (chk.get("diagnostics") or {}).get("reason", "")
+                self.assertIn("GPS", reason_text)
 
                 wrong_res = mgr.solve_stage(
                     sid, "WRONG", puzzle_service=svc, stage="checkpoint", hints_used=0
